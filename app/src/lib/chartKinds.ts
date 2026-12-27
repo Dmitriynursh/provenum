@@ -1,6 +1,7 @@
 // Единая сборка графика с видом (Chart.look) и новыми видами: combo, funnel, waterfall, histogram, map.
 // И экран, и выгрузка зовут buildView: одна и та же картина. Старый график без look идёт прежним buildOption без изменений.
 import type { Bins, Waterfall, Cell, Chart, ColorKey, NumberFormat, ResultColumn } from "../api/types";
+import type { ChartTheme } from "./style";
 import { type Colors, buildOption, makeLabeler, mixedUnits, niceAxis, resolveColumns } from "./chartOption";
 import { findCountry } from "./countries";
 import { formatDecimalString, isNumericType, type Lang } from "./format";
@@ -10,7 +11,7 @@ import {
 } from "./look";
 
 export interface ViewCtx {
-  theme: "light" | "dark"; width: number; height?: number; incompleteFor?: (rows: Cell[][]) => boolean[]; // неполные отрезки считаются по показанным строкам
+  theme: ChartTheme; width: number; height?: number; incompleteFor?: (rows: Cell[][]) => boolean[]; // неполные отрезки считаются по показанным строкам
   bins?: Bins | null; // histogram
   wf?: Waterfall | null; // waterfall: ответ службы
   worldReady?: boolean; // map: контуры зарегистрированы
@@ -34,7 +35,7 @@ export interface View {
 }
 
 const num = (c: Cell | undefined): number => (c == null || c === "" ? NaN : Number(c));
-const hexOf = (k: ColorKey, th: "light" | "dark") => PALETTE[th][COLOR_KEYS.indexOf(k)]!;
+const hexOf = (k: ColorKey, th: ChartTheme) => PALETTE[th][COLOR_KEYS.indexOf(k)]!;
 
 /** Цвет с прозрачностью: подписи рядом не бледнеют, как при opacity у всей фигуры. */
 const withAlpha = (hex: string, a: number): string => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a.toFixed(2)})`; };
@@ -469,7 +470,7 @@ function mapOption(chart: Chart, columns: ResultColumn[], rows: Cell[][], col: C
     for (const row of rows) { const a = findCountry(row[pi])?.atlas; if (!a || row[yi] == null) continue; if (seen.has(a)) return { refuse: "map_not_additive" }; seen.add(a); } // средние двух строк одной страны не складываем
   }
   const accent = hexOf("c1", ctx.theme);
-  const land = ctx.theme === "light" ? "#e9eaee" : "#2a2d35";
+  const land = ctx.theme === "polosa" ? "#ece7e2" : ctx.theme === "night" ? "#35312d" : "#e6e8f1";
   const common = { color: PALETTE[ctx.theme], textStyle: { color: col.mut, fontFamily: FONT }, animation: false, aria: { enabled: true, label: { enabled: false } } };
   if (pi >= 0) {
     const sums = new Map<string, { atlas: string; ru: string; v: string[] }>();
@@ -486,7 +487,7 @@ function mapOption(chart: Chart, columns: ResultColumn[], rows: Cell[][], col: C
     const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
     return { ...common,
       tooltip: { ...tooltipBase(col, "item"), formatter: (p: { data?: (typeof data)[number]; name: string }) => (p.data ? `${p.data.label}: ${p.data.full.full}${p.data.full.unit ? " " + p.data.full.unit : ""}` : p.name) },
-      visualMap: { min: lo, max: hi || 1, show: false, inRange: { color: [ctx.theme === "light" ? "#dfe5fb" : "#2a3156", accent] }, calculable: false },
+      visualMap: { min: lo, max: hi || 1, show: false, inRange: { color: [ctx.theme === "polosa" ? "#f6d9d0" : ctx.theme === "night" ? "#33365a" : "#dfe5fb", accent] }, calculable: false },
       series: [{ type: "map", map: "world", roam: false, layoutCenter: ["50%", "50%"], layoutSize: mapSize(ctx), aspectScale: 0.75, // пропорции контуров не зависят от размера плитки: лишнее место остаётся по бокам
      itemStyle: { areaColor: land, borderColor: col.card, borderWidth: 0.5 }, emphasis: { itemStyle: { areaColor: accent }, label: { show: false } }, select: { disabled: true }, data }],
     } as Record<string, unknown>;

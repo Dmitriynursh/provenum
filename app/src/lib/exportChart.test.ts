@@ -1,6 +1,6 @@
+import { PALETTE } from "./look";
 import { describe, expect, it } from "vitest";
 import type { ResultColumn } from "../api/types";
-import { blueShades } from "./chartOption";
 import { chartSvg } from "./exportChart";
 
 const col = (name: string, type: ResultColumn["type"], unit: string | null = null): ResultColumn => ({ name, type, unit, hidden: false });
@@ -25,7 +25,7 @@ describe("графики для выгрузки", () => {
     expect(svg.startsWith("<svg")).toBe(true);
     for (const n of ["поступило", "выбыло", "корректировки", "млн ₸"]) expect(svg).toContain(n);
     // три линии рядов, у каждой свой цвет
-    const colors = blueShades("#3b55e6", "#ffffff", 6).slice(0, 3); // только оттенки синего, красный и зелёный значат состояния
+    const colors = PALETTE.signal.slice(0, 3); // проверенный набор стиля: соседние ряды различимы и при нарушениях цветового зрения
     for (const c of colors) expect(svg.toLowerCase()).toContain(c);
   });
   it("без скриптов и внешних ссылок", () => {
@@ -44,5 +44,12 @@ describe("графики для выгрузки", () => {
   it("значения в тексте подписи экранируются", () => {
     const bad = chartSvg({ type: "bar", x: "месяц", y: ["корректировки"] }, cols, [["<b>x</b>", "1", "1", "1"]], "ru")!;
     expect(bad).not.toContain("<b>x</b>");
+  });
+  it("0.5.0: в «Полосе» рост не красный, в других стилях цвета знаков прежние", () => {
+    const cs = [{ name: "м", type: "text" as const }, { name: "v", type: "integer" as const }];
+    const draw = (style: "signal" | "polosa", b: number) => chartSvg({ type: "bar", x: "м", y: ["v"] }, cs as never, [["а", 5], ["б", b]], "ru", undefined, { style })!.match(/<rect[^>]*fill="(#\w+)"/g)!.map((x) => x.slice(-8, -1));
+    expect(draw("polosa", -3)).toEqual(["#1f5fd0", "#d43a1c"]);
+    expect(draw("polosa", 3)).toEqual(["#d43a1c", "#d43a1c"]);
+    expect(draw("signal", -3)).toEqual(["#2b43e6", "#d9553f"]);
   });
 });

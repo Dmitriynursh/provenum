@@ -137,3 +137,36 @@ def test_numbers_in_file_keep_every_digit():
     assert ru(1e21).replace(" ", "") == "1" + "0" * 21
     assert ex._fmt(float("nan")) == "nan"
     assert ex.goal_text({"value": "60000"}).replace("\u00a0", " ") == "Цель: 60 000"
+
+
+def _lum(h: str) -> float:
+    h = h.lstrip("#")
+    h = "".join(c * 2 for c in h) if len(h) == 3 else h
+    v = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    r, g, b = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+@pytest.mark.parametrize("style", ["signal", "night", "polosa"])
+def test_report_colours_are_readable_in_every_style(style):
+    """0.5.0: файл отчёта в стиле окна. Любой текст отчёта читается на своём фоне (не меньше 4,5)."""
+    from analyst.service.exports import TEMPLATES
+
+    css = (TEMPLATES / "report.css").read_text(encoding="utf-8")
+    base = dict(re.findall(r"--(\w+): (#\w+)", re.search(r":root \{(.*?)\n?\}", css, re.S)[1]))
+    own = re.search(rf":root\[data-style={style}\] \{{(.*?)\}}", css, re.S)
+    c = base | (dict(re.findall(r"--(\w+): (#\w+)", own[1])) if own else {})
+    for fg, bg in (("ink", "bg"), ("mut", "bg"), ("mut", "up"), ("ink", "up"), ("acc", "bg"), ("ok", "okbg"), ("warn", "warnbg"), ("bad", "badbg"), ("mut", "none")):
+        a, b = sorted((_lum(c[fg]), _lum(c[bg])), reverse=True)
+        assert (a + 0.05) / (b + 0.05) >= 4.5, (style, fg, bg)
+
+
+def test_style_of_the_file_and_a_wrong_style(env):
+    svc, proj, did, _view, tmp = env
+    p = {"project": proj["path"], "what": {"dashboard": did}, "format": "html", "includeHidden": False}
+    svc.op("export.create", {**p, "path": str(tmp / "n.html"), "style": "night"})
+    assert 'data-style="night"' in (tmp / "n.html").read_text(encoding="utf-8")
+    svc.op("export.create", {**p, "path": str(tmp / "d.html")})
+    assert 'data-style="signal"' in (tmp / "d.html").read_text(encoding="utf-8")
+    with pytest.raises(Exception):  # noqa: B017
+        svc.op("export.create", {**p, "path": str(tmp / "x.html"), "style": "<b>"})

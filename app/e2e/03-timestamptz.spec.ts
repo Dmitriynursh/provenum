@@ -43,7 +43,7 @@ test("3. timestamptz: «янв 2025» в поясе проекта при дру
   await page.getByRole("button", { name: "График" }).click();
   await page.getByRole("region").filter({ has: page.getByRole("button", { name: "График", exact: true }) }).getByRole("button", { name: "Ещё" }).click();
   await page.getByRole("menuitem", { name: "Настроить график" }).click();
-  await page.getByRole("combobox", { name: "Вид", exact: true }).selectOption({ label: "Столбцы" });
+  await page.getByRole("radiogroup", { name: "Вид" }).getByRole("radio", { name: "Столбцы", exact: true }).click();
   const bars = page.getByRole("list", { name: "month" });
   const failed = page.getByText(/ResourceInUseException|Что-то пошло не так/);
   // ошибка 3 (список в отчёте): окно просит страницу результата дважды сразу, служба на один из вызовов отвечает внутренней ошибкой

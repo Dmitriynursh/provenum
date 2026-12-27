@@ -221,7 +221,7 @@ def suggest(root: Path, full: str, t: TableSchema, entry: dict[str, Any], learne
     measures: list[dict[str, Any]] = []  # «число строк» в предложении нет: план просит его как { column: null, agg: "count" }
     ranked: list[tuple[int, int, dict[str, Any]]] = []
     for i, c in enumerate(cols):
-        if c.family not in _NUMERIC or c.name in fx.keys or c.name in fx.fk or c.name in units_cols or c.name in fx.codes:
+        if c.family not in _NUMERIC or c.name in fx.fk or c.name in units_cols or c.name in fx.codes:
             continue
         if _NOT_A_MEASURE.search(c.name):
             continue
@@ -237,12 +237,13 @@ def suggest(root: Path, full: str, t: TableSchema, entry: dict[str, Any], learne
             agg, note = "avg", str(T("s_bo_note_ratio"))
         aggs = ["avg", "min", "max"] if agg == "avg" else ["sum", "avg", "min", "max"]
         usable_unit = not unit_col or unit_col in by_name
-        item: dict[str, Any] = {"column": c.name, "label": _label(c), "unit": (unit_name(str(info["unit"])) if info.get("unit") else None), "agg": agg, "aggs": aggs, "suggested": usable_unit}
+        lone = c.name in fx.keys  # в маленькой таблице и сумма бывает без повторов: выбрать её можно, заранее не отмечается
+        item: dict[str, Any] = {"column": c.name, "label": _label(c), "unit": (unit_name(str(info["unit"])) if info.get("unit") else None), "agg": agg, "aggs": aggs, "suggested": usable_unit and not lone}
         if note:
             item["note"] = note
         if unit_col and not usable_unit:
             item["note"] = str(T("s_bo_unit_unreadable", column=unit_col))
-        ranked.append((0 if (c.name in fx.measures or c.name in fx.units) else 1, i, item))
+        ranked.append((2 if lone else 0 if (c.name in fx.measures or c.name in fx.units) else 1, i, item))
         if unit_col and usable_unit:
             warnings.append(str(T("s_bo_unit_split", column=c.name, unit=unit_col)))
     for _, _, item in sorted(ranked, key=lambda x: x[:2]):
@@ -271,6 +272,10 @@ def suggest(root: Path, full: str, t: TableSchema, entry: dict[str, Any], learne
         dims.append({"column": c.name, "label": _label(c), "distinct": count, "suggested": False})
     for d in [d for d in dims if d["distinct"] is not None and 2 <= d["distinct"] <= 30 and d["column"] not in units_cols][:SUGGEST_DIMS]:
         d["suggested"] = True
+    # остальные разрезы и колонки для «сколько разных»: сами не предлагаются, но выбрать их на плитке можно
+    listed = {d["column"] for d in dims} | {d["column"] for d in dates} | {m["column"] for m in measures}
+    more = [{"column": c.name, "label": _label(c)} for c in cols if c.name not in listed and c.name not in fx.keys and c.family in ("text", "bool", "int")]
+    counts = [c.name for c in cols if c.family in ("text", "int") and c.name not in {m["column"] for m in measures}]
     # сомнения
     if fx.duplicates:
         warnings.append(str(T("s_bo_dups")))
@@ -281,7 +286,7 @@ def suggest(root: Path, full: str, t: TableSchema, entry: dict[str, Any], learne
     if not main:
         warnings.append(str(T("s_bo_no_date")))
     return {"table": _short(full) if entry.get("type") == "file" else full, "source": "local" if entry.get("type") == "file" else entry["id"], "title": _title(t, entry, full),
-            "dates": dates, "grain": grain, "measures": measures, "dims": dims, "warnings": list(dict.fromkeys(warnings))}
+            "dates": dates, "grain": grain, "measures": measures, "dims": dims, "moreDims": more, "counts": counts, "warnings": list(dict.fromkeys(warnings))}
 
 
 async def options(ctx: Context, root: Path, doc: dict[str, Any], source: str, table: str, say: Any) -> dict[str, Any]:
@@ -441,11 +446,21 @@ async def build(ctx: Context, root: Path, doc: dict[str, Any], p: dict[str, Any]
             if unit and unit not in usable:
                 raise ServiceError("bad_request", T("s_bo_unit_unreadable", column=unit))
             base = dict(table=name, schema=schema, dialect=dialect, date_col=date_col, grain=grain, agg=agg, col=col_name, value=value, unit=unit, period_alias=period_alias)
-            num = add({"kind": "sql", "title": label, "sql": make_sql(**base, dim=None, by_time=False),
+            chosen = {"source": opts["source"], "table": opts["table"], "date": date_col, "measures": [{"column": col_name, "agg": agg}], **({"unit": unit} if unit else {}),
+                      "values": [value], "alias": period_alias}
+
+            def sql_draft(title: str, dim: str | None, by_time: bool, chosen: dict[str, Any] = chosen, base: dict[str, Any] = base) -> dict[str, Any]:
+                """Шаг вместе с выбором: собранную плитку потом меняют теми же кнопками на дашборде (`tile_svc`)."""
+                from analyst.service.tile_svc import sql_hash
+
+                sql = make_sql(**base, dim=dim, by_time=by_time)
+                return {"kind": "sql", "title": title, "sql": sql, "pick": {**chosen, "grain": grain if by_time else None, "dims": [dim] if dim else [], "title": title, "hash": sql_hash(sql)}}
+
+            num = add({**sql_draft(label, None, False),
                        "chart": ({"type": "table", "y": [value]} if unit else {"type": "number", "y": [value]})})
             tiles.append((num, "table" if unit else "number"))
             if date_col:
-                line = add({"kind": "sql", "title": str(T("s_bo_by_time", name=label)), "sql": make_sql(**base, dim=None, by_time=True),
+                line = add({**sql_draft(str(T("s_bo_by_time", name=label)), None, True),
                             "chart": {"type": "line", "x": period_alias, "y": [value], **({"series": unit} if unit else {})}})
                 tiles.append((line, "line"))
             for dim in plan["dims"]:
@@ -454,14 +469,14 @@ async def build(ctx: Context, root: Path, doc: dict[str, Any], p: dict[str, Any]
                     chart["other"] = True  # «остальные» складываются только там, где это сумма и единица одна
                 if unit and unit != dim:
                     chart["series"] = unit
-                step = add({"kind": "sql", "title": str(T("s_bo_by_dim", name=label, dim=_label(usable[dim]))), "sql": make_sql(**base, dim=dim, by_time=False), "chart": chart})
+                step = add({**sql_draft(str(T("s_bo_by_dim", name=label, dim=_label(usable[dim]))), dim, False), "chart": chart})
                 tiles.append((step, "bar"))
         did = dsh.new_id(root, title)
-        dash = {"id": did, "title": title, "params": dict(params), "tiles": []}
+        dash = {"id": did, "title": title, "own": aid, "layout": 2, "params": dict(params), "tiles": []}
         x = y = row = 0  # row — высота нынешнего ряда: следующий начинается под самой высокой плиткой
         order = {"number": 0, "table": 1, "line": 1, "bar": 2}  # числа сверху, потом время (итог по валютам — рядом со своей линией), потом разрезы
         for i, (step, kind) in enumerate(sorted(tiles, key=lambda s: order[s[1]]), 1):
-            w, h = (3, 3) if kind == "number" else (6, 4)
+            w, h = (3, 2) if kind == "number" else (6, 4)
             if x + w > 12 or (row and h != row):
                 x, y, row = 0, y + row, 0
             row = max(row, h)

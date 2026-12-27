@@ -29,6 +29,7 @@ export interface AppState {
   route: Route;
   analyses: Record<string, Analysis>;
   dashboards: Record<string, Dashboard>;
+  chats: Record<string, Turn[]>; // разговоры на дашбордах, ключ chatKey
   drafts: Record<string, string>; // черновик ответа агента по номеру хода
   passport: PassTarget | null;
   demoJob: string | null; // идёт догрузка учебных данных (project.demo вернул job)
@@ -48,7 +49,7 @@ export interface AppState {
 
 const initial: AppState = {
   phase: "boot", fatal: null, coreStopped: null, info: null, project: null, route: { name: "start" },
-  analyses: {}, dashboards: {}, drafts: {}, passport: null, wizardDirty: false, leaveAsk: null, demoJob: null, attach: null, rightKind: null, ask: null, building: {}, calcTiles: {}, cmd: false, toasts: [], jobs: {}, tauri: typeof window !== "undefined" && "__TAURI_INTERNALS__" in window, maximized: false,
+  analyses: {}, dashboards: {}, chats: {}, drafts: {}, passport: null, wizardDirty: false, leaveAsk: null, demoJob: null, attach: null, rightKind: null, ask: null, building: {}, calcTiles: {}, cmd: false, toasts: [], jobs: {}, tauri: typeof window !== "undefined" && "__TAURI_INTERNALS__" in window, maximized: false,
 };
 
 let state: AppState = initial;
@@ -66,6 +67,12 @@ export function subscribe(f: () => void): () => void {
 }
 export function useStore<T>(sel: (s: AppState) => T): T {
   return useSyncExternalStore(subscribe, () => sel(state));
+}
+
+export const chatKey = (project: string, dashboard: string): string => `${project}|${dashboard}`;
+export function putDashTurn(project: string, turn: Turn): void {
+  const k = chatKey(project, turn.dashboard ?? "");
+  set((s) => { const cur = s.chats[k] ?? []; return { chats: { ...s.chats, [k]: cur.some((x) => x.id === turn.id) ? cur.map((x) => (x.id === turn.id ? turn : x)) : [...cur, turn] } }; });
 }
 
 export function putTurn(analysis: Analysis, turn: Turn): Analysis {

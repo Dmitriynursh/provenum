@@ -29,8 +29,12 @@ _BATCH: contextvars.ContextVar[tuple[str, dict[str, str | None]] | None] = conte
 @contextlib.contextmanager
 def batch(root: Path, label: str, at: str) -> Iterator[None]:
     key = os.path.normcase(os.path.abspath(root))
-    if _BATCH.get() is not None:
-        raise RuntimeError("batch inside batch")
+    outer = _BATCH.get()
+    if outer is not None:
+        if outer[0] != key:
+            raise RuntimeError("batch inside batch of another project")
+        yield  # сборка внутри сборки того же проекта — часть внешней: одна запись, одна отмена
+        return
     pending: dict[str, str | None] = {}
     token = _BATCH.set((key, pending))
     try:
@@ -40,6 +44,21 @@ def batch(root: Path, label: str, at: str) -> Iterator[None]:
         raise
     _BATCH.reset(token)
     ProjectFiles(root).apply(pending, label, at)
+
+
+@contextlib.contextmanager
+def savepoint() -> Iterator[None]:
+    """Внутри `batch`: неудачная часть не оставляет следов, остальное накопленное цело."""
+    cur = _BATCH.get()
+    if cur is None:
+        raise RuntimeError("savepoint outside batch")
+    keep = dict(cur[1])
+    try:
+        yield
+    except BaseException:
+        cur[1].clear()
+        cur[1].update(keep)
+        raise
 
 
 def crash(stage: str) -> None:

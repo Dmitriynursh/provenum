@@ -36,8 +36,8 @@ export const MUTATING: ReadonlySet<string> = new Set([
   "knowledge.scan", "knowledge.prepare", "knowledge.answer", "knowledge.unanswer", "knowledge.resolve", "knowledge.note", "knowledge.noteDelete",
   "analysis.create", "analysis.update", "analysis.copy", "analysis.delete", "step.save", "step.move", "step.delete", "step.run",
   "edit.undo", "edit.redo", "check.accept", "model.configure", "model.forget",
-  "agent.start", "agent.steer", "agent.plan", "agent.stop", "agent.answer", "edit.accept", "edit.reject",
-  "dashboard.create", "dashboard.save", "dashboard.refresh", "dashboard.copy", "dashboard.delete", "export.create",
+  "agent.start", "agent.steer", "agent.plan", "agent.stop", "agent.answer", "agent.decide", "agent.undo", "edit.accept", "edit.reject",
+  "dashboard.create", "dashboard.save", "dashboard.tile", "dashboard.refresh", "dashboard.copy", "dashboard.delete", "export.create",
   "dashboard.options", "dashboard.build", "diag.save",
 ]);
 

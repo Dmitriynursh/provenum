@@ -1,3 +1,4 @@
+import { currentStyle } from "../lib/style";
 import { useEffect, useState } from "react";
 import { MAX_CHART_ROWS, PAGE_ROWS, loadRows } from "../lib/allRows";
 import { needsAllRows } from "../lib/chartKinds";
@@ -37,7 +38,7 @@ async function buildCharts(project: string, what: { analysis?: string; dashboard
     const wf = it.chart.type === "waterfall" ? await call("result.waterfall", { project, ref: it.result.ref, x: it.chart.x ?? "", value: it.chart.y[0] ?? "", ...(it.chart.total ? { total: it.chart.total } : {}) }).catch(() => null) : null;
     if (it.chart.type === "waterfall" && !wf) continue; // без ответа службы водопад не рисуем: в файле таблица
     if (it.chart.type === "map") await loadWorld().catch(() => undefined); // контуры стран лежат внутри программы
-    const svg = chartSvg(it.chart, it.result.columns, page.rows, getLang(), it.span, { bins, wf, truncated: it.result.truncated, total: page.total });
+    const svg = chartSvg(it.chart, it.result.columns, page.rows, getLang(), it.span, { bins, wf, truncated: it.result.truncated, total: page.total, style: currentStyle() });
     if (svg) out.push({ id: it.id, svg });
   }
   return out;
@@ -64,7 +65,7 @@ export function ExportScreen({ what }: { what: { analysis?: string; dashboard?: 
       const path = await pickSave(title ?? "Provenum", format);
       if (!path) return;
       const charts = format === "html" ? await buildCharts(project.path, what) : undefined;
-      const r = await call("export.create", { project: project.path, what, format, path, includeHidden: hidden, ...(charts && charts.length ? { charts } : {}) });
+      const r = await call("export.create", { project: project.path, what, format, path, includeHidden: hidden, ...(charts && charts.length ? { charts } : {}), ...(format === "html" ? { style: currentStyle() } : {}) });
       toast(t("export.saved", { path: r.path }), "ok");
     } catch (e) { handleError(e); } finally { setBusy(false); }
   };

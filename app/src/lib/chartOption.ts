@@ -148,7 +148,7 @@ export function buildOption(chart: Chart, columns: ResultColumn[], rows: Cell[][
   const ordered = xt === "date" || xt === "datetime" || isNumericType(xt as ColumnType);
   owner = seriesDefs.flatMap((_, si) => (anyInc && kind === "line" && ordered ? [si, si] : [si])); // какой исходный ряд у каждого нарисованного
   return {
-    ...base, grid: { ...grid, bottom: seriesDefs.length > 1 ? 36 : 28 }, legend: seriesDefs.length > 1 ? { bottom: 0, textStyle: { color: col.mut } } : undefined,
+    ...base, grid: { ...grid, bottom: seriesDefs.length > 1 ? 36 : 28 }, legend: seriesDefs.length > 1 ? { type: "scroll", bottom: 0, pageIconColor: col.mut, pageIconInactiveColor: col.line, pageTextStyle: { color: col.mut }, textStyle: { color: col.mut } } : undefined,
     xAxis: { type: "category", data: catList, ...axisCommon, splitLine: { show: false } }, yAxis: { type: "value", ...valueAxisFor(stackedOrPlain) },
     tooltip: { ...base.tooltip, formatter: r.series >= 0 ? undefined : tipFmt(seriesDefs.map((s) => s.name)) },
     series: seriesDefs.flatMap((s, si) => {

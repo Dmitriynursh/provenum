@@ -8,7 +8,7 @@ import { switchType } from "./panelRules";
 const c = (name: string, type: ResultColumn["type"], unit: string | null = null, extra: Partial<ResultColumn> = {}): ResultColumn => ({ name, type, unit, hidden: false, ...extra });
 const cols = [c("филиал", "text"), c("выручка", "decimal", "₸", { additive: true }), c("заказы", "integer", null, { additive: true })];
 const rows: Cell[][] = [["Алматы", "100.50", 10], ["Астана", "300", 30], ["Шымкент", "50", 5], ["Актобе", "200", 20], ["Атырау", "10", 1]];
-const ctx: ViewCtx = { theme: "light", width: 600, height: 300 };
+const ctx: ViewCtx = { theme: "signal", width: 600, height: 300 };
 const json = (x: unknown) => JSON.stringify(x);
 
 describe("buildView", () => {
@@ -40,11 +40,11 @@ describe("buildView", () => {
     const full = mk(rows).series, one = mk(rows).series;
     expect(full.map((s) => s.color)).toEqual(one.map((s) => s.color));
     const m = buildView({ type: "line", x: "филиал", y: ["выручка", "заказы"], look: { colors: { заказы: "c8" } } }, cols, rows, LIGHT, "ru", ctx).option as { series: { name: string; color: string }[] };
-    expect(m.series.find((s) => s.name === "заказы")!.color).toBe("#ee7fac");
+    expect(m.series.find((s) => s.name === "заказы")!.color).toBe("#e0579b");
   });
   it("один ряд — первый цвет набора", () => {
     const o = buildView({ type: "line", x: "филиал", y: ["выручка"], look: { legend: "bottom" } }, cols, rows, LIGHT, "ru", ctx).option as { series: { color: string }[]; legend?: unknown };
-    expect(o.series[0]!.color).toBe("#4a5df0");
+    expect(o.series[0]!.color).toBe("#2b43e6");
     expect(o.legend).toBeUndefined();
   });
   it("ось: у столбцов нижняя граница не принимается, у линии принимается с пометкой", () => {
@@ -165,7 +165,7 @@ describe("разные единицы в рядах: по графику на е
     const tip = (v.option!.tooltip as { formatter: (p: unknown) => string }).formatter([{ seriesIndex: 2, dataIndex: 0, marker: "", seriesName: "продаж" }]);
     expect(tip).toContain("продаж");
     const colors = (v.option!.series as { color: string }[]).map((s) => s.color);
-    expect(colors[0]).toBe("#4a5df0"); // первый ряд — основной цвет
+    expect(colors[0]).toBe("#2b43e6"); // первый ряд — основной цвет
     expect(new Set(colors).size).toBe(3); // у разных рядов разные цвета на всём графике
   });
   it("больше четырёх единиц: показаны первые четыре, сказано, сколько не показано", () => {

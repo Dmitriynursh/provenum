@@ -3,7 +3,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures.ts";
-import { addFileAsNewProject, afterAddFile, runNewQuery } from "./ui.ts";
+import { addFileAsNewProject, afterAddFile, runNewQuery, editTile } from "./ui.ts";
 
 test("15. пустой дашборд, выбор дашборда, копии, удаление и возврат", async ({ app, dataDir }) => {
   const { page } = app;
@@ -43,11 +43,11 @@ test("15. пустой дашборд, выбор дашборда, копии, 
   await expect(page.locator(".tile")).toHaveCount(1);
   await expect(page.locator(".tile")).toContainText("Север");
 
-  // название плитки меняется в режиме правки, шаг анализа остаётся со своим
-  await page.getByRole("button", { name: "Править" }).click();
+  // название плитки меняется карандашом на ней, шаг анализа остаётся со своим
+  await editTile(page, page.locator(".tile"));
   await page.getByLabel("Название плитки").fill("Сумма по станциям");
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Готово" }).click();
+  await page.getByRole("button", { name: "Закрыть настройку" }).click();
   await expect(page.locator(".tile h2")).toHaveText("Сумма по станциям");
 
   // переименование и копия дашборда из списка слева

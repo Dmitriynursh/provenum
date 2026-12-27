@@ -1,6 +1,7 @@
 import type { Entry } from "./index";
 import type { ru } from "./ru";
 import { en040 } from "./en040";
+import { en050 } from "./en050";
 
 // English texts. The key set must match ru.ts exactly (checked by a test).
 export const en: Record<keyof typeof ru, Entry> = {
@@ -383,4 +384,5 @@ export const en: Record<keyof typeof ru, Entry> = {
   "err.no_access": "No access to the table", "err.no_access.hint": "The right to read is missing. “How to get access” says what to ask the administrator for.",
   "err.out_of_scope": "This table is not among those chosen for the question",
   ...en040,
+  ...en050,
 };

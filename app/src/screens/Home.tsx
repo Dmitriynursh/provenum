@@ -70,7 +70,7 @@ export function Home() {
   const lang = getLang();
   // недавнее: анализы и дашборды вместе, свежие сверху
   const recent = [
-    ...project.analyses.map((a) => ({ kind: "a" as const, id: a.id, title: a.title, state: a.stale ? ("stale" as const) : a.state, at: a.updatedAt, h: a.headline })),
+    ...project.analyses.filter((a) => !a.forDashboard).map((a) => ({ kind: "a" as const, id: a.id, title: a.title, state: a.stale ? ("stale" as const) : a.state, at: a.updatedAt, h: a.headline })),
     ...project.dashboards.map((d) => ({ kind: "d" as const, id: d.id, title: d.title, state: d.stale ? ("stale" as const) : d.state, at: d.refreshedAt ?? "", h: d.headline })),
   ].sort((x, y) => y.at.localeCompare(x.at)).slice(0, 8);
   return (

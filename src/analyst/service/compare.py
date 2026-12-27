@@ -282,6 +282,8 @@ def view(root: Path, dash: dict[str, Any], tile: dict[str, Any], st: dict[str, A
         braw, bn = _first(root, brun, column)
         if bn != 1:
             return stop("s_cmp_why_rows")
+        if braw is None:
+            return stop("s_cmp_why_no_base")
         base, ref = _dec(braw), brun["ref"]
         state = an.number_state(root, rec["key"][0], rec["key"][1], brun)["state"]
     if base is None:

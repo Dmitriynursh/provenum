@@ -28,10 +28,11 @@ from analyst.service.util import cell, now, slug, unique
 from analyst.service.i18n import T
 
 PREVIEW_ROWS = 100
-DASH_ORDER = ("format", "title", "params", "filters", "tiles")
-TILE_ORDER = ("id", "kind", "analysis", "step", "title", "text", "at", "params", "ignores", "view", "compare")
+DASH_ORDER = ("format", "title", "own", "layout", "params", "filters", "pages", "tiles")
+TILE_ORDER = ("id", "page", "main", "kind", "analysis", "step", "title", "text", "at", "params", "ignores", "view", "compare")
 KINDS = ("step", "title", "text")
 MAX_TEXT = 5000
+MAX_PAGES = 30
 
 
 def path_of(did: str) -> str:
@@ -44,6 +45,31 @@ def kind_of(tile: dict[str, Any]) -> str:
 
 def is_step(tile: dict[str, Any]) -> bool:
     return kind_of(tile) == "step"
+
+
+def pages_of(dash: dict[str, Any]) -> list[dict[str, str]]:
+    """Страницы дашборда. Пусто — страница одна и без имени: так открываются дашборды прежних версий."""
+    raw = dash.get("pages")
+    return [{"id": str(p["id"]), "title": str(p.get("title") or p["id"])} for p in raw if isinstance(p, dict) and p.get("id")] if isinstance(raw, list) else []
+
+
+def page_of(tile: dict[str, Any], pages: list[dict[str, str]]) -> str | None:
+    """Страница плитки; неизвестная или не названная — первая: плитка никогда не пропадает молча."""
+    if not pages:
+        return None
+    return tile["page"] if tile.get("page") in {p["id"] for p in pages} else pages[0]["id"]
+
+
+def in_order(dash: dict[str, Any]) -> list[tuple[str | None, list[dict[str, Any]]]]:
+    """Плитки по страницам в порядке чтения: так они идут в файл выгрузки. У страницы без текста порядок прежний, как в файле дашборда."""
+    pages = pages_of(dash)
+    out = []
+    for title, pid in [(p["title"], p["id"]) for p in pages] or [(None, None)]:
+        tiles = [t for t in dash["tiles"] if page_of(t, pages) == pid]
+        if pages or any(not is_step(t) for t in tiles):
+            tiles.sort(key=lambda t: ((t.get("at") or {}).get("y", 0), (t.get("at") or {}).get("x", 0)))
+        out.append((title, tiles))
+    return out
 
 
 def ids(root: Path) -> list[str]:
@@ -71,7 +97,7 @@ def load(root: Path, did: str) -> dict[str, Any]:
 
 def dump(doc: dict[str, Any]) -> str:
     tiles = [yamlio.ordered({k: v for k, v in t.items() if v not in (None,)}, TILE_ORDER) for t in doc["tiles"]]
-    body = {k: v for k, v in doc.items() if k != "id" and not (k == "filters" and not v)}  # пустой список фильтров в файл не пишется: прежние файлы не меняются
+    body = {k: v for k, v in doc.items() if k != "id" and not (k in ("filters", "pages", "own") and not v)}  # пустой список фильтров в файл не пишется: прежние файлы не меняются
     return yamlio.dump(yamlio.ordered({**body, "format": 1, "tiles": tiles}, DASH_ORDER))
 
 
@@ -81,10 +107,29 @@ def save(ctx: Context, root: Path, doc: dict[str, Any], label: str) -> None:
     pj.trust_store(ctx).refresh_if(root, was)
 
 
+def _used_elsewhere(root: Path, aid: str, did: str) -> bool:
+    for other in ids(root):
+        if other == did:
+            continue
+        try:
+            tiles = load(root, other)["tiles"]
+        except ServiceError:
+            return True  # не прочитали — не удаляем
+        for t in tiles:
+            if t.get("analysis") == aid or ((t.get("compare") or {}).get("plan") or {}).get("analysisId") == aid:
+                return True
+    return False
+
+
 def delete(ctx: Context, root: Path, did: str) -> None:
-    load(root, did)
+    doc = load(root, did)
+    changes: dict[str, str | None] = {path_of(did): None}
+    own = str(doc.get("own") or "")
+    files = pj.files_of(root)
+    if own and own in an.list_ids(root) and an.load(root, own).get("forDashboard") == did and not _used_elsewhere(root, own, did):
+        changes.update({f"{an.adir(own)}/{name}": None for name in files.listdir(an.adir(own))})  # служебный анализ уходит вместе с дашбордом, одной отменой
     was = pj.trust_store(ctx).is_trusted(root)
-    pj.files_of(root).apply({path_of(did): None}, T("s_dashboards_003"), now())
+    files.apply(changes, T("s_dashboards_003"), now())
     pj.trust_store(ctx).refresh_if(root, was)
 
 
@@ -372,9 +417,15 @@ def tile_view(root: Path, dash: dict[str, Any], tile: dict[str, Any], live: Any 
     from analyst.service import look
     from analyst.service import results as rs
 
+    extra: dict[str, Any] = {}
+    page = page_of(tile, pages_of(dash))
+    if page:
+        extra["page"] = page
+    if tile.get("main"):
+        extra["main"] = True
     if not is_step(tile):
-        return text_tile_view(tile)
-    base: dict[str, Any] = {
+        return {**text_tile_view(tile), **extra}
+    base: dict[str, Any] = {**extra,
         "id": tile["id"], "stepId": tile["step"], "analysisId": tile["analysis"], "title": tile.get("title") or tile["id"],
         "at": tile.get("at") or {"x": 0, "y": 0, "w": 6, "h": 4}, "params": dict(tile.get("params") or {}),
         "ignores": [], "chart": {"type": "table", "y": []}, "result": None, "state": "not_checked", "stale": False, "preview": [],
@@ -384,6 +435,13 @@ def tile_view(root: Path, dash: dict[str, Any], tile: dict[str, Any], live: Any 
     except ServiceError as err:
         base.update(state="blocked", error=err.to_rpc())
         return base
+    from analyst.service import tile_svc
+
+    pick = tile_svc.pick_of(root, tile["analysis"], st["step"])
+    if pick is not None:
+        base["pick"], base["kinds"] = tile_svc.pick_view(pick), tile_svc.kinds(pick)
+    if tile_svc.editable(root, dash, tile):
+        base["ownSql"] = True
     mapped = set((tile.get("params") or {}).values())
     base["ignores"] = [n for n in dash["params"] if n not in mapped]
     run = st["run"]
@@ -433,6 +491,7 @@ def view(root: Path, dash: dict[str, Any], live: Any = None) -> dict[str, Any]:
     stamps = [t["result"]["executedAt"] for t in tiles if t["result"] and not t.get("error")] or [t["result"]["executedAt"] for t in tiles if t["result"]]
     return {
         "id": dash["id"], "title": dash["title"], "params": _params_view(dash), "filters": filters_view(dash), "tiles": tiles,
+        "pages": pages_of(dash), "layout": 2 if dash.get("layout") == 2 else 1,
         "state": an._worst(states) if states else "clean",  # noqa: SLF001
         "dataUntil": ks.data_until(root), "refreshedAt": min(stamps) if stamps else None,
     }
@@ -480,7 +539,7 @@ def copy(ctx: Context, root: Path, did: str, title: str | None = None) -> dict[s
     doc = load(root, did)
     taken = {load(root, x)["title"] for x in ids(root)}
     title = (title or "").strip() or an.copy_title(doc["title"], taken)
-    new = {**doc, "id": new_id(root, title), "title": title}
+    new = {**{k: v for k, v in doc.items() if k != "own"}, "id": new_id(root, title), "title": title}  # служебный анализ остаётся у оригинала: правка копии заведёт свой
     save(ctx, root, new, T("s_copy_label", title=title))
     for tile in new["tiles"]:
         data = _marked(root, did, tile["id"])
@@ -490,7 +549,9 @@ def copy(ctx: Context, root: Path, did: str, title: str | None = None) -> dict[s
 
 
 def new_id(root: Path, title: str) -> str:
-    return unique(slug(title) or "dashboard", set(ids(root)))
+    turns = root / ".local" / "turns"  # разговор удалённого дашборда не должен достаться новому с тем же названием
+    old = {d.name.removeprefix("_dash_") for d in turns.glob("_dash_*")} if turns.is_dir() else set()
+    return unique(slug(title) or "dashboard", set(ids(root)) | old)
 
 
 _URL = re.compile(r"(?i)(?:\b[a-z][a-z0-9+.\-]*://|!\[|<\s*(?:img|script|iframe|a|link|object|embed|svg)\b|\bdata:|\bjavascript:|\]\(\s*(?:www\.|//))")
@@ -517,7 +578,31 @@ def _same_view(old: Any, new: Any) -> bool:
     return bool(new == old or new == look.read_chart(old))
 
 
+def _keep_unseen(dash: dict[str, Any], p: dict[str, Any]) -> dict[str, Any]:
+    """Окно сохраняет дашборд целиком. Плитка, которая появилась, пока человек правил (её добавил разговор), окну ещё не известна:
+    она, её страница и её период остаются, а не стираются прежним видом."""
+    if "tiles" not in p or "known" not in p:
+        return p
+    sent = {t["id"] for t in p["tiles"]}
+    fresh = [t for t in dash["tiles"] if t["id"] not in sent and t["id"] not in set(p["known"])]
+    if not fresh:
+        return p
+    view = lambda t: {"id": t["id"], "title": t.get("title") or t["id"], "at": t["at"], **({"page": t["page"]} if t.get("page") else {}),  # noqa: E731
+                      **({"main": True} if t.get("main") else {}),
+                      **({"analysisId": t["analysis"], "stepId": t["step"], "params": dict(t.get("params") or {}), "ignores": [], "view": t.get("view"), "compare": t.get("compare")}
+                         if is_step(t) else {"kind": kind_of(t), "text": t.get("text") or "", "stepId": "", "analysisId": "", "params": {}, "ignores": []})}
+    out = {**p, "tiles": [*p["tiles"], *(view(t) for t in fresh)]}
+    if "params" in p:
+        names = {v for t in fresh for v in (t.get("params") or {}).values()} - {x["name"] for x in p["params"]}
+        out["params"] = [*p["params"], *({k: v for k, v in x.items() if k in ("name", "label", "type", "value")} for x in _params_view(dash) if x["name"] in names)]
+    if "pages" in p:
+        have = {x["id"] for x in p["pages"]}
+        out["pages"] = [*p["pages"], *(x for x in pages_of(dash) if x["id"] not in have and any(t.get("page") == x["id"] for t in fresh))]
+    return out
+
+
 def apply_save(root: Path, dash: dict[str, Any], p: dict[str, Any]) -> None:
+    p = _keep_unseen(dash, p)
     if "title" in p:
         if not p["title"].strip():
             raise ServiceError("bad_request", T("s_dashboards_008"))
@@ -535,6 +620,16 @@ def apply_save(root: Path, dash: dict[str, Any], p: dict[str, Any]) -> None:
                 same = all(old.get(k) == prm[k] for k in ("preset", "start", "end"))  # назавтра в файле ещё вчерашние даты: правка плитки их не трогает, пересчитает «Обновить»
                 if not same and (prm["start"], prm["end"]) != (lo.isoformat(), hi.isoformat()):
                     raise ServiceError("bad_param", T("s_preset_dates", name=name, start=lo.isoformat(), end=hi.isoformat()))
+    if "pages" in p:
+        if len(p["pages"]) > MAX_PAGES:
+            raise ServiceError("bad_request", T("s_page_many", n=MAX_PAGES))
+        clean = [{"id": x["id"], "title": x["title"].strip()[:80]} for x in p["pages"]]
+        if any(not x["id"] or not x["title"] for x in clean) or len({x["id"] for x in clean}) != len(clean):
+            raise ServiceError("bad_request", T("s_page_bad"))
+        dash["pages"] = clean
+    if p.get("layout") == 2:
+        dash["layout"] = 2
+    pages = pages_of(dash)
     if "tiles" in p:
         seen: set[str] = set()
         tiles = []
@@ -547,11 +642,16 @@ def apply_save(root: Path, dash: dict[str, Any], p: dict[str, Any]) -> None:
             if any(not isinstance(at.get(k), int) or at[k] < 0 for k in ("x", "y", "w", "h")) or at["w"] < 1 or at["h"] < 1:
                 raise ServiceError("bad_request", T("s_dashboards_010", id=t['id']))
             kind = t.get("kind") or "step"
+            place: dict[str, Any] = {}
+            if pages:  # страница не названа — остаётся прежняя
+                place["page"] = page_of({"page": t.get("page") or (stored.get(t["id"]) or {}).get("page")}, pages)
+            if t.get("main") if "main" in t else (stored.get(t["id"]) or {}).get("main"):
+                place["main"] = True
             if kind in ("title", "text"):
-                tiles.append(_text_tile(t, kind, at))
+                tiles.append({**_text_tile(t, kind, at), **place})
                 continue
             tile = {"id": t["id"], "analysis": t["analysisId"], "step": t["stepId"], "title": t["title"], "at": {k: at[k] for k in ("x", "y", "w", "h")},
-                    "params": dict(t.get("params") or {}), "ignores": []}
+                    "params": dict(t.get("params") or {}), "ignores": [], **place}
             old = stored.get(t["id"])
             old = old if old and is_step(old) and (old.get("analysis"), old.get("step")) == (tile["analysis"], tile["step"]) else None
             try:
@@ -560,7 +660,7 @@ def apply_save(root: Path, dash: dict[str, Any], p: dict[str, Any]) -> None:
                 if old is None:
                     raise
                 # шага больше нет, плитка об этом говорит сама: перенести соседнюю или убрать эту всё равно можно
-                tiles.append({**old, "title": tile["title"], "at": tile["at"]})
+                tiles.append({**{k: v for k, v in old.items() if k not in ("page", "main")}, "title": tile["title"], "at": tile["at"], **place})
                 continue
             if not tile["params"]:
                 chain, _ = chain_steps(root, adoc, step)

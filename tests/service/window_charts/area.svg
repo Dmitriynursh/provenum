@@ -1,45 +1,45 @@
 <svg width="680" height="320" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 680 320">
 <rect width="680" height="320" x="0" y="0" fill="none"></rect>
-<path d="M32.4 264.5L664 264.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M32.4 186.5L664 186.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M32.4 108.5L664 108.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M32.4 30.5L664 30.5" fill="none" stroke="#e2e2e6"></path>
-<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="-6" transform="translate(32.44 15)" fill="#5d5f69">млн ₸</text>
-<path d="M32.4 264.5L664 264.5" fill="none" stroke="#e2e2e6" stroke-linecap="round"></path>
-<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 264)" fill="#5d5f69">0</text>
-<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 186)" fill="#5d5f69">5</text>
-<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 108)" fill="#5d5f69">10</text>
-<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 30)" fill="#5d5f69">15</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(137.7 272)" fill="#5d5f69">01.01.2025</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(348.22 272)" fill="#5d5f69">01.02.2025</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(558.74 272)" fill="#5d5f69">01.03.2025</text>
+<path d="M32.4 264.5L664 264.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M32.4 186.5L664 186.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M32.4 108.5L664 108.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M32.4 30.5L664 30.5" fill="none" stroke="#e4e6ef"></path>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="-6" transform="translate(32.44 15)" fill="#5d627a">млн ₸</text>
+<path d="M32.4 264.5L664 264.5" fill="none" stroke="#e4e6ef" stroke-linecap="round"></path>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 264)" fill="#5d627a">0</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 186)" fill="#5d627a">5</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 108)" fill="#5d627a">10</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 30)" fill="#5d627a">15</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(137.7 272)" fill="#5d627a">01.01.2025</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(348.22 272)" fill="#5d627a">01.02.2025</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(558.74 272)" fill="#5d627a">01.03.2025</text>
 <g clip-path="url(#c0-zr2-c0)">
-<path d="M137.7 108L348.2 76.8L558.7 30L558.7 264L348.2 264L137.7 264Z" fill="#3b55e6" fill-opacity="0.12"></path>
+<path d="M137.7 108L348.2 76.8L558.7 30L558.7 264L348.2 264L137.7 264Z" fill="#2b43e6" fill-opacity="0.12"></path>
 </g>
 <g clip-path="url(#c0-zr2-c1)">
-<path d="M137.7 139.2L348.2 123.6L558.7 92.4L558.7 264L348.2 264L137.7 264Z" fill="#576dea" fill-opacity="0.12"></path>
+<path d="M137.7 139.2L348.2 123.6L558.7 92.4L558.7 264L348.2 264L137.7 264Z" fill="#e8622a" fill-opacity="0.12"></path>
 </g>
 <g clip-path="url(#c0-zr2-c0)">
-<path d="M137.7 108L348.2 76.8L558.7 30" fill="none" stroke="#3b55e6" stroke-width="2" stroke-linejoin="bevel"></path>
+<path d="M137.7 108L348.2 76.8L558.7 30" fill="none" stroke="#2b43e6" stroke-width="2" stroke-linejoin="bevel"></path>
 </g>
 <g clip-path="url(#c0-zr2-c1)">
-<path d="M137.7 139.2L348.2 123.6L558.7 92.4" fill="none" stroke="#576dea" stroke-width="2" stroke-linejoin="bevel"></path>
+<path d="M137.7 139.2L348.2 123.6L558.7 92.4" fill="none" stroke="#e8622a" stroke-width="2" stroke-linejoin="bevel"></path>
 </g>
-<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,137.7,108)" fill="#3b55e6"></path>
-<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,348.22,76.8)" fill="#3b55e6"></path>
-<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,558.74,30)" fill="#3b55e6"></path>
-<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,137.7,139.2)" fill="#576dea"></path>
-<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,348.22,123.6)" fill="#576dea"></path>
-<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,558.74,92.4)" fill="#576dea"></path>
-<path d="M-5 -5l260 0l0 22l-260 0Z" transform="translate(215 303)" fill="rgb(0,0,0)" fill-opacity="0" stroke="#b7b9be" stroke-width="0"></path>
-<path d="M0 7L25 7" transform="translate(216 302)" fill="#000" stroke="#3b55e6" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10"></path>
-<path d="M18.1 7A5.6 5.6 0 1 1 18.1 6.4A5.6 5.6 0 0 1 18.1 7" transform="translate(216 302)" fill="#3b55e6"></path>
-<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" x="30" y="7" transform="translate(216 302)" fill="#5d5f69">поступило</text>
-<path d="M-1 1l139 0l0 12l-139 0Z" transform="translate(216 302)" fill="none"></path>
-<path d="M0 7L25 7" transform="translate(363 302)" fill="#000" stroke="#576dea" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10"></path>
-<path d="M18.1 7A5.6 5.6 0 1 1 18.1 6.4A5.6 5.6 0 0 1 18.1 7" transform="translate(363 302)" fill="#576dea"></path>
-<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" x="30" y="7" transform="translate(363 302)" fill="#5d5f69">выбыло</text>
-<path d="M-1 1l103 0l0 12l-103 0Z" transform="translate(363 302)" fill="none"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,137.7,108)" fill="#2b43e6"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,348.22,76.8)" fill="#2b43e6"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,558.74,30)" fill="#2b43e6"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,137.7,139.2)" fill="#e8622a"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,348.22,123.6)" fill="#e8622a"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(3,0,0,3,558.74,92.4)" fill="#e8622a"></path>
+<path d="M-5 -6.5l260 0l0 25l-260 0Z" transform="translate(215 301.5)" fill="rgb(0,0,0)" fill-opacity="0" stroke="#b7b9be" stroke-width="0"></path>
+<path d="M0 7L25 7" transform="translate(216 300.5)" fill="#000" stroke="#2b43e6" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10"></path>
+<path d="M18.1 7A5.6 5.6 0 1 1 18.1 6.4A5.6 5.6 0 0 1 18.1 7" transform="translate(216 300.5)" fill="#2b43e6"></path>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" x="30" y="7" transform="translate(216 300.5)" fill="#5d627a">поступило</text>
+<path d="M-1 1l139 0l0 12l-139 0Z" transform="translate(216 300.5)" fill="none"></path>
+<path d="M0 7L25 7" transform="translate(363 300.5)" fill="#000" stroke="#e8622a" stroke-width="2" stroke-linecap="butt" stroke-miterlimit="10"></path>
+<path d="M18.1 7A5.6 5.6 0 1 1 18.1 6.4A5.6 5.6 0 0 1 18.1 7" transform="translate(363 300.5)" fill="#e8622a"></path>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" x="30" y="7" transform="translate(363 300.5)" fill="#5d627a">выбыло</text>
+<path d="M-1 1l103 0l0 12l-103 0Z" transform="translate(363 300.5)" fill="none"></path>
 <defs >
 <clipPath id="c0-zr2-c0">
 <path d="M31 29l635 0l0 236l-635 0Z" fill="#000"></path>

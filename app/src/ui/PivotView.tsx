@@ -55,7 +55,7 @@ export function PivotView({ chart, result, project, state, height }: { chart: Ch
                 const f = show(c);
                 const at = pv.at[i]![j];
                 return (
-                  <td key={j} className={`r num ${mark ? `rl ${mark.rule.tone}` : ""}`} style={share != null ? { background: `color-mix(in oklab,var(--s1) ${Math.round(10 + share * 70)}%,var(--up))`, color: share > 0.6 ? "#fff" : undefined } : undefined}>
+                  <td key={j} className={`r num ${mark ? `rl ${mark.rule.tone}` : ""}`} style={share != null ? { background: `color-mix(in oklab,var(--s1) ${Math.round(10 + share * 70)}%,var(--up))`, color: share > 0.6 ? "var(--onfill)" : undefined } : undefined}>
                     {c == null ? <span className="mut">—</span> : (
                       <button className="num" title={typeof f === "string" ? f : f.full} aria-label={`${keyText(r, result.columns, rows, lang)}, ${keyText(pv.cols[j]!, result.columns, cols, lang)}: ${typeof f === "string" ? f : f.full}${mark ? ", " + t(`ed.tone.${mark.tone}` as never) : ""}. ${t("passport.open")}`}
                         onClick={() => at != null && openPassport({ ref: result.ref, column: value, row: at })}>{mark ? mark.icon + " " : ""}{typeof f === "string" ? f : f.short}</button>

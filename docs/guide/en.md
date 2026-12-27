@@ -89,7 +89,7 @@ The sample project is stored in the `Documents\Provenum` folder next to your own
 
 ### Installing
 
-1. From the release page download two files: the installer `Provenum-0.4.1-setup.exe` and the checksum file `Provenum-0.4.1-setup.exe.sha256`.
+1. From the release page download two files: the installer `Provenum-0.5.0-setup.exe` and the checksum file `Provenum-0.5.0-setup.exe.sha256`.
 2. Check the checksum (below). It takes a minute.
 3. Run the installer. The Provenum setup window opens. You need neither administrator rights nor internet.
 4. Windows may show a blue window, “Windows protected your PC”. More about it below.
@@ -119,13 +119,13 @@ The order:
 Next to the installer on the release page there is a file with the checksum: the same name as the installer plus `.sha256`. Download both files into one folder. Open PowerShell in that folder and run one command (use your own file name):
 
 ```powershell
-(Get-FileHash .\Provenum-0.4.1-setup.exe -Algorithm SHA256).Hash -eq (Get-Content .\Provenum-0.4.1-setup.exe.sha256).Split(' ')[0]
+(Get-FileHash .\Provenum-0.5.0-setup.exe -Algorithm SHA256).Hash -eq (Get-Content .\Provenum-0.5.0-setup.exe.sha256).Split(' ')[0]
 ```
 
 - `True`: the file matches what the author published. You can install it.
 - `False`: do not run the file. Download it again.
 
-If there is no `.sha256` file, print the sum with `Get-FileHash .\Provenum-0.4.1-setup.exe -Algorithm SHA256` and compare it with the sum on the release page.
+If there is no `.sha256` file, print the sum with `Get-FileHash .\Provenum-0.5.0-setup.exe -Algorithm SHA256` and compare it with the sum on the release page.
 
 This protects you from a damaged or swapped file during download. If the release page itself was swapped, the comparison cannot help. So download only from the official project page.
 
@@ -147,7 +147,7 @@ Good to know:
 
 ### Silent install (for administrators)
 
-`Provenum-0.4.1-setup.exe /S /D=folder` installs without a window (`/D=` goes last, without quotes). `/NS` creates no shortcuts, `/VERIFY` only checks the file.
+`Provenum-0.5.0-setup.exe /S /D=folder` installs without a window (`/D=` goes last, without quotes). `/NS` creates no shortcuts, `/VERIFY` only checks the file.
 
 ### Removing
 
@@ -467,7 +467,7 @@ After any change you need “Recalculate”.
 
 ## 8. Dashboard
 
-A dashboard is a page of tiles. A tile shows the result of one analysis step.
+A dashboard is made of tiles: charts, numbers, tables and notes. You can build a tile right on the dashboard or take it from an analysis. A dashboard can have several pages.
 
 ### Build a dashboard from a table (no model needed)
 
@@ -479,14 +479,53 @@ You get an ordinary analysis and a dashboard: the queries are visible and editab
 
 ![Building a dashboard from a table](img/en/build.png)
 
+### Build a dashboard in words
+
+You need a connected model ([section 10](#10-the-ai-model)). Its requests cost money; your spending limits apply.
+
+1. Click “New dashboard” and enter a name. In the field “Describe what you want to see” write, for example: “Amount by month, top 10 stations, comparison with last year”. If you know where the data is, choose the table with the “Data” button.
+2. The list “Proposed changes” appears on the right: which charts, from which table and what they calculate. **The dashboard stays as is until you agree.** Untick what you do not need, or write in the field what to correct.
+3. Click “Apply”. The tiles are calculated and pass the same checks as the ones built by hand.
+
+![The list of changes in the dashboard chat](img/en/chat.png)
+
+Then write what to change: “break it down by district”, “make it bars”, “move the table to a second page”, “remove the last chart”. The “Chat” button at the top opens the chat.
+
+- **About one tile:** the pencil on the tile, the “Chat” tab. The request is about this tile.
+- **A single change** is applied at once. Several changes, and any removal, come as a list first.
+- **“Undo the changes of this reply”** takes back everything the reply did. What you changed yourself afterwards stays, and the program names those tiles.
+- **Numbers:** the model does not write them into tiles or titles; a query calculates them. The query is on the “Query” tab, and every number has a passport.
+- If the request cannot be done, the model says why.
+
 ### An empty dashboard
 
-“New dashboard” on the left or on the project start. Enter a name and add tiles yourself.
+“New dashboard” on the left or on the project start. Enter a name. The empty page shows what you can do: “Build a chart”, “Take from an analysis”, “Write a query”, “Text or heading”. The “Add” button at the top has the same.
 
-### Add a tile
+### Build a chart on the dashboard
 
-1. In a step with a result click “To dashboard” and choose which one: the list has all dashboards of the project and “New dashboard”. After that there is an “Open” button at the bottom.
-2. Or open the dashboard, click “Edit”, then “Add a tile” and pick a step. Steps without a result are not listed.
+You need neither an analysis nor a model.
+
+1. “Add”, “Build a chart”, choose a table. If the table has not been studied yet, the program studies it first.
+2. The settings open on the right. **“What to count”**: a column and an action (sum, average, distinct values and others) or the number of rows. Up to three measures.
+3. **“How to split”**: over time (day, week, month and so on) and by one or two columns.
+4. **“How to show”**: the chart type is chosen by its icon. A pale type does not suit this data; point at it or click it, and the reason is written below.
+
+The tile changes at once. If the current type does not suit the new breakdown, the program picks another one and says what it changed and why. Checks, the number passport and the query are the same as in an analysis step. The query is on the “Query” tab. If you edit it by hand, the buttons are turned off for this tile.
+
+![Building a chart on a dashboard](img/en/tile.png)
+
+### Add something ready
+
+- “Add”, “Take from an analysis”: pick a step. Steps without a result are not listed.
+- Or in a step with a result click “To dashboard” and choose which one.
+- “Add”, “Write a query”: your own `SELECT`. A single number is shown as a number at once.
+
+### Pages
+
+- “Add”, “Add a page”, or “+” next to the tabs. What you already had stays on the first page.
+- “⋯” at a tab: rename, move, duplicate, delete. “Undo” right after a deletion brings the page back with its tiles, and what you did after the deletion stays.
+- The period and the filters are shared by all pages.
+- The HTML report and the Excel file contain all pages.
 
 ### Work with a dashboard
 
@@ -495,8 +534,9 @@ You get an ordinary analysis and a dashboard: the queries are visible and editab
 - A tile that a shared parameter does not apply to is marked “… not applied”.
 - If tiles have a caveat with a question, it is shown once, as a line at the top of the dashboard, with the possible answers.
 - Click a number in a tile: its passport opens. For a bar or a point of a chart use the right button, “Where this number comes from”. A tile has the same mark as its step.
-- “Edit” turns on edit mode: tiles can be dragged, resized and renamed right in the header. The name of the step in the analysis does not change. With the keyboard, arrows move a tile and `Shift` with arrows resizes it. “Done” turns editing off.
-- A tile menu has “Change” (opens the tile’s analysis with the conversation, the step attached to the question), “Open the analysis of the tile …”, “Remove the tile …”.
+- There is no separate edit mode. Point at a tile: drag it by the dots at the top, resize it by the corner, and the pencil opens its settings. With the keyboard, arrows move a tile and `Shift` with arrows resizes it.
+- The title of a tile is changed at the top of its settings. The name of the step in the analysis stays the same.
+- The tile menu “⋯” has “Duplicate”, “Change” (opens the tile’s analysis with the conversation, the step attached to the question), “Open the analysis of the tile …”, “Remove the tile …”.
 - A result marked “Do not trust” is added to a dashboard only after confirmation: “Add anyway”.
 
 ![Dashboard](img/en/dashboard.png)
@@ -506,7 +546,7 @@ You get an ordinary analysis and a dashboard: the queries are visible and editab
 The same settings are available in two places:
 
 - **In an analysis:** the step’s “⋯” menu, “Chart settings”. The look is saved in the step and applies wherever the step is shown without its own look.
-- **On a dashboard:** “Edit”, then click a tile. “Chart settings” open on the right. The change affects only this tile. “As in the analysis” brings back the common look of the step.
+- **On a dashboard:** the pencil on a tile. The “Chart” tab has the data and the type, “Look” has the size, colors, labels, numbers, a goal and a comparison, “Query” has the query text. The change affects only this tile. “As in the analysis” brings back the common look of the step.
 
 Changes show at once and are saved by themselves; “Undo” brings back the previous value. Settings change only the look: the number, the state mark and the caveats stay. What is not available for this data is not hidden, the reason is written next to it.
 
@@ -515,7 +555,8 @@ Changes show at once and are saved by themselves; “Undo” brings back the pre
 | Group | What is in it |
 |---|---|
 | Data | the chart type, which columns to show, the order, “Show no more than”, “Other” |
-| Appearance | colors, value labels, the legend, axis titles and limits, horizontal bars |
+| Size | “Small”, “Medium”, “Large”, “Full width”; “Main tile” makes the most important one stand out |
+| Appearance | color sets and the color of each series, value labels, the legend, axis titles and limits, horizontal bars |
 | Numbers | decimal places, abbreviation to thousands and millions, a share as a percentage, your own unit if the program does not know it |
 | Goal and coloring | a goal line and the rules “greater”, “less”, “between” with a color and a sign |
 | Comparison | only on a dashboard, see below |
@@ -555,7 +596,7 @@ The same with the keyboard: the tile’s “⋯” menu, “Tile values…”, �
 
 ### Compare with a previous period or a plan
 
-In “Edit” mode click a tile, group “Comparison”. There are “With the previous period”, “With the same period a year ago” and “With a plan” (a number or the value of a step).
+The pencil on a tile, “Look”, group “Comparison”. There are “With the previous period”, “With the same period a year ago” and “With a plan” (a number or the value of a step).
 
 A number gets an arrow, a percentage and a difference; a line gets a dashed line of the previous period. If the period is not over yet, the same number of days is compared, and this is written next to it. The percentage is not shown if the earlier value was zero or the sign changed. For shares the difference is shown.
 
@@ -565,7 +606,7 @@ In the dates button: “Today”, “7 days”, “This month”, “Previous qu
 
 ### Titles and explanations
 
-“Edit”, “Add a tile”, then “Section title” or “Text”. These are a person’s words: such tiles have no check mark, only the label “Text”.
+“Add”, then “Text or heading” or “Section title”. Double-click a text to edit it. These are a person’s words: such tiles have no check mark, only the label “Text”.
 
 ### Show on a screen
 
@@ -692,6 +733,7 @@ Everything that is sent goes to the model provider (or to the address of your se
 At the “Totals” level the following is sent:
 
 - your question and the course of the conversation;
+- in the dashboard chat: titles and settings of tiles, pages and the period. The numbers shown are not among them;
 - the schema: table and column names, types, an approximate row count, comments, plus the knowledge about the data and the questions to you that have no answer yet (at the “Schema only” level these are left out);
 - the result of the model’s query: **only** if the program proved that it is totals by group with at least 5 records in each group (up to 50 rows). Otherwise the model gets only the number of rows and the column names;
 - project notes: the file `PROJECT.md` in the project folder (where you write in your own words what the tables mean and which rules are mandatory; edit it in any text editor), the knowledge you added yourself, and your “In my own words” answers to questions about the data;
@@ -742,17 +784,21 @@ This guide opens without a network. The “⋯” menu next to the project name 
 | `Enter` / `Shift+Enter` | In the question field: send / new line |
 | `Ctrl+C` | In a table: copy the selected rows |
 | `Esc` on a dashboard | Shrink a tile, leave presenting |
-| Arrows, `Shift` with arrows | On a dashboard in “Edit” mode: move a tile / resize it |
+| Arrows, `Shift` with arrows | On a dashboard, when a tile handle is focused: move a tile / resize it |
+| `Ctrl` and `+`, `Ctrl` and `−`, `Ctrl+0` | Zoom the whole program in, out, back to normal |
 
 `Ctrl+Z` and `Ctrl+Y` do not act while the cursor is in an input field. There are also undo and redo buttons in the top bar of an analysis. The program remembers the last 200 changes of a project.
 
-### Text size, theme, language
+### Style, zoom, text size, language
 
 Open “Settings”, the “Appearance and language” block.
 
 - “Text size”: “Normal”, “Larger”, “Large”.
-- “Theme”: “Like the system”, “Light”, “Dark”. You can also switch the theme with the sun or moon button in the top bar.
+- “Style”: “Signal” (light, blue), “Night” (dark), “Column” (magazine-like, red). The style applies to all screens, charts and the HTML report. “Switch to Night with the Windows dark theme” follows the system. The sun or moon button in the top bar turns Night on and brings the previous style back.
+- “Zoom”: from 80 to 150%. It changes the whole window at once, which helps on a small screen.
 - “Language”: “Русский” or “English”.
+
+![Style, zoom and language](img/en/styles.png)
 
 ### Project time zone
 

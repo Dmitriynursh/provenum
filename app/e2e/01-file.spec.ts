@@ -39,7 +39,7 @@ test("1. файл → загрузка → запрос → график → п�
   await page.getByRole("button", { name: "График" }).click();
   await page.getByRole("region").filter({ has: page.getByRole("button", { name: "График", exact: true }) }).getByRole("button", { name: "Ещё" }).click();
   await page.getByRole("menuitem", { name: "Настроить график" }).click();
-  await page.getByRole("combobox", { name: "Вид", exact: true }).selectOption({ label: "Столбцы" });
+  await page.getByRole("radiogroup", { name: "Вид" }).getByRole("radio", { name: "Столбцы", exact: true }).click();
   // график из нескольких строк рисуется списком столбцов: у каждого подпись и число (то же, что в таблице)
   const bars = page.getByRole("list", { name: "Регион" });
   await expect(bars).toBeVisible();

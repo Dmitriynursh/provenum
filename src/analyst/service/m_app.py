@@ -17,7 +17,7 @@ from analyst.service import i18n
 from analyst.service.i18n import T
 
 
-def _settings(ctx: Context) -> dict[str, str]:
+def _settings(ctx: Context) -> dict[str, Any]:
     data: dict[str, Any] = {}
     if ctx.paths.settings.is_file():
         try:
@@ -25,7 +25,10 @@ def _settings(ctx: Context) -> dict[str, str]:
         except ValueError:
             data = {}
     lang = data.get("language") or _system_language()
-    return {"language": lang if lang in ("ru", "en") else "en", "theme": data.get("theme") if data.get("theme") in ("light", "dark", "system") else "system",
+    theme = data.get("theme")  # до 0.5.0 были только светлая, тёмная и «как в системе»
+    style = data.get("style") if data.get("style") in STYLES else ("night" if theme == "dark" else "signal")
+    follow = data["followDark"] if isinstance(data.get("followDark"), bool) else theme not in ("light", "dark")
+    return {"style": style, "followDark": follow, "zoom": data.get("zoom") if data.get("zoom") in ZOOMS else 100, "language": lang if lang in ("ru", "en") else "en", "theme": data.get("theme") if data.get("theme") in ("light", "dark", "system") else "system",
             "textSize": data.get("textSize") if data.get("textSize") in ("normal", "large", "larger") else "normal"}
 
 
@@ -49,10 +52,17 @@ async def app_info(ctx: Context, p: dict[str, Any]) -> Any:
     return {"version": pj.VERSION, "settings": _settings(ctx), "projects": pj.cards(ctx), "model": model_status(ctx)}
 
 
-@rpc("app.settings", obj(optional={"language": enum("ru", "en"), "theme": enum("light", "dark", "system"), "textSize": enum("normal", "large", "larger")}, required={}), op=True)
+STYLES = ("signal", "night", "polosa")
+ZOOMS = (80, 90, 100, 110, 125, 150)
+
+
+@rpc("app.settings", obj(optional={"language": enum("ru", "en"), "theme": enum("light", "dark", "system"), "textSize": enum("normal", "large", "larger"),
+                                  "style": enum(*STYLES), "followDark": bool, "zoom": enum(*ZOOMS)}, required={}), op=True)
 async def app_settings(ctx: Context, p: dict[str, Any]) -> Any:
     s = _settings(ctx)
-    s.update({k: v for k, v in p.items() if k in ("language", "theme", "textSize")})
+    if "theme" in p:  # окно прежней версии знает только тему
+        s["style"], s["followDark"] = "night" if p["theme"] == "dark" else "signal", p["theme"] == "system"
+    s.update({k: v for k, v in p.items() if k in ("language", "theme", "textSize", "style", "followDark", "zoom")})
     write_json_atomic(ctx.paths.settings, s)
     i18n.sync(ctx.paths.settings)  # новый язык действует сразу, в том числе для уже посчитанных результатов
     return s

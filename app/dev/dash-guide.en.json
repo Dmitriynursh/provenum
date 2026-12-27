@@ -1,0 +1,62 @@
+[
+ {
+  "calls": [
+   {
+    "id": "d1",
+    "name": "dashboard_change",
+    "arguments": {
+     "changes": [
+      {
+       "op": "add_tile",
+       "title": "Amount",
+       "table": "rentals",
+       "date": "ride_date",
+       "measures": [
+        {
+         "column": "amount",
+         "agg": "sum"
+        }
+       ],
+       "type": "number",
+       "compare": "previous"
+      },
+      {
+       "op": "add_tile",
+       "title": "Amount by month",
+       "table": "rentals",
+       "date": "ride_date",
+       "measures": [
+        {
+         "column": "amount",
+         "agg": "sum"
+        }
+       ],
+       "grain": "month",
+       "size": "wide"
+      },
+      {
+       "op": "add_tile",
+       "title": "Stations by amount",
+       "table": "rentals",
+       "date": "ride_date",
+       "measures": [
+        {
+         "column": "amount",
+         "agg": "sum"
+        }
+       ],
+       "dims": [
+        "station_code"
+       ],
+       "limit": 10
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Done.\", \"refs\": {}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ }
+]

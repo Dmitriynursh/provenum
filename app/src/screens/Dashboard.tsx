@@ -8,17 +8,22 @@ import { periodInvalid, periodProblem } from "../store/edits";
 import { dashboardKey, isBlocking, saves } from "../lib/queue";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { call, toRpcError } from "../api/client";
-import type { Analysis, Cell, Chart, DashFilter, Dashboard, DrillRef, Live, Param, PickRef, State, Tile } from "../api/types";
+import type { Analysis, Cell, DashFilter, DashPage, Dashboard, TilePick, DrillRef, Live, Param, PickRef, State, Tile } from "../api/types";
 import { getLang, paramLabel, t, tp } from "../i18n";
 import { formatCell, formatDate, formatDateValue, isNumericType } from "../lib/format";
 import { COLS, clampBox, resolve } from "../lib/grid";
 import { firstFree, toSave } from "../lib/tiles";
 import { addDays } from "../lib/params";
 import { calcTile, go, handleError, loadDashboard, openPassport, putProject, toast, waitJob } from "../store/actions";
-import { set, useStore } from "../store/store";
+import { getState, set, useStore } from "../store/store";
 import { getPanels, hide as hidePanel, show as showPanel, usePanels } from "../lib/panels";
 import { ChartView, type Point, useRows } from "../ui/ChartView";
 import { ChartPanel } from "../ui/ChartPanel";
+import { PageBar, type PageOps } from "../ui/PageBar";
+import { PickPanel } from "../ui/TablePicker";
+import { TileBuilder, firstPick, localType } from "../ui/TileBuilder";
+import { addPage, adopt, copyPage, movePage, newId, putBack, removePage, renamePage, tidy, tilesOn } from "../lib/pages";
+import { tableOptions } from "../lib/tableOptions";
 import { planSteps } from "../lib/panelRules";
 import { BigValue, bigColumns } from "../ui/BigValue";
 import { CompareLine } from "../ui/CompareLine";
@@ -28,28 +33,31 @@ import { RowsDialog } from "../ui/RowsDialog";
 import { Dialog, Dot, Empty, ErrorBox, Icon, MoreMenu, Skeleton, StateChips, StaleNote, fmtTime } from "../ui/kit";
 import { Markdown } from "../lib/markdown";
 import { Frame } from "./Frame";
+import { DashChat, DashModelNeeded, DashStart, boardCount, liveTurn, loadDashTurns, pendingBoard, useDashTurns } from "./DashChat";
+import { rememberTalk, startTalk } from "../lib/dashTalk";
 import { DistrustDialog } from "./Step";
 
-const ROW = 84, GAP = 12;
-const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
+const ROW = 62, GAP = 10;
 const isText = (x: Tile) => x.kind === "title" || x.kind === "text";
-interface Draft { tiles: Tile[]; params: Param[]; filters: DashFilter[] }
+/** known — плитки, которые окно видело: чего в нём нет (добавила модель, пока человек правил), сохранение не стирает. */
+interface Draft { tiles: Tile[]; params: Param[]; filters: DashFilter[]; pages: DashPage[]; known?: string[] }
+/** Сохранённый дашборд как основа правок. Прежняя версия: полоса чисел занимала высокие плитки; показываем её низкой, новое расположение запишется с первой правкой. */
+const draftOf = (d: Dashboard): Draft => {
+  const pages = d.pages ?? [];
+  const tiles = d.layout === 2 ? d.tiles : (pages.length ? pages.map((p) => p.id) : [undefined]).flatMap((p) => adopt(tilesOn(d.tiles, pages, p), isNumberTile));
+  return { tiles, params: d.params, filters: d.filters ?? [], pages, known: d.tiles.map((x) => x.id) };
+};
 
 /** Следующий, более мелкий шаг дат для провала: год → квартал → месяц → день. */
 export const nextGrain = (step: string | undefined): DrillRef["grain"] | null => (step === "year" ? "quarter" : step === "quarter" ? "month" : step === "month" || step === "week" ? "day" : null);
 const parentStep = (g: DrillRef["grain"]): "year" | "quarter" | "month" => (g === "quarter" ? "year" : g === "month" ? "quarter" : "month");
 
-function AddTile({ project, onAdd, onText, onClose }: { project: string; onAdd: (a: Analysis, stepId: string) => void; onText: (kind: "title" | "text") => void; onClose: () => void }) {
-  const list = useStore((s) => s.project!.analyses);
+function AddTile({ project, onAdd, onClose }: { project: string; onAdd: (a: Analysis, stepId: string) => void; onClose: () => void }) {
+  const list = useStore((s) => s.project!.analyses).filter((a) => !a.forDashboard);
   const [full, setFull] = useState<Analysis[] | null>(null);
   useEffect(() => { void Promise.all(list.map((a) => call("analysis.get", { project, analysis: a.id }))).then(setFull).catch(handleError); }, [list.length, project]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Dialog title={t("dash.add.title")} onClose={onClose} footer={<button className="btn" onClick={onClose}>{t("common.cancel")}</button>}>
-      <div className="row" style={{ marginBottom: 10 }}>
-        <button className="btn" onClick={() => onText("title")}><Icon n="edit" />{t("ed.tile.addTitle")}</button>
-        <button className="btn" onClick={() => onText("text")}><Icon n="edit" />{t("ed.tile.addText")}</button>
-      </div>
-      <p className="mut sm" style={{ marginBottom: 6 }}>{t("ed.tile.fromStep")}</p>
       {!full ? <Skeleton lines={3} /> : (
         <div className="list" style={{ maxHeight: 300, overflow: "auto" }}>
           {full.flatMap((a) => a.steps.filter((s) => s.kind === "sql" && s.result).map((s) => (
@@ -66,11 +74,15 @@ export function DashboardScreen({ id }: { id: string }) {
   const project = useStore((s) => s.project)!;
   const stored = useStore((s) => s.dashboards[id]);
   const lang = getLang();
-  const [edit, setEdit] = useState(false);
   const [local, setLocal] = useState<Tile[] | null>(null);
   useSyncExternalStore(drafts.subscribe, drafts.version); // перерисовка при изменении черновика
   const [busy, setBusy] = useState<{ text: string; done: number; total: number | null } | null>(null);
-  const [add, setAdd] = useState(false);
+  const [add, setAdd] = useState<"step" | "table" | "sql" | null>(null);
+  const [retable, setRetable] = useState<string | null>(null); // какой плитке меняем таблицу; null — новая
+  const [page, setPage] = useState<string | null>(null);
+  const [note, setNote] = useState<{ tile: string; text: string } | null>(null);
+  const [wish, setWish] = useState<{ tile: string; pick: TilePick } | null>(null); // выбор виден сразу, пока служба считает
+  const seq = useRef(0);
   const [msg, setMsg] = useState("");
   const [exportAsk, setExportAsk] = useState(false);
   const [sel, setSel] = useState<string | null>(null); // выбранная плитка: справа её панель настройки
@@ -86,7 +98,23 @@ export function DashboardScreen({ id }: { id: string }) {
   const panels = usePanels();
   const [winW, setWinW] = useState(typeof innerWidth === "number" ? innerWidth : 1440);
   useEffect(() => { const f = () => setWinW(innerWidth); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []);
-  const needRoom = edit && !!sel && winW < 1280;
+  const passOpen = useStore((st) => !!st.passport); // паспорт числа закрывает собой настройку плитки: карандаш возвращает к ней
+  // разговор справа: на широком экране открыт сам, на узком — по кнопке «Чат»; выбор человека запоминается
+  const turns = useDashTurns(project.path, id);
+  const live1 = liveTurn(turns), asks = !!pendingBoard(live1);
+  const configured = !!useStore((st) => st.info?.model.configured);
+  const [talk, setTalk0] = useState(() => startTalk(winW, configured));
+  const setTalk = (on: boolean) => { rememberTalk(on); setTalk0(on); if (on) showPanel("R"); };
+  const blank = !!stored && stored.tiles.length === 0 && turns.length === 0; // пустой дашборд: поле разговора посередине, вторая такая же панель не нужна
+  const talkOn = talk && !blank && !present && !panels.hR;
+  const coreDown = !!useStore((st) => st.coreStopped), wasDown = useRef(false);
+  useEffect(() => {
+    if (coreDown) { wasDown.current = true; return; }
+    void loadDashTurns(project.path, id, wasDown.current).catch(handleError);
+    wasDown.current = false;
+  }, [project.path, id, coreDown]);
+  useEffect(() => { if (asks) { setTalk0(true); showPanel("R"); } }, [asks]); // список изменений ждёт решения: его должно быть видно
+  const needRoom = (!!sel || talkOn) && winW < 1280;
   const weHid = useRef(false), dismissed = useRef(false);
   useEffect(() => {
     if (needRoom && !panels.hL && !weHid.current && !dismissed.current) { weHid.current = true; hidePanel("L"); }
@@ -106,7 +134,7 @@ export function DashboardScreen({ id }: { id: string }) {
   const presentBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (!stored) void loadDashboard(id); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setLocal(null); }, [stored]);
-  useEffect(() => { setPicks([]); setDrill({}); setSel(null); setFull(null); setPresent(false); }, [id]);
+  useEffect(() => { setPicks([]); setDrill({}); setSel(null); setFull(null); setPresent(false); setPage(null); setNote(null); setWish(null); }, [id]);
   const dr = Object.fromEntries(Object.entries(drill).filter(([, s]) => s.length).map(([k, s]) => [k, s[s.length - 1]!]));
   const live: Live | undefined = picks.length || Object.keys(dr).length ? { picks, drill: dr } : undefined;
   const liveKey = JSON.stringify(live ?? null);
@@ -172,7 +200,8 @@ export function DashboardScreen({ id }: { id: string }) {
   const d: Dashboard = stored;
   // правки строятся поверх последнего введённого, а не последнего прочитанного: черновик живёт, пока есть несохранённое
   const dkey = `dash:${project.path}:${d.id}`;
-  const base: Draft = { tiles: d.tiles, params: d.params, filters: d.filters ?? [] };
+  const base = draftOf(d);
+  const latest = (): Draft => draftOf(getState().dashboards[d.id] ?? d);
   const draft = drafts.get(dkey, base);
   const tilesDraft = local ?? draft.tiles;
   // расчёт берётся из временного вида (отбор, провал), расположение и вид плитки — из черновика
@@ -192,24 +221,35 @@ export function DashboardScreen({ id }: { id: string }) {
     const byParam = !text && !!st && [...changedParams].some((n) => !x.ignores.includes(n));
     const byFilter = !text && !!st && [...changedFilters].some((id) => st.filters?.find((q) => q.id === id)?.applied !== false);
     const byCompare = !text && !!st && !sameJson(x.compare ?? null, st.compare ?? null);
-    return { ...calc, at: x.at, title: x.title, view: x.view, compare: x.compare, text: x.text, kind: x.kind, ignores: x.ignores, params: x.params, chart: touched ? x.chart : calc.chart, stale: calc.stale || byParam || byFilter || byCompare };
+    return { ...calc, at: x.at, title: x.title, view: x.view, compare: x.compare, text: x.text, kind: x.kind, page: x.page, main: x.main, ignores: x.ignores, params: x.params, chart: touched ? x.chart : calc.chart, stale: calc.stale || byParam || byFilter || byCompare };
   });
   if (!computed.current || computed.current.at !== d.refreshedAt) computed.current = { at: d.refreshedAt, params: d.params };
   const dparams = draft.params;
   const dfilters = draft.filters;
+  const pages = draft.pages ?? [];
+  const pageId = pages.length ? (pages.some((p) => p.id === page) ? page! : pages[0]!.id) : undefined;
+  const onPage = <T extends Tile>(list: T[]): T[] => tilesOn(list, pages, pageId);
 
   /** Правка черновика функцией от текущего черновика и отправка в очередь. Промежуточный период «конец раньше начала» не отправляется. */
   const commit = (fn: (cur: Draft) => Draft): Draft => {
-    const next = drafts.edit<Draft>(dkey, base, fn);
+    // вызов мог прийти позже, чем дашборд изменился (ответ расчёта, «Отменить»): основа — последнее сохранённое, а не то, что было при отрисовке
+    const next = drafts.edit<Draft>(dkey, latest(), (cur) => ({ ...fn(cur), known: [...new Set([...(cur.known ?? []), ...cur.tiles.map((x) => x.id)])] }));
     if (periodInvalid(next.params)) return next;
     const key = dashboardKey(project.path, d.id);
     void saves.run(key, "dash", async () => {
-      await call("dashboard.save", { project: project.path, dashboard: d.id, tiles: next.tiles.map(toSave), params: next.params, filters: next.filters });
-      if (saves.pending(key) <= 1) { await loadDashboard(d.id); putProject(await call("project.get", { project: project.path })); drafts.clearIf(dkey, next); } // новее есть: старый ответ не показываем
+      const last = drafts.get(dkey, next), now = periodInvalid(last.params) ? next : last; // пока ждали очереди, черновик мог пополниться новой плиткой
+      await call("dashboard.save", { project: project.path, dashboard: d.id, tiles: now.tiles.map(toSave), params: now.params, filters: now.filters, pages: now.pages, layout: 2, known: now.known });
+      if (saves.pending(key) <= 1) { await loadDashboard(d.id); putProject(await call("project.get", { project: project.path })); drafts.clearIf(dkey, now); } // новее есть: старый ответ не показываем
     }, t("save.tiles")).catch((e) => { handleError(e); drafts.clear(dkey); setLocal(null); saves.clear(key, "dash"); }); // окно вернулось к сохранённому: признак снят
     return next;
   };
-  const place = (list: Tile[], movedId: string, at: Tile["at"]): Tile[] => {
+  /** Перестановка действует внутри страницы движимой плитки; settle убирает пустые строки. */
+  const place = (all: Tile[], movedId: string, at: Tile["at"], settle = false): Tile[] => {
+    const mine = onPage(all), rest = all.filter((x) => !mine.includes(x));
+    const next = placeOn(mine, movedId, at);
+    return [...rest, ...(settle ? tidy(next) : next)];
+  };
+  const placeOn = (list: Tile[], movedId: string, at: Tile["at"]): Tile[] => {
     const placed = resolve(list.map((x) => ({ id: x.id, ...(x.id === movedId ? clampBox(at) : x.at) })), movedId);
     return list.map((x) => { const p = placed.find((q) => q.id === x.id)!; return { ...x, at: { x: p.x, y: p.y, w: p.w, h: p.h } }; });
   };
@@ -226,7 +266,7 @@ export function DashboardScreen({ id }: { id: string }) {
     setLocal(place(draft.tiles, dg.id, at));
   };
   const onUp = () => {
-    if (drag.current && local) { const moved = local; commit((cur) => ({ ...cur, tiles: place(cur.tiles, drag.current!.id, moved.find((x) => x.id === drag.current!.id)!.at) })); }
+    if (drag.current && local) { const moved = local; commit((cur) => ({ ...cur, tiles: place(cur.tiles, drag.current!.id, moved.find((x) => x.id === drag.current!.id)!.at, true) })); }
     drag.current = null;
   };
   const onKey = (e: React.KeyboardEvent, tile: Tile) => {
@@ -242,19 +282,88 @@ export function DashboardScreen({ id }: { id: string }) {
     const p = next.tiles.find((x) => x.id === tile.id)!.at;
     setMsg(e.shiftKey ? t("dash.sized", { w: p.w, h: p.h }) : t("dash.moved", { x: p.x + 1, y: p.y + 1 }));
   };
-  const remove = (tile: Tile) => { if (sel === tile.id) setSel(null); void commit((cur) => ({ ...cur, tiles: cur.tiles.filter((x) => x.id !== tile.id) })); };
-  const rename = (tile: Tile, title: string) => void commit((cur) => ({ ...cur, tiles: cur.tiles.map((x) => (x.id === tile.id ? { ...x, title } : x)) }));
+  /** Возврат удалённого. Ничего не меняли — раскладка ровно прежняя; меняли — добавляется только удалённое, остальное остаётся. */
+  const restore = (was: Draft, after: Draft, ids: string[], pid?: string) => ({ label: t("common.undo5"), run: () => {
+    let to: string | undefined = pid;
+    commit((cur) => {
+      if (sameJson(cur.tiles.map((x) => [x.id, x.at, x.page]), after.tiles.map((x) => [x.id, x.at, x.page])) && sameJson(cur.pages, after.pages)) return { ...cur, tiles: was.tiles.map((x) => (ids.includes(x.id) ? x : { ...(cur.tiles.find((q) => q.id === x.id) ?? x), at: x.at, page: x.page })), pages: was.pages };
+      const r = putBack(cur, was, ids, pid); to = r.page;
+      const home = r.back.length ? tilesOn(r.tiles, r.pages, r.tiles.find((x) => x.id === r.back[0])!.page) : [];
+      const fixed = !pid && r.back.length ? placeOn(home, r.back[0]!, r.tiles.find((x) => x.id === r.back[0])!.at) : home;
+      return { ...cur, pages: r.pages, tiles: r.tiles.map((x) => fixed.find((q) => q.id === x.id) ?? x) };
+    });
+    if (pid) setPage(to ?? null);
+  } });
+  const settled = (list: Tile[]) => { const mine = onPage(list); return [...list.filter((x) => !mine.includes(x)), ...tidy(mine)]; };
+  const remove = (tile: Tile) => {
+    if (sel === tile.id) setSel(null);
+    const was = drafts.get(dkey, base);
+    const after = commit((cur) => ({ ...cur, tiles: settled(cur.tiles.filter((x) => x.id !== tile.id)) }));
+    toast(t("tile.removed", { title: tile.title }), "info", restore(was, after, [tile.id]));
+  };
+  const copyTile = (tile: Tile) => {
+    const nid = newId("t", draft.tiles.map((x) => x.id));
+    void commit((cur) => ({ ...cur, tiles: [...cur.tiles, { ...tile, id: nid, main: false, at: { ...tile.at, ...firstFree(onPage(cur.tiles).map((x) => x.at), tile.at.w, tile.at.h) } }] }));
+    setSel(nid);
+  };
+  const pageOps: PageOps = {
+    add: () => { let to = ""; void commit((cur) => { const r = addPage(cur, t("page.n", { n: 1 }), t("page.n", { n: Math.max(2, cur.pages.length + 1) })); to = r.page; return { ...cur, tiles: r.tiles, pages: r.pages }; }); setSel(null); setPage(to); },
+    rename: (pid, title) => void commit((cur) => ({ ...cur, ...renamePage(cur, pid, title) })),
+    move: (pid, by) => void commit((cur) => ({ ...cur, ...movePage(cur, pid, by) })),
+    copy: (pid) => { let to = ""; void commit((cur) => { const r = copyPage(cur, pid, t("page.copyName", { title: cur.pages.find((p) => p.id === pid)?.title ?? "" })); to = r.page; return { ...cur, tiles: r.tiles, pages: r.pages }; }); setSel(null); setPage(to); },
+    remove: (pid) => {
+      const was = drafts.get(dkey, base), title = was.pages.find((p) => p.id === pid)?.title ?? "";
+      const ids = tilesOn(was.tiles, was.pages, pid).map((x) => x.id);
+      const after = commit((cur) => ({ ...cur, ...removePage(cur, pid) })); setSel(null); setPage(null);
+      toast(t("page.removed", { title }), "info", restore(was, after, ids, pid));
+    },
+  };
+  /** Сборка плитки службой: выбор, вид или запрос. Быстрые нажатия складываются в очередь, действует последнее. */
+  const makeTile = (p: { tile?: string; pick?: TilePick; sql?: string; source?: string; title?: string; type?: Tile["chart"]["type"] }) => {
+    const mine = ++seq.current, key = dashboardKey(project.path, d.id);
+    if (p.tile && p.pick) setWish({ tile: p.tile, pick: p.pick });
+    setNote(null);
+    void saves.run(key, `tile${mine}`, async () => {
+      if (mine !== seq.current && p.tile) return; // уже выбрали другое
+      const r = await call("dashboard.tile", { project: project.path, dashboard: d.id, ...p, ...(p.tile || !pageId ? {} : { page: pageId }) });
+      const made = (await loadDashboard(d.id));
+      if (saves.pending(key) <= 1) drafts.clear(dkey);
+      else if (made && drafts.has(dkey)) {
+        // за это время человек уже что-то менял: его правки остаются, а собранная плитка и её период попадают в тот же черновик, иначе следующее сохранение стёрло бы их
+        const x = made.tiles.find((q) => q.id === r.tile);
+        if (x) drafts.edit<Draft>(dkey, latest(), (cur) => ({ ...cur, params: [...cur.params, ...made.params.filter((q) => !cur.params.some((w) => w.name === q.name))],
+          tiles: cur.tiles.some((q) => q.id === x.id) ? cur.tiles.map((q) => (q.id === x.id ? { ...x, at: q.at, main: q.main, page: q.page } : q)) : [...cur.tiles, x] }));
+      }
+      putProject(await call("project.get", { project: project.path }));
+      if (!p.tile) setSel(r.tile);
+      if (mine === seq.current) { setWish(null); if (r.note) setNote({ tile: r.tile, text: t("tb.auto", { from: t(`chart.${r.note.from}` as never), to: t(`chart.${r.note.to}` as never), why: t(`kind.${r.note.why}` as never) }) }); }
+      if (r.calc) void calcTile(project.path, d.id, r.tile).then(async () => {
+        if (p.tile || !p.sql) return;
+        // новый свой запрос вернул одно число: показываем числом в малой плитке, а не таблицей из одной клетки
+        const x = (await loadDashboard(d.id))?.tiles.find((q) => q.id === r.tile), cols = x?.result?.columns ?? [];
+        if (!x || x.view || x.result?.rows !== 1 || cols.length !== 1 || !isNumericType(cols[0]!.type)) return;
+        const view = { type: "number" as const, y: [cols[0]!.name] };
+        void commit((cur) => ({ ...cur, tiles: place(cur.tiles.map((q) => (q.id === x.id ? { ...q, view, chart: view } : q)), x.id, { ...x.at, w: 3, h: 2 }, true) }));
+      });
+    }, t("save.tiles")).catch((e) => { setWish(null); handleError(e); saves.clear(key, `tile${mine}`); });
+  };
+  const onTable = async (source: string, table: string) => {
+    const old = retable; setAdd(null); setRetable(null);
+    setBusy({ text: "", done: 0, total: null });
+    try { makeTile({ ...(old ? { tile: old } : {}), pick: firstPick(await tableOptions(project.path, source, table)) }); } catch (e) { handleError(e); }
+    setBusy(null);
+  };
   const patchTile = (tid: string, patch: Partial<Tile>) => { void commit((cur) => ({ ...cur, tiles: cur.tiles.map((x) => (x.id === tid ? { ...x, ...patch } : x)) })); if ("compare" in patch) scheduleAuto(); };
   const addTile = (a: Analysis, stepId: string) => {
     const s = a.steps.find((x) => x.id === stepId)!;
-    const nt: Tile = { id: `t${Date.now()}`, stepId, analysisId: a.id, title: s.title, at: { ...firstFree(tiles.map((x) => x.at), 6, 3), w: 6, h: 3 }, params: {}, ignores: [], chart: s.chart ?? { type: "table", y: [] }, result: s.result, state: s.state, stale: s.stale, preview: [] };
-    setAdd(false);
+    const nt: Tile = { id: `t${Date.now()}`, stepId, analysisId: a.id, title: s.title, at: { ...firstFree(onPage(tiles).map((x) => x.at), 6, 4), w: 6, h: 4 }, ...(pageId ? { page: pageId } : {}), params: {}, ignores: [], chart: s.chart ?? { type: "table", y: [] }, result: s.result, state: s.state, stale: s.stale, preview: [] };
+    setAdd(null);
     void commit((cur) => ({ ...cur, tiles: [...cur.tiles, nt] }));
     void saves.idle(dashboardKey(project.path, d.id)).then(() => calcTile(project.path, d.id, nt.id));
   };
   const addText = (kind: "title" | "text") => {
-    const nt: Tile = { id: `t${Date.now()}`, kind, stepId: "", analysisId: "", title: kind === "title" ? t("ed.tile.titleName") : t("ed.tile.textName"), text: kind === "title" ? t("ed.tile.titleDefault") : t("ed.tile.textDefault"), at: { ...firstFree(tiles.map((x) => x.at), kind === "title" ? 12 : 6, 1), w: kind === "title" ? 12 : 6, h: 1 }, params: {}, ignores: [], chart: { type: "table", y: [] }, result: null, state: "clean", stale: false, preview: [] };
-    setAdd(false);
+    const nt: Tile = { id: `t${Date.now()}`, kind, stepId: "", analysisId: "", title: kind === "title" ? t("ed.tile.titleName") : t("ed.tile.textName"), text: kind === "title" ? t("ed.tile.titleDefault") : t("ed.tile.textDefault"), at: { ...firstFree(onPage(tiles).map((x) => x.at), kind === "title" ? 12 : 6, kind === "title" ? 1 : 2), w: kind === "title" ? 12 : 6, h: kind === "title" ? 1 : 2 }, ...(pageId ? { page: pageId } : {}), params: {}, ignores: [], chart: { type: "table", y: [] }, result: null, state: "clean", stale: false, preview: [] };
+    setAdd(null);
     void commit((cur) => ({ ...cur, tiles: [...cur.tiles, nt] }));
     setSel(nt.id);
   };
@@ -325,18 +434,23 @@ export function DashboardScreen({ id }: { id: string }) {
     picked: picks.find((p) => p.tile === tile.id) ? { column: picks.find((p) => p.tile === tile.id)!.column, value: picks.find((p) => p.tile === tile.id)!.value } : null,
   });
 
-  // главные числа сверху без рамок: плитки из одной строки чисел (в режиме правки все плитки остаются на сетке)
-  const kpiTiles = edit ? [] : tiles.filter((x) => !isText(x) && !x.error && x.result && (x.chart.type === "table" || x.chart.type === "number") && isBigRow(x) && bigColumns(x).length === 1);
-  const gridTiles = tiles.filter((x) => !kpiTiles.includes(x));
-  // без главных чисел сверху сетка начинается с первой строки, а не с пустого места
-  const y0 = kpiTiles.length && gridTiles.length ? Math.min(...gridTiles.map((x) => x.at.y)) : 0;
-  // вне правки пустые строки сетки (на месте главных чисел) схлопываем: пустоты между плитками не нужны
-  const occupied = new Set(gridTiles.flatMap((x) => Array.from({ length: x.at.h }, (_, i) => x.at.y + i)));
-  const rowOf = (y: number): number => (edit ? y - y0 : [...occupied].filter((r) => r < y).length);
-  const kpis = kpiTiles.flatMap((x) => bigColumns(x).map(({ c, k }) => ({ tile: x, c, k })));
+  const gridTiles = onPage(tiles);
   const dataUntil = d.dataUntil ?? latestDataUntil(project.sources);
-  const selTile = edit && sel ? tiles.find((x) => x.id === sel) ?? null : null;
-  const stepChart = (tile: Tile): Chart => tile.chart;
+  /** Показать плитку из разговора: её страница, затем сама плитка в середине. */
+  const reveal = (tid: string) => {
+    const x = tiles.find((q) => q.id === tid);
+    if (!x) return;
+    if (pages.length) setPage(x.page && pages.some((p) => p.id === x.page) ? x.page : pages[0]!.id);
+    setTimeout(() => { const el = document.querySelector<HTMLElement>(`section[data-tile="${CSS.escape(tid)}"]`); el?.scrollIntoView({ block: "center" }); el?.classList.add("flash"); setTimeout(() => el?.classList.remove("flash"), 1300); }, 60);
+  };
+  const selTile = !present && sel ? tiles.find((x) => x.id === sel) ?? null : null;
+  const editable = !present;
+  const addItems = [
+    { icon: "dash", label: t("add.build"), hint: t("add.build.hint"), run: () => setAdd("table") },
+    { icon: "rowsi", label: t("add.step"), hint: t("add.step.hint"), run: () => setAdd("step") },
+    { icon: "code", label: t("add.sql"), hint: t("add.sql.hint"), run: () => setAdd("sql") },
+    { icon: "edit", label: t("add.text"), hint: t("add.text.hint"), run: () => addText("text") },
+  ];
 
   const head = (
     <div className="top">
@@ -344,13 +458,15 @@ export function DashboardScreen({ id }: { id: string }) {
       <StateChips state={d.state} stale={tiles.some((x) => x.stale)} />
       <div className="row wrap tright">
       {dparams.some((p) => periodBeyondData(p.value, d.dataUntil)) && <span className="stat" style={{ color: "var(--warn)" }} role="note"><Dot state="warning" />{t("params.dataOnlyUntil", { date: formatDate(d.dataUntil!, lang) })}</span>}
-      <FilterBar variant="button" onAdded={setNewFilter} project={project.path} dashboard={d.id} filters={dfilters} onChange={changeFilters} canEdit={!present} editing={edit} />
+      <FilterBar variant="button" onAdded={setNewFilter} project={project.path} dashboard={d.id} filters={dfilters} onChange={changeFilters} canEdit={!present} editing={false} />
       <ParamMenu params={dparams} dataUntil={dataUntil} onChange={changeParams} project={project.path} remember />
       <span className="mut sm rf">{d.refreshedAt ? t("dash.refreshedAt", { date: fmtTime(d.refreshedAt) }) : ""}</span>
       <button className="btn" aria-label={t("analysis.export")} onClick={() => (tiles.some((x) => x.state === "blocked" && x.result) ? setExportAsk(true) : go({ name: "export", what: { dashboard: d.id } }))}><Icon n="down" /><span className="lbl">{t("analysis.export")}</span></button>
       <button className="btn" aria-label={busy ? t("dash.refreshing") : t("dash.refresh")} title={d.refreshedAt ? t("dash.refreshedAt", { date: fmtTime(d.refreshedAt) }) : undefined} disabled={!!busy || tiles.length === 0} onClick={() => void refresh()}><Icon n="stale" cls={busy ? "spin" : ""} /><span className="lbl">{busy ? t("dash.refreshing") : t("dash.refresh")}</span></button>
-      <button className="btn ib-only" ref={presentBtn} aria-label={t("ed.present")} onClick={() => { setEdit(false); setSel(null); setPresent(true); }} title={`${t("ed.present")}: ${t("ed.present.hint")}`}><Icon n="show" /></button>
-      <button className={`btn ${edit ? "pri" : "quiet"}`} aria-pressed={edit} onClick={() => { setEdit(!edit); if (edit) setSel(null); }}>{edit ? t("dash.done") : t("dash.edit")}</button>
+      {!blank && <button className="btn" aria-pressed={talkOn && !selTile} aria-label={asks ? `${t("dc.btn")}: ${boardCount(live1)}` : t("dc.btn")} title={asks ? boardCount(live1) : t("dc.btn.hint")} onClick={() => { const on = !(talkOn && !selTile && !passOpen); setSel(null); set({ passport: null }); setTalk(on); }}><Icon n={live1?.status === "running" ? "run" : "chat"} cls={live1?.status === "running" ? "spin" : ""} /><span className="lbl">{t("dc.btn")}</span>{asks && <b className="cnt">!</b>}</button>}
+      <button className="btn ib-only" ref={presentBtn} aria-label={t("ed.present")} onClick={() => { setSel(null); setPresent(true); }} title={`${t("ed.present")}: ${t("ed.present.hint")}`}><Icon n="show" /></button>
+      <AddMenu items={[...addItems, { icon: "edit", label: t("ed.tile.addTitle"), hint: "", run: () => addText("title") }, { icon: "plus", label: t("page.add"), hint: "", run: pageOps.add },
+        ...(dparams.some((p) => p.type === "date_range") ? [] : [{ icon: "cal", label: t("dash.addPeriod"), hint: "", run: () => changeParams((cur) => [...cur, { name: "period", type: "date_range", value: defaultPeriod(d.dataUntil ?? latestDataUntil(project.sources)) ?? { start: "", end: "" } }]) }])]} />
       <MoreMenu items={menu.items({ kind: "dashboard", id: d.id, title: d.title })} />
       </div>
     </div>
@@ -358,18 +474,18 @@ export function DashboardScreen({ id }: { id: string }) {
   const tileBody = (x: Tile, o: { h: number; compact: boolean; maxRows: number }) => {
     const ns: State | "stale" = x.error ? "blocked" : x.stale && x.state !== "blocked" ? "stale" : x.state;
     const sp = spanOf(computed.current?.params ?? d.params, d.dataUntil);
-    if (isText(x)) return <TextTile tile={x} edit={edit} onText={(text) => patchTile(x.id, { text })} />;
+    if (isText(x)) return <TextTile tile={x} edit={editable && sel === x.id} onText={(text) => patchTile(x.id, { text })} />;
     if (x.error) return <ErrorBox error={x.error} onRetry={() => void refresh()} />;
     if (x.result && (x.chart.type === "table" || x.chart.type === "number") && isBigRow(x)) return <BigNumbers tile={x} />;
     if (x.result && x.chart.type === "table") return <TilePreview tile={x} max={o.maxRows} />;
     if (x.result) {
       const completeRows = x.preview.length >= x.result.rows && !x.result.truncated ? x.preview : undefined; // предварительные строки годятся, только если это весь результат: порядок и предел считаются по всем
       const ptApi = pointApi(x);
-      return <ChartView chart={x.chart} result={x.result} project={project.path} state={ns === "stale" ? "stale" : x.state} rows={completeRows} height={o.h} compact={o.compact} maxRows={o.maxRows} span={sp} point={isPickable(x) ? ptApi : undefined} compare={x.comparison ?? undefined} />;
+      return <ChartView chart={x.chart} result={x.result} project={project.path} state={ns === "stale" ? "stale" : x.state} rows={completeRows} height={o.h} compact={o.compact} maxRows={o.maxRows} span={sp} hero={!!x.main} point={isPickable(x) ? ptApi : undefined} compare={x.comparison ?? undefined} />;
     }
-    return buildJob || calcTiles[x.id] ? <div aria-busy="true"><span className="sr">{t(buildJob ? "build.working" : "ed.tile.calc")}</span><Skeleton lines={3} /></div> : <p className="mut sm">{t("dash.tile.noResult")}</p>;
+    return buildJob || calcTiles[x.id] || live1?.status === "running" ? <div aria-busy="true"><span className="sr">{t(buildJob ? "build.working" : "ed.tile.calc")}</span><Skeleton lines={3} /></div> : <p className="mut sm">{t("dash.tile.noResult")}</p>;
   };
-  const isPickable = (x: Tile) => !edit && !!x.result && !["number", "table", "heat", "pivot"].includes(x.chart.type);
+  const isPickable = (x: Tile) => !!x.result && !["number", "table", "heat", "pivot"].includes(x.chart.type);
   const crumbs = (x: Tile) => {
     const stack = drill[x.id] ?? [];
     if (!stack.length) return null;
@@ -399,74 +515,67 @@ export function DashboardScreen({ id }: { id: string }) {
     </div>
   );
   const fullTile = full ? tiles.find((x) => x.id === full) : null;
-  const aside = selTile && !isText(selTile) ? (
-    <TilePanel key={selTile.id} tile={selTile} heading={selTile.title} chart={stepChart(selTile)} columns={selTile.result?.columns ?? []} seriesValues={seriesValues(selTile)}
-      canReset={!!selTile.view} onReset={() => patchTile(selTile.id, { view: null })} onClose={() => setSel(null)}
-      onChange={(c) => patchTile(selTile.id, { view: c, chart: c })} project={project.path} compare={selTile.compare ?? null} onCompare={(c) => patchTile(selTile.id, { compare: c })} compareWhy={compareWhy(selTile, dparams)} />
+  const cfg = selTile && !isText(selTile) ? {
+    tile: selTile, heading: selTile.title, chart: selTile.chart, columns: selTile.result?.columns ?? [], seriesValues: seriesValues(selTile), sample: sampleOf(selTile),
+    canReset: !!selTile.view && !selTile.pick, onReset: () => patchTile(selTile.id, { view: null }), onChange: (c: Tile["chart"]) => patchTile(selTile.id, { view: c, chart: c }), project: project.path,
+    compare: selTile.compare ?? null, onCompare: (c: Tile["compare"]) => patchTile(selTile.id, { compare: c ?? null }), compareWhy: compareWhy(selTile, dparams) } : null;
+  const aside = selTile && cfg ? (
+    <TileBuilder key={selTile.id} project={project.path} tile={selTile} pick={wish?.tile === selTile.id ? wish.pick : selTile.pick} note={note?.tile === selTile.id ? note.text : null}
+      chat={<DashChat bare dash={d.id} tiles={tiles} tile={selTile} onShow={reveal} onDropTile={() => { setSel(null); setTalk(true); }} />}
+      data={selTile.pick ? null : <TilePanel part="data" {...cfg} />} look={<TilePanel part="look" {...cfg} />}
+      onPick={(pick) => makeTile({ tile: selTile.id, pick })} onTable={() => { setRetable(selTile.id); setAdd("table"); }}
+      onType={(k) => { if (selTile.pick) makeTile({ tile: selTile.id, type: k }); else { const c = localType(selTile, k); patchTile(selTile.id, { view: c, chart: c }); } }}
+      onSql={(sql) => makeTile({ tile: selTile.id, sql })} onPatch={(p) => patchTile(selTile.id, p)}
+      onSize={(w, h) => void commit((cur) => ({ ...cur, tiles: place(cur.tiles, selTile.id, { ...cur.tiles.find((x) => x.id === selTile.id)!.at, w, h }, true) }))}
+      onCopy={() => copyTile(selTile)} onRemove={() => remove(selTile)} onOpen={() => go({ name: "analysis", id: selTile.analysisId, step: selTile.stepId })} onClose={() => setSel(null)} />
   ) : selTile ? <TextHelp tile={selTile} onClose={() => setSel(null)} /> : undefined;
   return (
     <>
     {menu.dialogs}
-    <Frame head={head} aside={aside} asideKey="cfg">
-    <div className={`ap ${present ? "presenting" : ""}`}>
+    <Frame head={head} aside={aside} asideKey="cfg" talk={!aside && talk && !blank && !present ? <DashChat dash={d.id} tiles={tiles} onShow={reveal} onClose={() => setTalk(false)} /> : undefined}>
+    <div className={`ap canvas ${present ? "presenting" : ""}`}>
       {present && <div className="pres-bar"><b>{d.title}</b><span className="grow" /><span className="mut sm">{t("ed.present.period", { period: dparams.filter((p) => p.type === "date_range").map((p) => paramText(p, lang)).join("; ") })}</span><button className="btn sm" autoFocus onClick={() => { setPresent(false); queueMicrotask(() => presentBtn.current?.focus()); }}><Icon n="fsx" />{t("ed.present.exit")}</button></div>}
       <DashProgress active={!!busy} />
-      {(edit || tiles.some((x) => x.question)) && (
-        <div className="row wrap" style={{ marginBottom: 12 }}>
-          {edit && <button className="btn" onClick={() => setAdd(true)}><Icon n="plus" />{t("dash.addTile")}</button>}
-          {edit && !dparams.some((p) => p.type === "date_range") && <button className="btn" onClick={() => changeParams((cur) => [...cur, { name: "period", type: "date_range", value: defaultPeriod(d.dataUntil ?? latestDataUntil(project.sources)) ?? { start: "", end: "" } }])}><Icon n="plus" />{t("dash.addPeriod")}</button>}
-          {edit && <span className="mut sm">{t("ed.edit.hint")}</span>}
-        </div>
-      )}
-      <FilterBar project={project.path} dashboard={d.id} filters={dfilters} onChange={changeFilters} canEdit={!present} editing={edit} autoOpen={newFilter} />
+      {pages.length > 0 && <PageBar pages={pages} page={pageId!} onPage={(p) => { setPage(p); setSel(null); }} ops={editable ? pageOps : null} />}
+      <FilterBar project={project.path} dashboard={d.id} filters={dfilters} onChange={changeFilters} canEdit={!present} editing={false} autoOpen={newFilter} />
       {pickBar}
       <DashCaveat ids={tiles.filter((x) => x.state === "warning" || x.state === "not_checked").map((x) => x.question).filter((q): q is string => !!q)} />
       {errs > 0 && <div className="note blocked" role="status"><Icon n="blocked" /><p className="grow">{tp("dash.errors", errs)}</p></div>}
-      {kpis.length > 0 && (
-        <div className="kp">
-          {kpis.slice(0, 8).map(({ tile, c, k }) => {
-            return (
-              <div key={`${tile.id}${c.name}`}>
-                <span className="mut row" style={{ justifyContent: "space-between" }}><span className="grow">{cap(kpis.filter((q) => q.tile === tile).length > 1 ? c.name : tile.title)}</span><MoreMenu label={tile.title} items={[{ label: t("ed.rows.show"), run: () => setRowsFor({ tile, ref: tile.result!.ref, column: c.name, row: 0, title: c.name }) }, { label: t("passport.open"), run: () => openPassport({ ref: tile.result!.ref, column: c.name, row: 0 }) }]} /></span>
-                <BigValue tile={tile} c={c} k={k} />
-                {tile.comparison && <CompareLine c={tile.comparison} compact />}
-                <div className="kn">{notes(tile)}</div>
-              </div>
-            );
-          })}
-        </div>
-      )}
       <span className="sr" role="status" aria-live="polite">{msg}</span>
-      {tiles.length === 0 ? (
-        <div className="mt2"><Empty title={t("dash.empty.title")} text={t("dash.empty.text")}><button className="btn pri" onClick={() => setAdd(true)}>{t("dash.addTile")}</button></Empty></div>
+      {gridTiles.length === 0 ? (
+        <div className="add0"><h2>{t(blank && configured ? "dc.empty" : "add.empty")}</h2>{blank && editable && configured && <DashStart dash={d.id} onSent={() => setTalk(true)} />}{blank && editable && configured && <p className="mut sm">{t("dc.byHand")}</p>}{editable && <div className="add0-l">{addItems.map((i) => <button key={i.label} onClick={i.run}><Icon n={i.icon} /><b>{i.label}</b><span className="mut sm">{i.hint}</span></button>)}</div>}{blank && editable && !configured && <DashModelNeeded />}</div>
       ) : (
         <div className="grid" ref={grid} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           {gridTiles.map((x) => {
             const old = x.stale || !!x.error;
-            const tileH = x.at.h * ROW + (x.at.h - 1) * GAP, bodyH = Math.max(60, tileH - 44 - (drill[x.id]?.length ? 26 : 0)), maxRows = Math.max(8, Math.floor(bodyH / 24)); // до восьми столбиков показываем всегда, плитка прокручивается
+            const tileH = x.at.h * ROW + (x.at.h - 1) * GAP, bodyH = Math.max(50, tileH - 36 - (drill[x.id]?.length ? 26 : 0)), maxRows = Math.max(8, Math.floor(bodyH / 24)); // до восьми столбиков показываем всегда, плитка прокручивается
             const ns: State | "stale" = x.error ? "blocked" : x.stale && x.state !== "blocked" ? "stale" : x.state;
             const text = isText(x);
             return (
-              <section key={x.id} className={`tile ${edit ? "edit" : ""} ${edit && sel === x.id ? "sel" : ""} ${drag.current?.id === x.id ? "mv" : ""} ${x.kind === "title" ? "ttl" : ""}`} aria-label={x.title}
-                aria-current={edit && sel === x.id ? "true" : undefined}
-                style={{ gridColumn: `${x.at.x + 1} / span ${x.at.w}`, gridRow: `${rowOf(x.at.y) + 1} / span ${x.at.h}` }}
-                onClick={edit ? (e) => { if (!(e.target as HTMLElement).closest("button,input,textarea,select,a")) setSel(x.id); } : undefined}>
-                {!(x.kind === "title" && !edit) && (
+              <section key={x.id} data-tile={x.id} className={`tile ${sel === x.id ? "sel" : ""} ${drag.current?.id === x.id ? "mv" : ""} ${x.kind === "title" ? "ttl" : ""} ${x.main ? "main" : ""} ${isNumberTile(x) ? "kpi" : ""}`} aria-label={x.title}
+                aria-current={sel === x.id ? "true" : undefined}
+                style={{ gridColumn: `${x.at.x + 1} / span ${x.at.w}`, gridRow: `${x.at.y + 1} / span ${x.at.h}` }}
+                onDoubleClick={editable && text ? () => setSel(x.id) : undefined}>
+                {(
                   <header>
-                    {edit && <button className="ib" style={{ cursor: "grab", touchAction: "none" }} aria-label={t("dash.move", { title: x.title })} title={t("dash.move.hint")} onPointerDown={(e) => onDown(e, x, "move")} onKeyDown={(e) => onKey(e, x)}><Icon n="grip" /></button>}
+                    {editable && <button className="ib tl" style={{ cursor: "grab", touchAction: "none" }} aria-label={t("dash.move", { title: x.title })} title={t("dash.move.hint")} onPointerDown={(e) => onDown(e, x, "move")} onKeyDown={(e) => onKey(e, x)}><Icon n="grip" /></button>}
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      {edit ? <TileTitle title={x.title} onSave={(v) => rename(x, v)} /> : <h2 title={x.title}>{x.title}</h2>}
+                      {!text && <h2 title={x.title}>{x.title}</h2>}
                       {x.ignores.length > 0 && <span className="mut sm" title={t("dash.ignores.hint")}>{t("dash.ignores", { names: x.ignores.map((n) => paramLabel(d.params.find((q) => q.name === n) ?? { name: n })).join(", ") })}</span>}
                     </div>
-                    {text ? <span className="tag" title={t("ed.tile.humanText")}>{t(x.kind === "title" ? "ed.tile.tagTitle" : "ed.tile.tagText")}</span> : <Dot state={ns} />}
-                    {edit && <button className="ib" aria-label={t("ed.tile.configure", { title: x.title })} title={t("ed.tile.configure", { title: x.title })} aria-pressed={sel === x.id} onClick={() => setSel(sel === x.id ? null : x.id)}><Icon n="gear" /></button>}
-                    {!text && x.result && !edit && <button className="ib" aria-label={t("ed.full.open", { title: x.title })} title={t("ed.full.open", { title: x.title })} onClick={(e) => { opener.current = e.currentTarget; setFull(x.id); }}><Icon n="fs" /></button>}
+                    {!text && <Dot state={ns} />}
+                    {editable && <button className="ib tl" aria-label={t("tb.edit", { title: x.title })} title={t("tb.edit", { title: x.title })} aria-pressed={sel === x.id && !passOpen} onClick={() => { setSel(sel === x.id && !passOpen ? null : x.id); if (passOpen) set({ passport: null }); showPanel("R"); }}><Icon n="edit" /></button>}
+                    {!text && x.result && <button className="ib tl" aria-label={t("ed.full.open", { title: x.title })} title={t("ed.full.open", { title: x.title })} onClick={(e) => { opener.current = e.currentTarget; setFull(x.id); }}><Icon n="fs" /></button>}
                     <MoreMenu items={[
-                      ...(edit && !text ? [{ label: t("ed.tile.configure", { title: x.title }), run: () => setSel(x.id) }] : []),
+                      ...(editable ? [{ label: t("tb.edit", { title: x.title }), run: () => setSel(x.id) }, { label: t("tb.copy"), run: () => copyTile(x) }] : []),
                       ...(!text && x.result ? [{ label: t("ed.full.open", { title: x.title }), run: () => { opener.current = document.activeElement as HTMLElement; setFull(x.id); } }, { label: t("ed.points.open"), run: () => { opener.current = document.activeElement as HTMLElement; setPointsFor(x); } }] : []),
+                      ...(!text && x.result && isNumberTile(x) ? bigColumns(x).flatMap(({ c }, _i, all) => { // у чисел строки и паспорт — сразу в меню плитки
+                        const of = all.length > 1 ? `: ${c.name}` : "", ref = x.result!.ref;
+                        return [{ label: t("ed.rows.show") + of, run: () => { opener.current = document.activeElement as HTMLElement; setRowsFor({ tile: x, ref, column: c.name, row: 0, title: c.name }); } }, ...(all.length > 1 ? [] : [{ label: t("passport.open"), run: () => openPassport({ ref, column: c.name, row: 0 }) }])];
+                      }) : []),
                       ...(!text ? [{ label: t("dash.change"), run: () => { showPanel("R"); set({ attach: { analysis: x.analysisId, step: x.stepId, title: x.title } }); go({ name: "analysis", id: x.analysisId, step: x.stepId }); } },
                         { label: t("dash.open", { title: x.title }), run: () => go({ name: "analysis", id: x.analysisId, step: x.stepId }) }] : []),
-                      ...(edit ? [{ label: t("dash.remove", { title: x.title }), run: () => remove(x), danger: true, sep: true }] : []),
+                      ...(editable ? [{ label: t("dash.remove", { title: x.title }), run: () => remove(x), danger: true, sep: true }] : []),
                     ]} label={x.title} />
                   </header>
                 )}
@@ -476,7 +585,7 @@ export function DashboardScreen({ id }: { id: string }) {
                   {!text && x.comparison && <CompareLine c={x.comparison} compact />}
                 </div>
                 <footer className="row wrap">{!text && notes(x)}</footer>
-                {edit && <button className="rs" style={{ touchAction: "none" }} aria-label={t("dash.resize", { title: x.title })} onPointerDown={(e) => onDown(e, x, "size")} onKeyDown={(e) => onKey({ ...e, shiftKey: true, key: e.key, preventDefault: () => e.preventDefault() } as React.KeyboardEvent, x)}><Icon n="grip" /></button>}
+                {editable && <button className="rs tl" style={{ touchAction: "none" }} aria-label={t("dash.resize", { title: x.title })} onPointerDown={(e) => onDown(e, x, "size")} onKeyDown={(e) => onKey({ ...e, shiftKey: true, key: e.key, preventDefault: () => e.preventDefault() } as React.KeyboardEvent, x)}><Icon n="grip" /></button>}
               </section>
             );
           })}
@@ -500,7 +609,9 @@ export function DashboardScreen({ id }: { id: string }) {
     {rowsFor && <RowsDialog project={project.path} target={{ ref: rowsFor.ref, column: rowsFor.column, row: rowsFor.row }} title={`${rowsFor.tile.title}: ${rowsFor.title}`} onClose={() => setRowsFor(null)} />}
     {pointsFor && <PointsDialog project={project.path} tile={pointsFor} actions={(pt) => pointActions(pointsFor, pt)} onClose={() => { setPointsFor(null); queueMicrotask(() => opener.current?.focus()); }} />}
     {exportAsk && <DistrustDialog reason={tiles.filter((x) => x.state === "blocked" && x.result).map((x) => x.title).join(", ")} action={t("distrust.export")} onYes={() => { setExportAsk(false); go({ name: "export", what: { dashboard: d.id } }); }} onClose={() => setExportAsk(false)} />}
-    {add && <AddTile project={project.path} onAdd={addTile} onText={addText} onClose={() => setAdd(false)} />}
+    {add === "step" && <AddTile project={project.path} onAdd={addTile} onClose={() => setAdd(null)} />}
+    {add === "table" && <Dialog title={t("build.choose")} onClose={() => { setAdd(null); setRetable(null); }} wide footer={<button className="btn" onClick={() => { setAdd(null); setRetable(null); }}>{t("common.cancel")}</button>}><PickPanel mode="single" picked={[]} onPick={(c) => void onTable(c.source, c.name)} onClose={() => { /* окно закроет выбор */ }} /></Dialog>}
+    {add === "sql" && <SqlDialog sources={project.sources.map((x) => ({ id: x.kind === "file" ? "local" : x.id, name: x.name }))} onSave={(source, sql, title) => { setAdd(null); makeTile({ source, sql, title }); }} onClose={() => setAdd(null)} />}
     </>
   );
 }
@@ -527,7 +638,7 @@ function compareWhy(x: Tile, params: Param[]): string | null {
 }
 
 /** Панель плитки: для числа подгружает шаги анализов, из которых можно взять план. */
-function TilePanel({ project, tile, ...rest }: { project: string; tile: Tile; heading: string; chart: Chart; columns: import("../api/types").ResultColumn[]; seriesValues: string[]; canReset: boolean; onReset: () => void; onClose: () => void; onChange: (c: Chart) => void; compare: import("../api/types").Compare | null; onCompare: (c: import("../api/types").Compare | null) => void; compareWhy: string | null }) {
+function TilePanel({ project, tile, ...rest }: { project: string; tile: Tile } & Omit<React.ComponentProps<typeof ChartPanel>, "scope" | "planOptions">) {
   const list = useStore((s) => s.project!.analyses);
   const [all, setAll] = useState<Analysis[] | null>(null);
   const isNum = tile.chart.type === "number";
@@ -598,14 +709,50 @@ function PointsDialog({ project, tile, actions, onClose }: { project: string; ti
   );
 }
 
-/** Название плитки в режиме правки: сохраняется по Enter и при уходе из поля, пустое возвращается к прежнему. */
-function TileTitle({ title, onSave }: { title: string; onSave: (v: string) => void }) {
-  const [v, setV] = useState(title);
-  useEffect(() => { setV(title); }, [title]);
-  const done = () => { const x = v.trim(); if (!x) setV(title); else if (x !== title) onSave(x); };
-  return <input className="inp tt" aria-label={t("dash.tile.title")} maxLength={120} value={v} onChange={(e) => setV(e.target.value)} onBlur={done}
-    onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setV(title); } }} />;
+/** Кнопка «Добавить» с четырьмя путями: собрать, взять из анализа, запрос, текст. */
+function AddMenu({ items }: { items: { icon: string; label: string; hint: string; run: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    (box.current?.querySelector("[role=menuitem]") as HTMLElement | null)?.focus();
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    addEventListener("pointerdown", away);
+    return () => removeEventListener("pointerdown", away);
+  }, [open]);
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); box.current?.querySelector("button")?.focus(); return; }
+    const d = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0; if (!d || !open) return;
+    e.preventDefault();
+    const all = [...box.current!.querySelectorAll<HTMLElement>("[role=menuitem]")];
+    all[(all.indexOf(document.activeElement as HTMLElement) + d + all.length) % all.length]?.focus();
+  };
+  return (
+    <span className="mw" ref={box} onKeyDown={key}>
+      <button className="btn pri" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon n="plus" />{t("add.title")}</button>
+      {open && <div className="menu addm" role="menu">{items.map((i) => <button key={i.label} role="menuitem" onClick={() => { setOpen(false); i.run(); }}><Icon n={i.icon} /><span><b>{i.label}</b>{i.hint && <span className="mut sm">{i.hint}</span>}</span></button>)}</div>}
+    </span>
+  );
 }
+
+function SqlDialog({ sources, onSave, onClose }: { sources: { id: string; name: string }[]; onSave: (source: string, sql: string, title: string) => void; onClose: () => void }) {
+  const list = sources.filter((x, i) => sources.findIndex((q) => q.id === x.id) === i);
+  const [src, setSrc] = useState(list[0]?.id ?? "local"), [sql, setSql] = useState(""), [title, setTitle] = useState(t("tb.sql.new"));
+  return (
+    <Dialog title={t("add.sql")} onClose={onClose} wide footer={<><button className="btn" onClick={onClose}>{t("common.cancel")}</button><button className="btn pri" disabled={!sql.trim() || !title.trim()} onClick={() => onSave(src, sql, title.trim())}>{t("add.title")}</button></>}>
+      <label className="fld"><span className="lb">{t("tb.title")}</span><input className="inp" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      {list.length > 1 && <label className="fld"><span className="lb">{t("nav.sources" as never)}</span><select className="inp" value={src} onChange={(e) => setSrc(e.target.value)}>{list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+      <textarea className="inp tb-sql" autoFocus aria-label={t("tb.tab.sql")} spellCheck={false} placeholder="SELECT …" value={sql} onChange={(e) => setSql(e.target.value)} />
+    </Dialog>
+  );
+}
+
+/** Число для образцов формата: первое непустое значение показателя. */
+function sampleOf(x: Tile): Cell | undefined {
+  const cols = x.result?.columns ?? [], i = Math.max(cols.findIndex((c) => c.name === x.chart.y[0]), -1), k = i >= 0 ? i : cols.findIndex((c) => isNumericType(c.type));
+  return k < 0 ? undefined : x.preview.find((r) => r[k] != null)?.[k];
+}
+const isNumberTile = (x: Tile): boolean => !isText(x) && (x.chart.type === "number" || x.chart.type === "table") && isBigRow(x);
 
 /** Одна строка из одного–трёх чисел: показываем крупно, с подписями колонок (а не мелкой таблицей в высокой плитке). */
 function isBigRow(tile: Tile): boolean {
@@ -617,7 +764,7 @@ function BigNumbers({ tile }: { tile: Tile }) {
     <div className="row wrap" style={{ gap: "10px 28px", alignItems: "flex-start", padding: "6px 8px" }}>
       {bigColumns(tile).map(({ c, k }) => (
         <div key={c.name}>
-          <div className="mut sm">{c.name}</div>
+          {bigColumns(tile).length > 1 && <div className="mut sm">{c.name}</div>}
           <BigValue tile={tile} c={c} k={k} big />
         </div>
       ))}

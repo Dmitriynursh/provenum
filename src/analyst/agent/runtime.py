@@ -126,7 +126,9 @@ class ToolRuntime:
         prepare: Callable[..., Awaitable[Sequence[Finding]]] | None = None,
         scope: TableScope | None = None,
         sql_tables: Callable[[str], Collection[str] | None] | None = None,
+        uncited_ok: bool = False,
     ) -> None:
+        self.uncited_ok = uncited_ok  # разговор на дашборде: слова «добавил, перенёс» ссылок не требуют; числа вне ссылок запрещены и здесь
         self.scope = scope  # выбранные человеком таблицы: граница хода; None — весь источник
         self.sql_tables = sql_tables  # какие таблицы источника читает запрос (полные имена из каталога); None — запрос не разобран
         self.prepare = prepare  # изучение таблиц, которых ещё не касались: prepare(table=…) или prepare(sql=…), ответ — чего не хватило
@@ -482,6 +484,14 @@ class ToolRuntime:
 
     # --- окончательный ответ -------------------------------------------------------------------
 
+    def allow_text(self, text: str) -> None:
+        """Числа из названий, которые дал человек («Топ-10»): их можно повторить в ответе, это не числа о данных."""
+        more = ans.AllowedNumbers.from_question(text)
+        self._allowed = ans.AllowedNumbers(self._allowed.digits | more.digits, self._allowed.words | more.words, self._allowed.names)
+
+    def foreign_numbers(self, text: str) -> list[str]:
+        return ans.find_foreign_numbers(text, self._allowed_now())
+
     def _allowed_now(self) -> ans.AllowedNumbers:
         """Числа из вопроса и параметров плюс имена таблиц и колонок источника с цифрой: они названия, а не числа."""
         names = [n for t in self._tables() for n in (t.name, *(c.name for c in t.columns))]
@@ -510,7 +520,7 @@ class ToolRuntime:
         allowed = self._allowed_now()
         if isinstance(parsed, ans.ParsedDecline):
             problems = []
-            if not self.searched:
+            if not self.searched and not self.uncited_ok:
                 problems.append(W("run_33"))
             foreign = ans.find_foreign_numbers(parsed.reason, allowed)
             if foreign:
@@ -527,7 +537,7 @@ class ToolRuntime:
             answer = Answer(parsed.blocks, (), parsed.assumptions, parsed.not_done, catalog_only=True)
             return FinalOutcome("accepted", answer=answer, record=_answer_record(answer))
 
-        problems = ans.text_problems(parsed.blocks, parsed.assumptions, parsed.not_done, allowed)
+        problems = ans.text_problems(parsed.blocks, parsed.assumptions, parsed.not_done, allowed, uncited_ok=self.uncited_ok)
         values: dict[str, AnswerValue] = {}
         warned: list[str] = []
         for i, block in enumerate(parsed.blocks, 1):
@@ -568,7 +578,7 @@ class ToolRuntime:
         found = " ".join(self.progress())
         allowed = self._allowed_now()
         if isinstance(parsed, ans.ParsedDecline):  # отказ ничего не утверждает о величинах: предложения без чисел остаются
-            kept_text = ans.sentences_without_numbers(parsed.reason, allowed) if self.searched else ""
+            kept_text = ans.sentences_without_numbers(parsed.reason, allowed) if self.searched or self.uncited_ok else ""
             return FinalOutcome("declined", reason=kept_text or W("fb_2", e0=found))
         if not isinstance(parsed, ans.ParsedAnswer):  # не по форме или пусто: проверка ссылок тут ни при чём, так и говорим
             return FinalOutcome("declined", reason=W("fb_4", e0=found) if found else W("fb_5"))
@@ -598,7 +608,7 @@ class ToolRuntime:
                 kept.append(block)
                 values.update(mine)
         cited = any(ans.PLACEHOLDER.search(b.text) for b in kept)
-        if not kept or (not cited and not strict):
+        if not kept or (not cited and not strict and not self.uncited_ok):
             return FinalOutcome("declined", reason=W("fb_2", e0=found))
         clean = lambda items: tuple(i for i in items if not ans.find_foreign_numbers(i, allowed, strict=strict))  # noqa: E731
         unique = [w.rstrip(". ") for w in dict.fromkeys(warned)]

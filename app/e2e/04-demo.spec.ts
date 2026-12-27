@@ -46,8 +46,8 @@ test("4. учебный проект: числа в анализе и на да�
   // дашборд: те же числа и выручка по станциям
   await page.getByRole("navigation").getByRole("button", { name: "Прокат за период", exact: true }).click();
   // одна строка из двух чисел показана крупно: каждое число — кнопка паспорта, подпись над ним
-  const tile = page.locator(".kp"); // главные числа сверху без рамок
-  const big = async () => (await tile.innerText()).split("\n").map((x) => normalizeNumber(x).toLowerCase()).filter(Boolean);
+  const tile = page.locator(".tile.kpi"); // главные числа: каждое в своей плитке
+  const big = async () => (await tile.allInnerTexts()).join("\n").split("\n").map((x) => normalizeNumber(x).toLowerCase()).filter(Boolean);
   for (const [label, want] of [["поездки", all.rides], ["выручка", all.revenue]] as const) {
     await expect.poll(async () => { const t = await big(); return t[t.indexOf(label) + 1]; }, { message: label }).toBe(String(want));
   }

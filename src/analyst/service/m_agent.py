@@ -8,6 +8,8 @@ from decimal import Decimal
 from typing import Any
 
 from analyst.service import agent_svc as ag
+from analyst.service import dash_chat as dc
+from analyst.service import dashboards as dsh
 from analyst.service.dbs import TurnJournal
 from analyst.service import model_svc as ms  # noqa: F401
 from analyst.service import projects as pj
@@ -21,8 +23,8 @@ from analyst.service.i18n import T
 PLAN = obj({"id": str, "text": str, "status": enum("todo", "doing", "done", "removed")})
 
 
-@rpc("agent.start", obj({"project": str, "analysis": str, "text": str, "mode": enum("ask", "work"),
-                          "attach": list_of(obj({"kind": enum("step", "table", "source"), "id": str}, {"source": str}))}), op=True)
+@rpc("agent.start", obj({"project": str, "text": str, "mode": enum("ask", "work"),
+                          "attach": list_of(obj({"kind": enum("step", "table", "source", "tile"), "id": str}, {"source": str}))}, {"analysis": str, "dashboard": str}), op=True)
 async def agent_start(ctx: Context, p: dict[str, Any]) -> Any:
     root = pj.norm(p["project"])
     pj.load_doc(root)
@@ -31,8 +33,37 @@ async def agent_start(ctx: Context, p: dict[str, Any]) -> Any:
     for a in p["attach"]:  # две записи: step и source — только kind и id; table — ещё source (старое окно его не присылало: допустимо, если источник один)
         if a["kind"] != "table" and "source" in a:
             raise ServiceError("bad_request", T("s_m_agent_010", kind=a["kind"]))
-    turn = await ag.start(ctx, root, p["analysis"], p["text"].strip(), p["mode"], p["attach"])
+    dash = p.get("dashboard") or ""
+    if bool(dash) == bool(p.get("analysis")) or any((a["kind"] == "tile") != bool(dash) for a in p["attach"] if a["kind"] in ("tile", "step")):
+        raise ServiceError("bad_request", T("s_chat_where"))  # ход живёт либо в анализе, либо на дашборде
+    turn = await ag.start(ctx, root, p.get("analysis") or "", p["text"].strip(), p["mode"], p["attach"], dash)
     return turn.view()
+
+
+@rpc("agent.turns", obj({"project": str, "dashboard": str}))
+async def agent_turns(ctx: Context, p: dict[str, Any]) -> Any:
+    """Разговор дашборда. У анализа он приходит вместе с самим анализом."""
+    root = pj.norm(p["project"])
+    pj.load_doc(root)
+    dsh.load(root, p["dashboard"])
+    ag.recover(ctx, root)
+    return ag.load_turns(root, dc.key_of(p["dashboard"]))
+
+
+@rpc("agent.decide", obj({"project": str, "turn": str, "accept": bool}, {"skip": list_of(str), "text": str}), op=True, immediate=True)
+async def agent_decide(ctx: Context, p: dict[str, Any]) -> Any:
+    t = ag.find_turn(ctx, p["turn"])
+    ag.decide_board(ctx, t, p["accept"], p.get("skip") or [], (p.get("text") or "").strip()[:1000])
+    return t.view()
+
+
+@rpc("agent.undo", obj({"project": str, "dashboard": str, "turn": str}), op=True)
+async def agent_undo(ctx: Context, p: dict[str, Any]) -> Any:
+    root = pj.norm(p["project"])
+    pj.load_doc(root)
+    pj.require_trusted(ctx, root)
+    turn = ag.undo_boards(ctx, root, p["dashboard"], p["turn"])
+    return {"turn": turn, "dashboard": dsh.view(root, dsh.load(root, p["dashboard"]))}
 
 
 @rpc("agent.steer", obj({"project": str, "turn": str, "text": str}), op=True, immediate=True)
@@ -103,9 +134,9 @@ def _turn_summary(recs: list[dict[str, Any]]) -> dict[str, Any]:
     sent = sum(1 for r in recs if r["kind"] == "model.sent")
     status = {"answered": "answered", "declined": "declined", "limit": "limit", "error": "error", "stopped": "stopped"}.get(end["status"], "error") if end else "running"
     return {
-        "id": recs[0]["turn"], "analysisId": meta.get("analysis", ""), "text": meta.get("text", start.get("task", "")), "status": status,
+        "id": recs[0]["turn"], "analysisId": meta.get("analysis", ""), **({"dashboardId": meta["dashboard"]} if meta.get("dashboard") else {}), "text": meta.get("text", start.get("task", "")), "status": status,
         "startedAt": utc_z(recs[0]["t"]), "usage": ag.usage_view(end.get("usage") if end else None),
-        "queries": sum(1 for r in recs if r["kind"] == "tool.call" and r["name"] in ("query_run", "step_write")),
+        "queries": sum(1 for r in recs if r["kind"] == "tool.call" and r["name"] in ("query_run", "step_write", "dashboard_change")),
         "sentSummary": T("s_m_agent_006", sent=sent),
     }
 

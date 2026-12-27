@@ -1,0 +1,100 @@
+[
+ {
+  "calls": [
+   {
+    "id": "d1",
+    "name": "dashboard_change",
+    "arguments": {
+     "changes": [
+      {
+       "op": "add_tile",
+       "title": "Сумма продаж",
+       "table": "sales",
+       "date": "day",
+       "measures": [
+        {
+         "column": "amount",
+         "agg": "sum"
+        }
+       ],
+       "type": "number",
+       "compare": "year"
+      },
+      {
+       "op": "add_tile",
+       "title": "Сумма по месяцам",
+       "table": "sales",
+       "date": "day",
+       "measures": [
+        {
+         "column": "amount",
+         "agg": "sum"
+        }
+       ],
+       "grain": "month",
+       "size": "wide"
+      },
+      {
+       "op": "add_page",
+       "title": "Регионы"
+      },
+      {
+       "op": "add_tile",
+       "title": "Регионы по сумме",
+       "table": "sales",
+       "date": "day",
+       "measures": [
+        {
+         "column": "amount",
+         "agg": "sum"
+        }
+       ],
+       "dims": [
+        "region"
+       ],
+       "limit": 10,
+       "page": "Регионы"
+      },
+      {
+       "op": "add_tile",
+       "title": "Число строк",
+       "table": "sales",
+       "date": "day",
+       "measures": [
+        {
+         "agg": "count"
+        }
+       ],
+       "type": "number"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Собрал сумму со сравнением, помесячную линию и регионы на отдельной странице. Данные есть не за весь год, поэтому сравнение с прошлым годом может быть неполным.\", \"refs\": {}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "calls": [
+   {
+    "id": "d2",
+    "name": "dashboard_change",
+    "arguments": {
+     "changes": [
+      {
+       "op": "change_tile",
+       "tile": "t2",
+       "type": "bar"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Сделал столбцами.\", \"refs\": {}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ }
+]

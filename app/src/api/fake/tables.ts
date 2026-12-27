@@ -15,7 +15,7 @@ const LABELS: Record<string, string> = {
 };
 export const labelOf = (c: string): string => LABELS[c] ?? c.replace(/_/g, " ");
 
-const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+export const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const isKey = (n: string) => /(^|_)id$|^id$|код|номер|key$/i.test(n);
 const isRate = (n: string) => /pct|share|rate|доля|процент|price|цена|avg|ставк/i.test(n);
 

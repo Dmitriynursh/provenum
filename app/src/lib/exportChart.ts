@@ -8,13 +8,24 @@ import { useKinds } from "./echartsUse";
 import { PALETTE, colorHex, formatLook, goalInfo, isPlainLook, ruleFor } from "./look";
 import { t } from "../i18n";
 import { incompleteNote, incompleteSegments, type Span } from "./incomplete";
-import { type Colors, blueShades, buildOption, makeLabeler, resolveColumns } from "./chartOption";
+import type { StyleId } from "./style";
+import { type Colors, buildOption, makeLabeler, resolveColumns } from "./chartOption";
 import { formatDecimalString, type Lang } from "./format";
 
 useKinds(SVGRenderer);
 
-/** Светлая тема Provenum, значения те же, что в styles.css для светлой темы. */
-export const LIGHT: Colors = { ink: "#16171b", mut: "#5d5f69", line: "#e2e2e6", pos: "#3b55e6", neg: "#e0523f", card: "#ffffff", palette: blueShades("#3b55e6", "#ffffff", 6) };
+/** Цвета стилей для файла, значения те же, что в styles.css. */
+const FILE_COLORS: Record<StyleId, Colors> = {
+  signal: { ink: "#0f1330", mut: "#5d627a", line: "#e4e6ef", pos: "#2b43e6", neg: "#d9553f", card: "#ffffff", palette: PALETTE.signal },
+  night: { ink: "#f6f3ee", mut: "#a19b92", line: "#33302c", pos: "#7b8cff", neg: "#ef7a66", card: "#1d1b19", palette: PALETTE.night },
+  polosa: { ink: "#16120f", mut: "#6a625c", line: "#e6e1dc", pos: "#d43a1c", neg: "#1f5fd0", card: "#ffffff", palette: PALETTE.polosa },
+};
+/** Стиль рисунка, который сейчас строится: его задаёт chartSvg. */
+let fileStyle: StyleId = "signal";
+export let LIGHT: Colors = FILE_COLORS.signal;
+/** Столбцы со знаком. В «Полосе» главный цвет красный: рост красным читался бы как потеря, поэтому при знаках цвета меняются местами. */
+const signColors = (vals: number[]): { pos: string; neg: string } => (fileStyle === "polosa" && vals.some((v) => v < 0) ? { pos: LIGHT.neg, neg: LIGHT.pos } : { pos: LIGHT.pos, neg: LIGHT.neg });
+const useFileStyle = (s: StyleId | undefined) => { fileStyle = s ?? "signal"; LIGHT = FILE_COLORS[fileStyle]; };
 
 export const PAGE_WIDTH = 680; // содержимое страницы A4 при полях 14 мм, 96 точек на дюйм
 
@@ -31,7 +42,7 @@ function barsSvg(chart: Chart, columns: ResultColumn[], rows: Cell[][], lang: La
   const yi = r.y[0] ?? 1;
   const unit = columns[yi]?.unit ?? "";
   const xlab = makeLabeler(columns, rows, r.x, lang);
-  const vals = rows.map((row) => Number(row[yi]));
+  const vals = rows.map((row) => Number(row[yi])), sc = signColors(vals);
   const mx = Math.max(0, ...vals), mn = Math.min(0, ...vals), sp = mx - mn || 1;
   const L = 170, R = 150, W = PAGE_WIDTH - L - R, RH = 26, top = unit ? 22 : 6;
   const zero = L + (-mn / sp) * W;
@@ -41,10 +52,10 @@ function barsSvg(chart: Chart, columns: ResultColumn[], rows: Cell[][], lang: La
     const y = top + i * RH, v = vals[i]!, w = (Math.abs(v) / sp) * W, neg = v < 0;
     const label = formatDecimalString(String(row[yi] ?? ""), lang);
     parts.push(`<text x="${L - 10}" y="${y + 17}" font-size="13" text-anchor="end" fill="${LIGHT.ink}">${esc(xlab(row[r.x]))}</text>`);
-    parts.push(`<rect x="${neg ? zero - w : zero}" y="${y + 4}" width="${w}" height="18" rx="3" fill="${neg ? LIGHT.neg : LIGHT.pos}"${inc[i] ? ' opacity="0.35"' : ""}/>`);
+    parts.push(`<rect x="${neg ? zero - w : zero}" y="${y + 4}" width="${w}" height="18" rx="3" fill="${neg ? sc.neg : sc.pos}"${inc[i] ? ' opacity="0.35"' : ""}/>`);
     parts.push(`<text x="${neg ? zero - w - 6 : zero + w + 6}" y="${y + 17}" font-size="13" font-weight="600" text-anchor="${neg ? "end" : "start"}" fill="${LIGHT.ink}">${esc(label)}</text>`);
   });
-  parts.push(`<line x1="${zero}" x2="${zero}" y1="${top - 2}" y2="${top + rows.length * RH}" stroke="#cbccd3"/>`);
+  parts.push(`<line x1="${zero}" x2="${zero}" y1="${top - 2}" y2="${top + rows.length * RH}" stroke="${LIGHT.mut}" stroke-opacity=".5"/>`);
   if (note) parts.push(`<text x="${L}" y="${top + rows.length * RH + 18}" font-size="12" fill="${LIGHT.mut}">${esc(note)}</text>`);
   const H = top + rows.length * RH + 6 + (note ? 22 : 0);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${PAGE_WIDTH}" height="${H}" viewBox="0 0 ${PAGE_WIDTH} ${H}" font-family="system-ui, Segoe UI, sans-serif" role="img">${parts.join("")}</svg>`;
@@ -59,7 +70,7 @@ function forFile(svg: string): string {
       .replace(/(\sid="|url\(#)/g, (m) => m + own));
 }
 
-export interface ExportOpts { bins?: Bins | null; wf?: import("../api/types").Waterfall | null; truncated?: boolean; total?: number }
+export interface ExportOpts { bins?: Bins | null; wf?: import("../api/types").Waterfall | null; truncated?: boolean; total?: number; style?: StyleId }
 
 /** Показаны не все строки результата: порядок и «Прочее» по части не считаем, а о пропущенных строках пишем в рисунке. */
 const partOf = (rows: Cell[][], opts?: ExportOpts): "loaded" | "truncated" | undefined => (opts?.total != null && rows.length < opts.total ? "loaded" : opts?.truncated ? "truncated" : undefined);
@@ -102,7 +113,8 @@ function barsSvgLook(chart: Chart, columns: ResultColumn[], rows: Cell[][], lang
   const mx = Math.max(0, ...vals, Number.isFinite(g) ? g : 0), mn = Math.min(0, ...vals, Number.isFinite(g) ? g : 0), sp = mx - mn || 1;
   const L = 170, R = 150, W = PAGE_WIDTH - L - R, RH = 26, top = col.unit ? 22 : 6;
   const zero = L + (-mn / sp) * W;
-  const fill = colorHex(look?.colors?.[col.name] ?? "c1", "light");
+  const sc = signColors(vals), own = look?.colors?.[col.name];
+  const fill = own ? colorHex(own, fileStyle) : sc.pos;
   const parts: string[] = [];
   if (col.unit) parts.push(`<text x="${L}" y="14" font-size="12" fill="${LIGHT.mut}">${esc(col.unit)}</text>`);
   rows.forEach((row, i) => {
@@ -110,7 +122,7 @@ function barsSvgLook(chart: Chart, columns: ResultColumn[], rows: Cell[][], lang
     const mark = ruleFor(look?.rules, col.name, row[yi]);
     const label = (mark ? mark.icon + " " : "") + (look?.labels === "none" ? "" : formatLook(row[yi], col.unit, look?.format, lang).short);
     parts.push(`<text x="${L - 10}" y="${y + 17}" font-size="13" text-anchor="end" fill="${LIGHT.ink}">${esc(xlab(row[r.x]))}</text>`);
-    parts.push(`<rect x="${neg ? zero - w : zero}" y="${y + 4}" width="${w}" height="18" rx="3" fill="${neg ? LIGHT.neg : fill}"${inc[i] ? ' opacity="0.35"' : ""}/>`);
+    parts.push(`<rect x="${neg ? zero - w : zero}" y="${y + 4}" width="${w}" height="18" rx="3" fill="${neg ? sc.neg : fill}"${inc[i] ? ' opacity="0.35"' : ""}/>`);
     parts.push(`<text x="${neg ? zero - w - 6 : zero + w + 6}" y="${y + 17}" font-size="13" font-weight="600" text-anchor="${neg ? "end" : "start"}" fill="${LIGHT.ink}">${esc(label)}</text>`);
   });
   parts.push(`<line x1="${zero}" x2="${zero}" y1="${top - 2}" y2="${top + rows.length * RH}" stroke="#cbccd3"/>`);
@@ -132,7 +144,7 @@ function numberSvg(chart: Chart, columns: ResultColumn[], rows: Cell[][], lang: 
   const yi = resolveColumns(chart, columns).y[0] ?? 0, col = columns[yi], v = rows[0]![yi];
   if (!col || v == null) return null;
   const f = formatLook(v, col.unit, look.format, lang), mark = ruleFor(look.rules, col.name, v), g = goalInfo(look, v);
-  const TONE = { good: "#0f7a45", warn: "#8a5a00", bad: "#b3322c", accent: "#3b55e6" };
+  const TONE = { good: "#0f7a45", warn: "#8a5a00", bad: "#b3322c", accent: LIGHT.pos };
   const parts = [`<text x="0" y="30" font-size="28" font-weight="600" fill="${LIGHT.ink}">${mark ? `<tspan fill="${TONE[mark.tone]}">${mark.icon} </tspan>` : ""}${esc(f.short + (f.unit ? ` ${f.unit}` : ""))}</text>`];
   if (g) {
     const off = g.deviation == null ? "" : ` ${g.deviation.startsWith("-") ? "▼ −" : "▲ +"}${formatLook(g.deviation.replace("-", ""), col.unit, look.format, lang).short}`;
@@ -144,6 +156,7 @@ function numberSvg(chart: Chart, columns: ResultColumn[], rows: Cell[][], lang: 
 
 /** SVG-картинка графика или null, если вид не рисуется картинкой (число без своего вида, таблица, сводная). Старый график без look рисуется как раньше. */
 export function chartSvg(chart: Chart | undefined, columns: ResultColumn[], rows: Cell[][], lang: Lang, span?: Span, opts?: ExportOpts): string | null {
+  useFileStyle(opts?.style);
   if (chart?.type === "number") return numberSvg(chart, columns, rows, lang);
   if (!chart || chart.type === "table" || chart.type === "pivot" || (rows.length === 0 && chart.type !== "histogram")) return null;
   const cut = partOf(rows, opts) === "loaded";
@@ -189,11 +202,11 @@ function chartSvgLook(chart: Chart, columns: ResultColumn[], rows: Cell[][], lan
   const segs = incompleteSegments(arranged.rows.map((row) => (typeof row[r.x] === "string" ? (row[r.x] as string) : null)), step, span ?? {});
   const incNote = noInc ? "" : incompleteNote(segs, step, span ?? {}, lang);
   if (chart.type === "bar" && r.y.length === 1 && r.series < 0 && chart.look?.horizontal !== false) {
-    const v = buildView(chart, columns, rows, LIGHT, lang, { theme: "light", width: PAGE_WIDTH, incompleteFor: incFor, otherLabel: t("ed.other"), partial });
+    const v = buildView(chart, columns, rows, LIGHT, lang, { theme: fileStyle, width: PAGE_WIDTH, incompleteFor: incFor, otherLabel: t("ed.other"), partial });
     return barsSvgLook(chart, columns, v.rows, lang, segs.map((x) => !!x), incNote, [...viewNotes(v, lang, yUnit), ...cutNote]);
   }
   const base = chart.type === "pie" ? 300 : chart.type === "map" ? 340 : 320;
-  const view = buildView(chart, columns, rows, LIGHT, lang, { theme: "light", width: PAGE_WIDTH, height: base, incompleteFor: incFor, bins: opts?.bins ?? null, wf: opts?.wf ?? null, otherLabel: t("ed.other"), partial });
+  const view = buildView(chart, columns, rows, LIGHT, lang, { theme: fileStyle, width: PAGE_WIDTH, height: base, incompleteFor: incFor, bins: opts?.bins ?? null, wf: opts?.wf ?? null, otherLabel: t("ed.other"), partial });
   if (!view.option) return null;
   const lines = wrap([...(incNote ? [incNote] : []), ...viewNotes(view, lang, yUnit), ...cutNote], 92);
   const height = base + lines.length * 17 + (lines.length ? 6 : 0);

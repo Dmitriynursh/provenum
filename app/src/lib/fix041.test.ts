@@ -11,7 +11,7 @@ const pages: { offset: number; limit: number }[] = [];
 vi.mock("../api/pages", () => ({ resultPage: async (p: { offset: number; limit: number }) => { pages.push(p); const n = Math.max(0, Math.min(p.limit, 2500 - p.offset)); return { ref: "r", offset: p.offset, rows: Array.from({ length: n }, (_, i) => [p.offset + i]), index: Array.from({ length: n }, (_, i) => p.offset + i), total: 2500 }; } }));
 
 const c = (name: string, type: ResultColumn["type"], unit: string | null = null, extra: Partial<ResultColumn> = {}): ResultColumn => ({ name, type, unit, hidden: false, ...extra });
-const ctx: ViewCtx = { theme: "light", width: 600, height: 300 };
+const ctx: ViewCtx = { theme: "signal", width: 600, height: 300 };
 type Item = number | null | { value: number; label?: { position: string } };
 type S = { name?: string; data: Item[] };
 const val = (x: Item | undefined): number | null => (x == null ? null : typeof x === "object" ? x.value : x);

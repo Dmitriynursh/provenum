@@ -1,3 +1,4 @@
+import { StylePicker, ZoomRow } from "../ui/StylePicker";
 import { useState } from "react";
 import { useDirty } from "../lib/dirty";
 import { call, pickSave, toRpcError } from "../api/client";
@@ -168,7 +169,8 @@ export function SettingsScreen() {
             </form>
             <section id="sec-view">
               <h2>{t("settings.view")}</h2>
-              <div className="rw"><span>{t("settings.theme")}</span><Seg<"light" | "dark" | "system"> label={t("settings.theme")} value={info.settings.theme} onChange={(v) => void setSettings({ theme: v })} options={[{ id: "system", label: t("settings.theme.system") }, { id: "light", label: t("settings.theme.light") }, { id: "dark", label: t("settings.theme.dark") }]} /></div>
+              <StylePicker settings={info.settings} />
+              <ZoomRow value={info.settings.zoom ?? 100} />
               <div className="rw"><span>{t("settings.textSize")}</span><Seg<"normal" | "large" | "larger"> label={t("settings.textSize")} value={textSize} onChange={(v) => void setSettings({ textSize: v })} options={[{ id: "normal", label: t("settings.textSize.normal") }, { id: "large", label: t("settings.textSize.large") }, { id: "larger", label: t("settings.textSize.larger") }]} /></div>
               <div className="rw"><span>{t("settings.language")}</span><Seg<"ru" | "en"> label={t("settings.language")} value={info.settings.language} onChange={(v) => void setSettings({ language: v })} options={[{ id: "ru", label: "Русский" }, { id: "en", label: "English" }]} /></div>
             </section>

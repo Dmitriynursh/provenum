@@ -62,7 +62,7 @@ from analyst.contracts import (
 from analyst.models.base import JournaledGateway, ModelError
 from analyst.models.recorded import RecordedGateway, reply_to_dict, usage_to_dict
 
-APP_VERSION = "0.4.1"
+APP_VERSION = "0.5.0"
 MAX_LOOP_BLOCKS = 3
 # Правила хода, которые менялись между версиями; номер пишется в журнал (`versions.rules`), воспроизведение берёт тот, что в записи.
 # 1 — токены хода считают весь вход вместе с кэшем, отклонённые ответы повторяются до пределов; 2 — только новые токены (вход минус кэш плюс выход),
@@ -535,7 +535,7 @@ async def replay_turn(
     if tools is TOOL_SPECS:
         sent = next((r for r in records if r["kind"] == "model.sent"), {})
         names = {t["name"] for t in sent.get("tools", [])}
-        tools = specs_for(params.dialect, "step_write" in names, params.lang)
+        tools = specs_for(params.dialect, "step_write" in names, params.lang, "dashboard_change" in names)
     mem = MemoryJournal()
     gateway = RecordedGateway.from_records(records)
     gateway.bind(mem)

@@ -41,7 +41,7 @@ export function incompleteSegments(values: (string | null | undefined)[], step: 
 
 /** Одна строка под графиком: «Неполная неделя с 29.07.2024: данные по 29.07.2024». Нет неполных — пусто. */
 export function incompleteNote(segs: (Segment | null)[], step: DateStep | undefined, span: Span, lang: Lang): string {
-  const list = segs.filter((s): s is Segment => !!s);
+  const list = segs.filter((s, i): s is Segment => !!s && segs.findIndex((q) => q?.start === s.start) === i); // у каждого ряда свои строки, отрезок времени один
   if (!step || list.length === 0) return "";
   const why = (s: Segment): string => (s.reasons.includes("data") ? ["data" as Reason] : s.reasons).map((r) => (r === "data" ? t("incomplete.data", { date: formatDate(span.dataUntil!, lang) })
     : r === "start" ? t("incomplete.start", { date: formatDate(span.start!, lang) })

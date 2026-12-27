@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures.ts";
 import { ROOT } from "./stack.ts";
-import { addFileAsNewProject, afterAddFile, runNewQuery } from "./ui.ts";
+import { addFileAsNewProject, afterAddFile, runNewQuery, addToDash, editTile, pickKind } from "./ui.ts";
 
 test("16. редактор дашборда на настоящей службе", async ({ app, dataDir }) => {
   test.setTimeout(420_000);
@@ -22,7 +22,7 @@ test("16. редактор дашборда на настоящей службе
   await page.getByRole("button", { name: "Добавить файл" }).click();
   await afterAddFile(app, "Редактор");
   const nav = page.getByRole("navigation");
-  const tile = (n: number) => page.locator("section.tile").nth(n);
+  const tile = (n: number) => page.locator("section.tile:not(.kpi)").nth(n);
 
   // запросы: по регионам, по месяцам (с периодом), регион и товар, все суммы, слагаемые для водопада
   const queries = [
@@ -56,54 +56,53 @@ test("16. редактор дашборда на настоящей службе
   await expect.poll(async () => (await page.locator("section.tile").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)))).some((x) => x > 700)).toBe(true);
 
   // период у дашборда и расчёт плиток
-  await page.getByRole("button", { name: "Править" }).click();
-  await page.getByRole("button", { name: "Добавить период" }).click();
-  await page.getByRole("button", { name: "Готово", exact: true }).click();
+  await addToDash(page, "Добавить период");
   await page.getByRole("button", { name: "Обновить", exact: true }).click();
-  await expect(page.locator("section.tile")).toHaveCount(5); // пять в сетке, одно число — в полосе сверху
-  await expect(page.locator(".kp .v")).toHaveCount(1);
+  await expect(page.locator("section.tile")).toHaveCount(6);
+  await expect(page.locator(".tile.kpi")).toHaveCount(1);
   await expect(tile(0)).toContainText("Север", { timeout: 90_000 });
 
   // свой вид плитки: столбцы с подписями, панель справа, «Как в анализе»
-  await page.getByRole("button", { name: "Править" }).click();
-  await tile(0).getByRole("button", { name: /^Настроить плитку/ }).click();
+  await editTile(page, tile(0));
   const panel = page.getByRole("form");
-  await panel.getByLabel("Вид", { exact: true }).selectOption("bar");
+  await pickKind(panel, "Столбцы");
+  await page.getByRole("form").getByRole("tab", { name: "Оформление" }).click();
   await panel.getByLabel("Подписи значений").selectOption("all");
   await expect(page.getByRole("listitem", { name: /^Север:/ })).toBeVisible();
   await shot("panel");
   await panel.getByRole("button", { name: "Как в анализе" }).click();
   await expect(page.getByRole("listitem", { name: /^Север:/ })).toHaveCount(0); // общий вид шага — таблица
-  await panel.getByLabel("Вид", { exact: true }).selectOption("bar");
+  await pickKind(panel, "Столбцы");
   // плитка 2: сводная, 3: гистограмма, 4: водопад
-  await tile(2).getByRole("button", { name: /^Настроить плитку/ }).click();
-  await page.getByRole("form").getByLabel("Вид", { exact: true }).selectOption("pivot");
+  await editTile(page, tile(2));
+  await pickKind(page.getByRole("form"), "Сводная таблица");
   await page.getByRole("form").getByRole("checkbox", { name: "region" }).first().check();
   await page.getByRole("form").getByRole("checkbox", { name: "product" }).last().check();
-  await tile(3).getByRole("button", { name: /^Настроить плитку/ }).click();
-  await page.getByRole("form").getByLabel("Вид", { exact: true }).selectOption("histogram");
-  await tile(4).getByRole("button", { name: /^Настроить плитку/ }).click();
-  await page.getByRole("form").getByLabel("Вид", { exact: true }).selectOption("waterfall");
+  await editTile(page, tile(3));
+  await pickKind(page.getByRole("form"), "Гистограмма");
+  await editTile(page, tile(4));
+  await pickKind(page.getByRole("form"), "Водопад");
   await page.getByRole("form").getByLabel("Строка с итогом").selectOption("Итого");
-  await page.getByRole("button", { name: "Готово", exact: true }).click();
+  await page.getByRole("button", { name: /^Закрыть/ }).first().click();
   await expect(tile(4)).toContainText("сошлось", { timeout: 60_000 });
   await expect(tile(3).locator(".echart")).toBeVisible();
   await expect(tile(2).getByRole("table")).toContainText("Итого");
   await shot("kinds");
 
   // сравнение у числа и у линии; десятичные строки разницы читаются, процент не выдуман
-  await page.getByRole("button", { name: "Править" }).click();
-  await tile(5).getByRole("button", { name: /^Настроить плитку/ }).click();
-  await page.getByRole("form").getByLabel("Вид", { exact: true }).selectOption("number");
+  await editTile(page, page.locator(".tile.kpi"));
+  await pickKind(page.getByRole("form"), "Число");
+  await page.getByRole("form").getByRole("tab", { name: "Оформление" }).click();
   await page.getByRole("form").getByText("Сравнение", { exact: true }).click(); // группа свёрнута, пока сравнения нет
   await page.getByRole("form").getByLabel("Сравнить с").selectOption("previous");
-  await tile(1).getByRole("button", { name: /^Настроить плитку/ }).click();
-  await page.getByRole("form").getByLabel("Вид", { exact: true }).selectOption("line");
+  await editTile(page, tile(1));
+  await pickKind(page.getByRole("form"), "Линия");
+  await page.getByRole("form").getByRole("tab", { name: "Оформление" }).click();
   await page.getByRole("form").getByText("Сравнение", { exact: true }).click();
   await page.getByRole("form").getByLabel("Сравнить с").selectOption("year");
-  await page.getByRole("button", { name: "Готово", exact: true }).click();
+  await page.getByRole("button", { name: /^Закрыть/ }).first().click();
   await page.getByRole("button", { name: "Обновить", exact: true }).click();
-  const cmp = page.locator(".kp .cmp").first();
+  const cmp = page.locator(".tile.kpi .cmp").first();
   await expect(cmp).toContainText(/[▲▼=]/, { timeout: 90_000 });
   const cmpText = await cmp.innerText();
   expect(cmpText, cmpText).not.toMatch(/NaN|undefined|null/);
@@ -129,7 +128,9 @@ test("16. редактор дашборда на настоящей службе
   await expect(page.getByText("Отбор щелчком")).toHaveCount(0);
 
   // строки за числом: сумма строк совпала с числом
-  await page.locator(".kp").getByRole("button", { name: "Новый запрос", exact: true }).click();
+  await page.locator(".tile.kpi").getByRole("button", { name: "Новый запрос", exact: true }).click();
+  const menuBox = (await page.getByRole("menu").boundingBox())!; // плитка у нижнего края: меню целиком в окне
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   await page.getByRole("menuitem", { name: "Показать строки" }).click();
   await expect(page.getByText(/совпала с числом/)).toBeVisible({ timeout: 60_000 });
   await shot("rows");
@@ -157,7 +158,7 @@ test("16. редактор дашборда на настоящей службе
 
   // быстрый период: даты видны, плитки считаются сами, число за новый период сверено с ручной суммой, старое не стоит под новым периодом
   const expected = rows.reduce((a, _r, i) => a + ((i % 11) + 1 === 11 ? 100 + i : 0), 0); // «сегодня» в тестах 27.12.2026, прошлый месяц — ноябрь
-  const kpiNum = async () => Number(((await page.locator(".kp .v button").first().innerText().catch(() => "")).replace(/[^\d]/g, "")) || "0");
+  const kpiNum = async () => Number(((await page.locator(".tile.kpi button.n").first().innerText().catch(() => "")).replace(/[^\d]/g, "")) || "0");
   const oldNum = await kpiNum();
   await page.getByRole("button", { name: /^Параметры:/ }).click();
   await page.getByRole("button", { name: "Прошлый месяц" }).click();
@@ -165,19 +166,17 @@ test("16. редактор дашборда на настоящей службе
   await expect(page.getByRole("button", { name: /^Параметры:.*Прошлый месяц/ })).toBeVisible();
   if (oldNum !== expected) {
     // пока число прежнее, отметка не зелёная
-    const dots = await page.locator(".kp [role=img]").first().getAttribute("aria-label");
+    const dots = await page.locator(".tile.kpi [role=img]").first().getAttribute("aria-label");
     if ((await kpiNum()) === oldNum) expect(dots).not.toBe("Проверено");
   }
   await expect.poll(kpiNum, { timeout: 90_000 }).toBe(expected);
-  await expect(page.locator(".kp [role=img]").first()).toHaveAttribute("aria-label", "Проверено");
+  await expect(page.locator(".tile.kpi [role=img]").first()).toHaveAttribute("aria-label", "Проверено");
   await shot("period");
 
   // текстовая плитка
-  await page.getByRole("button", { name: "Править" }).click();
-  await page.getByRole("button", { name: /Добавить плитку/ }).click();
-  await page.getByRole("button", { name: /Заголовок раздела/ }).click();
+  await addToDash(page, /Заголовок раздела/);
   await expect(page.getByText("Это текст человека")).toBeVisible();
-  await page.getByRole("button", { name: "Готово", exact: true }).click();
+  await page.getByRole("button", { name: /^Закрыть/ }).first().click();
 
   // выгрузка: всё, что видно на дашборде, есть в файлах теми же числами
   const text = (s: string) => s.replace(/[\s\u00a0\u202f]/g, "");

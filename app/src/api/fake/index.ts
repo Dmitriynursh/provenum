@@ -1,3 +1,4 @@
+import { type TileReq, saveTile } from "./tile";
 // Поддельное ядро: выполняет весь договор в памяти на трёх проектах макета. Только для разработки и тестов.
 import type { Transport } from "../client";
 import type {
@@ -9,6 +10,7 @@ import {
   type PState, type Res, applyDate, buildProject, clone, demoById, err, execStep, makePassport, mkStep, now, project, questionOpen, refreshStep, restore, rn, snapshot, syncAnalysis,
 } from "./engine";
 import { Agent } from "./agent";
+import { DashAgent } from "./dashChat";
 import * as ED from "./editor";
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -53,6 +55,7 @@ export class FakeCore {
   /** Для проверки: эти таблицы изучаются не полностью (как при сорванном шаге). */
   failTables = new Set<string>();
   agent: Agent;
+  dashAgent: DashAgent;
   diag: string[] = [];
   seq = 0;
   firstJob = "";
@@ -63,6 +66,7 @@ export class FakeCore {
       this.projects.set(ps.path, ps);
     });
     this.agent = new Agent(this);
+    this.dashAgent = new DashAgent(this);
     // проверка скорости: ?fakebig в адресе добавляет к проекту «Оптовые продажи» источник на 3000 таблиц
     if (typeof location !== "undefined" && /fakebig/.test(location.search)) this.addBig([...this.projects.values()][0]!);
     // ?editor — в первый проект добавлены анализ и дашборд «Продажи: редактор» (договор 0.4.0)
@@ -73,13 +77,13 @@ export class FakeCore {
   }
   diagText(): string {
     const lines = [
-      '{"t":"2026-12-27T09:00:00Z","v":"0.4.1-fake","event":"start","startMs":1840,"state":"ok"}',
+      '{"t":"2026-12-27T09:00:00Z","v":"0.5.0-fake","event":"start","startMs":1840,"state":"ok"}',
       '{"t":"2026-12-27T09:01:12Z","cmd":"source.tables","ms":212,"queries":2,"queryMs":180,"tables":5}',
       '{"t":"2026-12-27T09:02:40Z","cmd":"table.list","ms":96,"queries":1,"queryMs":60,"tables":3000}',
       '{"t":"2026-12-27T09:05:03Z","cmd":"table.rows","ms":41,"code":"no_access","class":"PgPrivilege","where":"core.tables"}',
       ...this.diag.map((x) => JSON.stringify({ t: new Date().toISOString(), client: x })),
     ];
-    return `Отчёт о работе программы\nВерсия 0.4.1-fake\n\n${lines.join("\n")}`;
+    return `Отчёт о работе программы\nВерсия 0.5.0-fake\n\n${lines.join("\n")}`;
   }
   addBig(ps: PState): Source {
     const s: Source & { demo?: string } = { id: "sbig", name: "Большое хранилище", kind: "postgres", status: "ready", statusText: "Только чтение", level: 2, tables: 3000, hidden: [], dataUntil: "2026-11-30", limits: { seconds: 60, rows: 1_000_000 }, readOnly: "yes", warnings: [], favorites: [], access: { readable: bigCatalog().filter((x) => x.access).length, total: 3000 }, pg: { host: "big.local", port: 5432, database: "big", user: "analyst_ro", ssl: "prefer" }, demo: "big" };
@@ -92,7 +96,7 @@ export class FakeCore {
     if (!p) return fail(err("project_missing", "Проект не найден", { hint: "Возможно, папку переместили." }));
     return p;
   }
-  info(): AppInfo { return { version: "0.4.1-fake", settings: this.settings, projects: [...this.projects.values()].filter((p) => !this.forgotten.has(p.path)).map((p) => p.card), model: this.model }; }
+  info(): AppInfo { return { version: "0.5.0-fake", settings: this.settings, projects: [...this.projects.values()].filter((p) => !this.forgotten.has(p.path)).map((p) => p.card), model: this.model }; }
   nextJob() { const id = `job-${++this.seq}`; this.jobs.set(id, { cancelled: false }); return id; }
 
   async handle(method: Method, p: { opId?: string }): Promise<unknown> {
@@ -565,14 +569,18 @@ export class FakeCore {
     },
     "model.forget": () => { this.model = { ...this.model, configured: false, hasKey: false, tested: false, missing: ["key"], provider: null, model: null }; return this.model; },
     "model.test": async () => { await sleep(900); if (!this.model.hasKey) fail(err("no_key", "Ключ не задан")); this.model = { ...this.model, tested: true }; return this.model; },
-    "agent.start": (p: { project: string; analysis: string; text: string; mode: "ask" | "work"; attach?: { kind: string; id: string; source?: string }[] }) => {
+    "agent.turns": (p: { project: string; dashboard: string }) => this.dashAgent.turns(this.ps(p.project), p.dashboard),
+    "agent.decide": (p: { turn: string; accept: boolean; skip?: string[]; text?: string }) => this.dashAgent.decide(p.turn, p.accept, p.skip, p.text),
+    "agent.undo": (p: { turn: string }) => this.dashAgent.undo(p.turn),
+    "agent.start": (p: { project: string; analysis?: string; dashboard?: string; text: string; mode: "ask" | "work"; attach?: { kind: string; id: string; source?: string }[] }) => {
       const ps = this.ps(p.project);
       const tables = checkAttach(this, ps, p.attach ?? []); // отказ до обращения к модели
-      return this.agent.start(ps, this.analysis(ps, p.analysis), p.text, p.mode, tables);
+      if (p.dashboard) return this.dashAgent.start(ps, p.dashboard, p.text, p.attach?.find((x) => x.kind === "tile")?.id);
+      return this.agent.start(ps, this.analysis(ps, p.analysis!), p.text, p.mode, tables);
     },
-    "agent.steer": (p: { turn: string; text: string }) => this.agent.steer(p.turn, p.text),
+    "agent.steer": (p: { turn: string; text: string }) => (this.dashAgent.has(p.turn) ? this.dashAgent.steer(p.turn) : this.agent.steer(p.turn, p.text)),
     "agent.plan": (p: { turn: string; plan: Methods["agent.plan"][0]["plan"] }) => this.agent.setPlan(p.turn, p.plan),
-    "agent.stop": (p: { turn: string }) => this.agent.stop(p.turn),
+    "agent.stop": (p: { turn: string }) => (this.dashAgent.has(p.turn) ? this.dashAgent.stop(p.turn) : this.agent.stop(p.turn)),
     "agent.answer": (p: { turn: string; option: string }) => this.agent.answer(p.turn, p.option),
     "edit.accept": (p: { project: string; analysis: string; edit: string }) => this.agent.decide(this.ps(p.project), this.analysis(this.ps(p.project), p.analysis), p.edit, true),
     "edit.reject": (p: { project: string; analysis: string; edit: string }) => this.agent.decide(this.ps(p.project), this.analysis(this.ps(p.project), p.analysis), p.edit, false),
@@ -590,19 +598,22 @@ export class FakeCore {
     "result.waterfall": (p: { project: string; ref: string; x: string; value: string; total?: string }) => ED.waterfall(p.ref, p.x, p.value, p.total, (r) => this.ps(p.project).results.get(r)),
     "result.bins": (p: { project: string; ref: string; column: string; bins?: number }) => ED.bins(p.ref, p.column, p.bins, (r) => this.ps(p.project).results.get(r)),
     "result.rows": (p: { project: string; ref: string; column: string; row: number; limit?: number }) => ED.rowsBehind(p.ref, p.column, p.row, p.limit),
-    "dashboard.save": (p: { project: string; dashboard: string; title?: string; params?: Param[]; filters?: DashFilter[]; tiles?: Dashboard["tiles"] }) => {
+    "dashboard.save": (p: { project: string; dashboard: string; title?: string; params?: Param[]; filters?: DashFilter[]; tiles?: Dashboard["tiles"]; pages?: Dashboard["pages"]; layout?: 2 }) => {
       const ps = this.ps(p.project); const d = ps.dashboards.find((x) => x.id === p.dashboard) ?? fail(err("not_found", "Дашборда нет"));
       if (p.tiles?.some((t) => (t.kind === "title" || t.kind === "text") && !(t.text ?? "").trim() && t.kind === "title")) fail(err("bad_request", "У заголовка нет текста"));
       this.mutate(ps, () => {
         if (p.title) d.title = p.title;
         if (p.params) d.params = p.params;
         if (p.filters) d.filters = p.filters;
+        if (p.pages) d.pages = p.pages;
+        if (p.layout) d.layout = p.layout;
         if (p.tiles) d.tiles = p.tiles.map((t) => {
           const old = d.tiles.find((x) => x.id === t.id);
           const textual = t.kind === "title" || t.kind === "text";
           const st = textual ? undefined : ps.analyses.find((a) => a.id === t.analysisId)?.steps.find((s) => s.id === t.stepId);
           const res = st?.result ? ps.results.get(st.result.ref) : null;
-          const base = { ...t, chart: t.view ?? st?.chart ?? old?.chart ?? { type: "table" as const, y: [] }, result: textual ? null : st?.result ?? null, state: textual ? "clean" as const : st?.state ?? "not_checked" as const, stale: textual ? false : st?.stale ?? false, preview: res ? Array.from({ length: Math.min(res.total, 12) }, (_, i) => res.rowAt(i)) : [], error: old?.error };
+          const kept = old && !textual ? { pick: old.pick, kinds: old.kinds, ownSql: old.ownSql } : {};
+          const base = { ...kept, ...t, chart: t.view ?? st?.chart ?? old?.chart ?? { type: "table" as const, y: [] }, result: textual ? null : st?.result ?? null, state: textual ? "clean" as const : st?.state ?? "not_checked" as const, stale: textual ? false : st?.stale ?? false, preview: res ? Array.from({ length: Math.min(res.total, 12) }, (_, i) => res.rowAt(i)) : [], error: old?.error };
           if (!t.view) delete (base as { view?: unknown }).view;
           if (!t.compare) delete (base as { compare?: unknown }).compare;
           return base;
@@ -611,6 +622,7 @@ export class FakeCore {
       });
       return d;
     },
+    "dashboard.tile": (p: TileReq) => saveTile(this, this.ps(p.project), p),
     "dashboard.refresh": (p: { project: string; dashboard: string; live?: Live; tiles?: string[] }) => {
       const ps = this.ps(p.project); const d = ps.dashboards.find((x) => x.id === p.dashboard) ?? fail(err("not_found", "Дашборда нет"));
       const jobId = this.nextJob(); const job = this.jobs.get(jobId)!;

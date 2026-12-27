@@ -117,7 +117,7 @@ def copy(ctx: Context, root: Path, aid: str, title: str | None = None) -> dict[s
     title = (title or "").strip() or copy_title(doc["title"], taken)
     if len(title) > 120:
         raise ServiceError("bad_request", T("s_m_analysis_001"))
-    new = {**doc, "id": unique(slug(title, "analysis"), set(list_ids(root))), "title": title, "steps": []}
+    new = {**{k: v for k, v in doc.items() if k != "forDashboard"}, "id": unique(slug(title, "analysis"), set(list_ids(root))), "title": title, "steps": []}
     extra: dict[str, str | None] = {}
     for s in doc["steps"]:
         if s.get("refs"):
@@ -152,6 +152,7 @@ def cards(ctx: Context, root: Path) -> list[dict[str, Any]]:
 
     out = []
     used = dsh.used_by(root)
+    dash_ids = set(dsh.ids(root))
     for aid in list_ids(root):
         try:
             doc = load(root, aid)
@@ -166,7 +167,7 @@ def cards(ctx: Context, root: Path) -> list[dict[str, Any]]:
 
         out.append({"id": aid, "title": doc["title"], "state": _worst([s["state"] for s in steps]), "stale": any(s["stale"] for s in steps),
                     "updatedAt": str(doc.get("updated", "")), "headline": headline.of_analysis(root, doc, steps),
-                    "dashboards": used.get(aid, [])})
+                    "dashboards": used.get(aid, []), **({"forDashboard": doc["forDashboard"]} if doc.get("forDashboard") in dash_ids else {})})
     return sorted(out, key=lambda c: c["updatedAt"], reverse=True)
 
 
@@ -990,6 +991,8 @@ def apply_draft(ctx: Context, root: Path, aid: str, d: dict[str, Any], author: s
         else:
             run0 = read_run(root, doc["id"], step["id"]) if existing is not None else None
             step["chart"] = check_chart(d["chart"], (run0 or {}).get("columns"), from_model=author == "agent")
+    if "pick" in d:  # выбор кнопками на дашборде (`tile_svc`): окну и агенту это поле недоступно
+        step["pick"] = d["pick"]
     g = _graph_with(root, doc, extra)
     check_cycles(g)
     save(ctx, root, doc, T("s_analyses_040", title=step['title']), extra)

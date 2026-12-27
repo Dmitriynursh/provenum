@@ -112,10 +112,27 @@ test("6. английский язык: нет русских слов на по
   await visit("на какой дашборд");
   await page.getByRole("button", { name: T("common.create"), exact: true }).click();
   await page.getByRole("navigation").getByRole("button", { name: T("dash.defaultTitle"), exact: true }).click();
-  await page.getByRole("button", { name: T("dash.edit") }).click();
-  await page.getByRole("button", { name: T("dash.addPeriod") }).click();
-  await visit("дашборд: правка");
-  await page.getByRole("button", { name: T("dash.done") }).click();
+  await page.getByRole("button", { name: T("add.title"), exact: true }).click();
+  await visit("дашборд: меню добавления");
+  await page.getByRole("menuitem", { name: T("dash.addPeriod") }).click();
+  await page.locator("section.tile").first().hover();
+  await page.getByRole("button", { name: /^Set up tile/ }).first().click();
+  for (const tab of ["tb.tab.chart", "tb.tab.look", "tb.tab.sql"]) {
+    await page.getByRole("form").getByRole("tab", { name: T(tab), exact: true }).click();
+    await visit(`настройка плитки: ${tab}`);
+  }
+  await page.getByRole("button", { name: T("tb.close") }).click();
+  // вторая страница: пустая, сборка из таблицы, вид с причиной
+  await page.getByRole("button", { name: T("add.title"), exact: true }).click();
+  await page.getByRole("menuitem", { name: T("page.add") }).click();
+  await visit("дашборд: пустая страница");
+  await page.getByRole("main").getByRole("button", { name: new RegExp(`^${T("add.build")}`) }).click();
+  await visit("дашборд: выбор таблицы");
+  await page.getByRole("dialog").getByRole("option", { name: /sales/ }).first().click();
+  await expect(page.getByRole("form").getByRole("combobox", { name: T("tb.measures") }).first()).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("form").getByRole("radio", { name: T("chart.map"), exact: true }).hover();
+  await visit("сборка плитки");
+  await page.getByRole("tab", { name: "Page 1", exact: true }).click();
   await page.getByRole("button", { name: T("dash.refresh") }).click();
   await visit("дашборд");
 

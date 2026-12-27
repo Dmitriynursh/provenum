@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { Chart, ChartType, ColorKey, ColorRule, Compare, Look, NumberFormat, ResultColumn } from "../api/types";
-import { t } from "../i18n";
+import type { Cell, Chart, ColorKey, ColorRule, Compare, Look, NumberFormat, ResultColumn } from "../api/types";
+import { getLang, t } from "../i18n";
 import { resolveColumns } from "../lib/chartOption";
 import { isNumericType } from "../lib/format";
-import { COLOR_KEYS, PALETTE, assignColors, isPlainLook, normSort } from "../lib/look";
+import { COLOR_KEYS, PALETTE, PALETTE_SETS, assignColors, formatLook, isPlainLook, normSort } from "../lib/look";
 import { CHART_TYPES, type PlanStep, availability, mapValue, switchType, typeAvailability } from "../lib/panelRules";
+import { KindGrid } from "./KindGrid";
 import { currentTheme } from "./ChartView";
 import { Icon } from "./kit";
 
@@ -84,7 +85,8 @@ const setFmt = (c: Chart, patch: Partial<NumberFormat>): Chart => {
  * Панель настройки графика. Один компонент для шага анализа и для плитки дашборда: что показывать, как оформить, как писать числа,
  * какая цель. Каждое изменение сразу уходит наружу (onChange) и видно на графике; «Отменить» возвращает прежнее.
  */
-export function ChartPanel({ heading, chart, columns, seriesValues, scope, canReset, onReset, onChange, onClose, compare: saved, onCompare: saveCompare, compareWhy, planOptions }: {
+export function ChartPanel({ heading, chart, columns, seriesValues, scope, canReset, onReset, onChange, onClose, compare: saved, onCompare: saveCompare, compareWhy, planOptions, part, sample }: {
+  /** Часть панели для вкладок плитки: «data» — колонки графика, «look» — оформление. Нет — вся панель. */ part?: "data" | "look"; sample?: Cell;
   heading: string; chart: Chart; columns: ResultColumn[]; seriesValues: string[]; scope: "step" | "tile"; canReset?: boolean; onReset?: () => void; onChange: Setter; onClose?: () => void;
   compare?: Compare | null; onCompare?: (c: Compare | null) => void; compareWhy?: string | null; planOptions?: PlanStep[]; // сравнение хранится у плитки, а не у графика
 }) {
@@ -118,27 +120,24 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
   const geo = type === "map";
 
   return (
-    <div className="cfg" role="form" aria-label={heading}>
-      <div className="cf-h">
+    <div className="cfg" role={part ? undefined : "form"} aria-label={part ? undefined : heading}>
+      {!part && <div className="cf-h">
         <div className="grow"><b>{t("ed.panel.title")}</b><div className="mut sm cf-sub" title={heading}>{heading}</div></div>
         <button className="btn sm" onClick={undo} disabled={hist.current.length === 0} title={t("ed.panel.undo.hint")}><Icon n="undo" />{t("ed.panel.undo")}</button>
         {onClose && <button className="ib" aria-label={t("ed.panel.close")} title={t("ed.panel.close")} onClick={onClose}><Icon n="x" /></button>}
-      </div>
-      {scope === "tile" && (
+      </div>}
+      {part === "look" && <button className="btn sm" style={{ marginBottom: 8 }} onClick={undo} disabled={hist.current.length === 0} title={t("ed.panel.undo.hint")}><Icon n="undo" />{t("ed.panel.undo")}</button>}
+      {part === "look" && scope === "tile" && (
         <div className="cf-scope">
           <p className="mut sm">{canReset ? t("ed.panel.ownView") : t("ed.panel.sameAsStep")}</p>
           {canReset && <button className="btn sm" onClick={() => { hist.current.push(cur.current); onReset?.(); bump((x2) => x2 + 1); }}>{t("ed.panel.asStep")}</button>}
         </div>
       )}
-      {scope === "step" && <p className="mut sm cf-scope">{t("ed.panel.stepNote")}</p>}
+      {scope === "step" && !part && <p className="mut sm cf-scope">{t("ed.panel.stepNote")}</p>}
       {columns.length === 0 ? <p className="note" role="note">{t("ed.panel.noResult")}</p> : (<>
 
-      <Group title={t("ed.g.data")}>
-        <Row label={t("chart.type")} id={id("type")}>
-          <select id={id("type")} className="inp" value={type} onChange={(e) => apply(switchType(chart, e.target.value as ChartType, columns))}>
-            {CHART_TYPES.map((k) => { const a = typeAvailability(k, columns); return <option key={k} value={k} disabled={!a.ok && k !== type}>{t(`chart.${k}` as never)}{!a.ok ? ` — ${t(`ed.why.${a.why}` as never)}` : ""}</option>; })}
-          </select>
-        </Row>
+      {part !== "look" && <Group title={t("ed.g.data")}>
+        {!part && <KindGrid types={CHART_TYPES} value={type} onPick={(k) => apply(switchType(chart, k, columns))} why={(k) => { const a = typeAvailability(k, columns); return a.ok ? null : t(`ed.why.${a.why}` as never); }} />}
         {type !== "number" && type !== "histogram" && type !== "map" && type !== "pivot" && type !== "table" && (
           <Row label={t("chart.x")} id={id("x")}><select id={id("x")} className="inp" value={x} onChange={(e) => apply({ ...chart, x: e.target.value })}>{names.map((n) => <option key={n}>{n}</option>)}</select></Row>
         )}
@@ -192,8 +191,9 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
             <label className="chk1"><input type="checkbox" checked={!!chart.other && av.canOther.ok} disabled={!av.canOther.ok} onChange={(e) => apply({ ...chart, other: e.target.checked || undefined })} />{t("ed.other.on")}</label>
           </Row>
         </>)}
-      </Group>
+      </Group>}
 
+      {part !== "data" && (<>
       {type !== "number" && type !== "table" && type !== "pivot" && (
         <Group title={t("ed.g.look")}>
           <Row label={t("ed.horizontal")} why={av.horizontal.ok ? undefined : why(av.horizontal)}>
@@ -216,6 +216,15 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
               <NumField id={id("ymax")} empty value={maxV} problem={badMax} placeholder={t("ed.axis.auto")} onValue={(v) => apply(setLook(cur.current, { yMax: v }))} /></Row>
           </>)}
           {colorNames.length > 0 && !["map", "heat"].includes(type) && (
+            <Row label={t("tb.palette")}>
+              <div className="pal">{PALETTE_SETS.map((set, i) => {
+                const order = [...set, ...COLOR_KEYS.filter((k) => !set.includes(k))];
+                const want: Record<string, ColorKey> = i === 0 ? {} : Object.fromEntries(colorNames.slice(0, 8).map((n, k) => [n, order[k]!]));
+                return <button key={i} type="button" aria-label={t("tb.palette.n", { n: i + 1 })} aria-pressed={JSON.stringify(look.colors ?? {}) === JSON.stringify(want)} onClick={() => apply(setLook(chart, { colors: want }))}>{set.map((k) => <i key={k} style={{ background: PALETTE[currentTheme()][COLOR_KEYS.indexOf(k)] }} />)}</button>;
+              })}</div>
+            </Row>
+            )}
+          {colorNames.length > 0 && !["map", "heat"].includes(type) && (
             <Row label={t("ed.colors")}>
               <div className="cf-cols">{colorNames.slice(0, 12).map((n) => (
                 <div key={n} className="cf-colrow"><span className="cf-cn" title={n}>{n}</span><Swatches name={n} value={look.colors?.[n]} auto={auto[n] ?? "c1"} onPick={(k) => { const m = { ...(look.colors ?? {}) }; if (k) m[n] = k; else delete m[n]; apply(setLook(chart, { colors: m })); }} /></div>))}
@@ -228,6 +237,10 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
 
       {type !== "table" && (
         <Group title={t("ed.g.numbers")}>
+          {sample != null && <div className="well" role="group" aria-label={t("tb.fmt")}>{([{}, { scale: "none" }, { scale: "auto", decimals: 1 }, { scale: "auto", decimals: 0 }] as NumberFormat[]).map((f, i) => {
+            const keep = fmt.unit ? { unit: fmt.unit } : {}, now = JSON.stringify({ d: fmt.decimals, s: fmt.scale, p: fmt.percent });
+            return <button key={i} type="button" className="num" aria-pressed={now === JSON.stringify({ d: f.decimals, s: f.scale })} onClick={() => apply(setLook(chart, { format: Object.keys({ ...f, ...keep }).length ? { ...f, ...keep } : undefined }))}>{formatLook(sample, av.unit, f, getLang()).short}</button>;
+          })}</div>}
           <Row label={t("ed.decimals")} id={id("dec")}><select id={id("dec")} className="inp" value={fmt.decimals ?? ""} onChange={(e) => apply(setFmt(chart, { decimals: e.target.value === "" ? undefined : Number(e.target.value) }))}>
             <option value="">{t("ed.decimals.auto")}</option>{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select></Row>
           <Row label={t("ed.scale")} id={id("sc")}><select id={id("sc")} className="inp" value={fmt.scale ?? ""} onChange={(e) => apply(setFmt(chart, { scale: (e.target.value || undefined) as NumberFormat["scale"] }))}>
@@ -303,6 +316,7 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
         )}
         {(type === "line" || type === "area" || type === "scatter" || type === "stacked" || type === "combo" || type === "waterfall") && <p className="cf-why">{t("ed.rule.none")}</p>}
       </Group>
+      </>)}
       </>)}
     </div>
   );

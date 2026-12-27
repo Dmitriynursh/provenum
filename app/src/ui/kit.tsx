@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Cell, RpcError, State, ValueRef } from "../api/types";
 import { errorText, getLang, t } from "../i18n";
 import { compactNumber, formatDateTime, formatDecimalString, splitDecimal } from "../lib/format";
@@ -43,6 +43,7 @@ export function IconSprite() {
         <symbol id="sw" viewBox="0 0 16 16"><path d="m5 6 3-3 3 3M5 10l3 3 3-3" /></symbol>
         <symbol id="run" viewBox="0 0 16 16"><path d="M8 2.2a5.8 5.8 0 1 1-5.8 5.8" /></symbol>
         <symbol id="file" viewBox="0 0 16 16"><path d="M4 2h5l3.5 3.5V14H4zM9 2v3.5h3.5" /></symbol>
+        <symbol id="folder" viewBox="0 0 16 16"><path d="M2 4a1 1 0 0 1 1-1h3.500L8 4.700h5a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" /></symbol>
         <symbol id="arr" viewBox="0 0 16 16"><path d="M3 3v5h9M9 5l3 3-3 3" /></symbol>
         <symbol id="eyeoff" viewBox="0 0 16 16"><path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8zM2.5 13.5l11-11" /></symbol>
         <symbol id="eye" viewBox="0 0 16 16"><path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="1.8" /></symbol>
@@ -73,7 +74,7 @@ export function IconSprite() {
 
 export function Icon({ n, cls = "", size }: { n: string; cls?: string; size?: number }) {
   return (
-    <svg className={`i ${cls}`} aria-hidden="true" style={size ? { width: size, height: size } : undefined}>
+    <svg className={`i ${cls}`} data-i={n} aria-hidden="true" style={size ? { width: size, height: size } : undefined}>
       <use href={`#${n}`} />
     </svg>
   );
@@ -119,6 +120,12 @@ export function MoreMenu({ items, label, fixed }: { items: MenuItem[]; label?: s
     setOpen(!open);
   };
   const box = useRef<HTMLSpanElement>(null);
+  const [up, setUp] = useState(false); // под кнопкой не хватает места до края окна: меню открывается над ней
+  useLayoutEffect(() => {
+    if (!open || fixed) { setUp(false); return; }
+    const b = box.current!.getBoundingClientRect(), h = box.current!.querySelector<HTMLElement>(":scope > .menu")?.offsetHeight ?? 0;
+    setUp(b.bottom + 4 + h > innerHeight && b.top - 4 - h > 56); // 56: шапка окна
+  }, [open, fixed]);
   useEffect(() => {
     if (!open) return;
     const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -141,7 +148,7 @@ export function MoreMenu({ items, label, fixed }: { items: MenuItem[]; label?: s
     <span className="mw" ref={box} onKeyDown={key}>
       <button className="ib" aria-haspopup="menu" aria-expanded={open} aria-label={label ?? t("common.more")} title={label ?? t("common.more")} onClick={toggle}><Icon n="more" /></button>
       {open && (
-        <div className="menu" role="menu" style={fixed && at ? { position: "fixed", left: at.left, top: at.top, right: "auto", marginTop: 0 } : undefined}>
+        <div className="menu" role="menu" style={fixed && at ? { position: "fixed", left: at.left, top: at.top, right: "auto", marginTop: 0 } : up ? { top: "auto", bottom: "100%", marginTop: 0, marginBottom: 4 } : undefined}>
           {items.map((x, i) => (
             <Fragment key={i}>
               {x.sep && <hr />}

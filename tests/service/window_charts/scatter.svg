@@ -1,41 +1,41 @@
 <svg width="680" height="320" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 680 320">
 <rect width="680" height="320" x="0" y="0" fill="none"></rect>
-<path d="M42.5 272.5L654.3 272.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 223.5L654.3 223.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 175.5L654.3 175.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 127.5L654.3 127.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 78.5L654.3 78.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 30.5L654.3 30.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 30L42.5 272" fill="none" stroke="#e2e2e6"></path>
-<path d="M246.5 30L246.5 272" fill="none" stroke="#e2e2e6"></path>
-<path d="M450.5 30L450.5 272" fill="none" stroke="#e2e2e6"></path>
-<path d="M654.5 30L654.5 272" fill="none" stroke="#e2e2e6"></path>
-<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="-6" transform="translate(42.52 15)" fill="#5d5f69">млн ₸</text>
-<path d="M42.5 272L42.5 30" fill="none" stroke="#e2e2e6" stroke-linecap="round"></path>
-<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(669.28 272)" fill="#5d5f69">поступило</text>
-<path d="M42.5 272.5L654.3 272.5" fill="none" stroke="#e2e2e6" stroke-linecap="round"></path>
-<path d="M42.5 272.5L37.5 272.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 223.5L37.5 223.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 175.5L37.5 175.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 127.5L37.5 127.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 78.5L37.5 78.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 30.5L37.5 30.5" fill="none" stroke="#e2e2e6"></path>
-<path d="M42.5 272L42.5 277" fill="none" stroke="#e2e2e6"></path>
-<path d="M246.5 272L246.5 277" fill="none" stroke="#e2e2e6"></path>
-<path d="M450.5 272L450.5 277" fill="none" stroke="#e2e2e6"></path>
-<path d="M654.5 272L654.5 277" fill="none" stroke="#e2e2e6"></path>
-<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 272)" fill="#5d5f69">0</text>
-<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 223.6)" fill="#5d5f69">2,5</text>
-<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 175.2)" fill="#5d5f69">5,0</text>
-<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 126.8)" fill="#5d5f69">7,5</text>
-<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 78.4)" fill="#5d5f69">10,0</text>
-<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 30)" fill="#5d5f69">12,5</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(42.52 280)" fill="#5d5f69">0</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(246.44 280)" fill="#5d5f69">5</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(450.36 280)" fill="#5d5f69">10</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(654.28 280)" fill="#5d5f69">15</text>
-<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4.5,0,0,4.5,450.36,117.12)" fill="#3b55e6" fill-opacity="0.8"></path>
-<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4.5,0,0,4.5,531.928,97.76)" fill="#3b55e6" fill-opacity="0.8"></path>
-<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4.5,0,0,4.5,654.28,59.04)" fill="#3b55e6" fill-opacity="0.8"></path>
+<path d="M42.5 272.5L654.3 272.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 223.5L654.3 223.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 175.5L654.3 175.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 127.5L654.3 127.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 78.5L654.3 78.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 30.5L654.3 30.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 30L42.5 272" fill="none" stroke="#e4e6ef"></path>
+<path d="M246.5 30L246.5 272" fill="none" stroke="#e4e6ef"></path>
+<path d="M450.5 30L450.5 272" fill="none" stroke="#e4e6ef"></path>
+<path d="M654.5 30L654.5 272" fill="none" stroke="#e4e6ef"></path>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="-6" transform="translate(42.52 15)" fill="#5d627a">млн ₸</text>
+<path d="M42.5 272L42.5 30" fill="none" stroke="#e4e6ef" stroke-linecap="round"></path>
+<text dominant-baseline="central" text-anchor="start" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(669.28 272)" fill="#5d627a">поступило</text>
+<path d="M42.5 272.5L654.3 272.5" fill="none" stroke="#e4e6ef" stroke-linecap="round"></path>
+<path d="M42.5 272.5L37.5 272.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 223.5L37.5 223.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 175.5L37.5 175.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 127.5L37.5 127.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 78.5L37.5 78.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 30.5L37.5 30.5" fill="none" stroke="#e4e6ef"></path>
+<path d="M42.5 272L42.5 277" fill="none" stroke="#e4e6ef"></path>
+<path d="M246.5 272L246.5 277" fill="none" stroke="#e4e6ef"></path>
+<path d="M450.5 272L450.5 277" fill="none" stroke="#e4e6ef"></path>
+<path d="M654.5 272L654.5 277" fill="none" stroke="#e4e6ef"></path>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 272)" fill="#5d627a">0</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 223.6)" fill="#5d627a">2,5</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 175.2)" fill="#5d627a">5,0</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 126.8)" fill="#5d627a">7,5</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 78.4)" fill="#5d627a">10,0</text>
+<text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(34.52 30)" fill="#5d627a">12,5</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(42.52 280)" fill="#5d627a">0</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(246.44 280)" fill="#5d627a">5</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(450.36 280)" fill="#5d627a">10</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(654.28 280)" fill="#5d627a">15</text>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4.5,0,0,4.5,450.36,117.12)" fill="#2b43e6" fill-opacity="0.8"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4.5,0,0,4.5,531.928,97.76)" fill="#2b43e6" fill-opacity="0.8"></path>
+<path d="M1 0A1 1 0 1 1 1 -0.1A1 1 0 0 1 1 0" transform="matrix(4.5,0,0,4.5,654.28,59.04)" fill="#2b43e6" fill-opacity="0.8"></path>
 
 </svg>

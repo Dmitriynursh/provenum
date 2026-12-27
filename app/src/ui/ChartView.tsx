@@ -5,13 +5,13 @@ import { MAX_CHART_ROWS, loadRows } from "../lib/allRows";
 import { call, toRpcError } from "../api/client";
 import type { Bins, Cell, Chart, Comparison, ResultInfo, RpcError, State, Waterfall } from "../api/types";
 import { getLang, t } from "../i18n";
-import { blueShades, isBars, makeLabeler, mixedUnits, resolveColumns, rowCap } from "../lib/chartOption";
+import { isBars, makeLabeler, mixedUnits, resolveColumns, rowCap } from "../lib/chartOption";
 import { type View, buildView, categoryOf, needsAllRows, pointAt } from "../lib/chartKinds";
+import { type ChartTheme, currentStyle } from "../lib/style";
 import { useKinds } from "../lib/echartsUse";
-import { colorHex, formatLook, goalInfo, ruleFor } from "../lib/look";
+import { PALETTE, colorHex, formatLook, goalInfo, ruleFor } from "../lib/look";
 import { loadWorld } from "../lib/worldMap";
 import { openPassport } from "../store/actions";
-import { useStore } from "../store/store";
 import { incompleteNote, incompleteSegments, type Span } from "../lib/incomplete";
 import { ErrorBox, Icon, Num, Skeleton, fmtValue, wordUnit } from "./kit";
 import { PivotView } from "./PivotView";
@@ -20,21 +20,16 @@ import { ResultTable } from "./ResultTable";
 useKinds(CanvasRenderer);
 
 /** Цвет из переменной страницы. light-dark() холст не понимает, поэтому берём вычисленный цвет. */
-const css = (n: string) => {
+const css = (n: string, at?: HTMLElement | null) => {
   const el = document.createElement("span");
   el.style.color = `var(${n})`;
-  document.body.appendChild(el);
+  (at ?? document.body).appendChild(el);
   const c = getComputedStyle(el).color;
   el.remove();
   return c;
 };
 
-/** Тема, как её видит страница сейчас: от неё зависит набор цветов рядов. */
-export function currentTheme(): "light" | "dark" {
-  const s = document.documentElement.dataset.theme;
-  if (s === "light" || s === "dark") return s;
-  return matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light";
-}
+export const currentTheme = currentStyle;
 
 /** Строки результата для графика: первые `limit`, большие числа — несколькими страницами. */
 export function useRows(project: string, result: ResultInfo | null, limit = 200, preview?: Cell[][]) {
@@ -103,7 +98,7 @@ export interface PointApi {
   picked?: { column: string; value: Cell } | null;
 }
 
-function EChart({ chart, result, view, rows, state, height, point, theme }: { chart: Chart; result: ResultInfo; view: View; rows: Cell[][]; state: State | "stale"; height?: number; point?: PointApi; theme: "light" | "dark" }) {
+function EChart({ chart, result, view, rows, state, height, point, theme }: { chart: Chart; result: ResultInfo; view: View; rows: Cell[][]; state: State | "stale"; height?: number; point?: PointApi; theme: ChartTheme }) {
   const el = useRef<HTMLDivElement>(null);
   const inst = useRef<echarts.ECharts | null>(null);
   const pointRef = useRef(point);
@@ -157,8 +152,27 @@ function markPicked(option: Record<string, unknown>, at: number, mine: boolean):
   return series ? { ...option, series } : option;
 }
 
+/** Длинная подпись последней точки («неделя с 22.07.2024») шире своего места: справа оставляем поле, иначе её обрезает край. */
+export function roomForLast(view: View, width: number): void {
+  const o = view.option as { grid?: { right?: number }; xAxis?: { type?: string; data?: unknown[] } } | null;
+  const cats = o?.xAxis?.type === "category" ? o.xAxis.data : undefined;
+  if (!o?.grid || Array.isArray(o.grid) || !cats || cats.length < 2) return;
+  const last = String((cats[cats.length - 1] as { value?: unknown })?.value ?? cats[cats.length - 1] ?? "").length;
+  const need = Math.min(64, Math.ceil(last * 3.2 - width / cats.length / 2 + 6));
+  if (typeof (o.grid.right ?? 16) === "number" && need > (o.grid.right ?? 16)) o.grid = { ...o.grid, right: need };
+}
+
+/** Невысокая плитка: поля вокруг осей сжаты, высоту получает сам график. Подписанные оси и линия цели остаются с прежними полями. */
+export function tightGrid(view: View, c: Chart): void {
+  const o = view.option as { grid?: { top?: number; bottom?: number }; legend?: Record<string, unknown> } | null;
+  if (!o?.grid || Array.isArray(o.grid) || !["line", "area", "stacked", "bar"].includes(c.type) || c.look?.xTitle || c.look?.yTitle || c.look?.goal) return;
+  const below = !!o.legend && o.legend.orient !== "vertical";
+  o.grid = { ...o.grid, top: c.look?.labels && c.look.labels !== "none" ? 20 : 10, bottom: below ? 24 : 4 };
+  if (below) o.legend = { ...o.legend, bottom: 0, itemHeight: 8, itemWidth: 18, padding: [2, 4] };
+}
+
 /** Столбцы-отклонения, как в макете: каждый столбец открывает паспорт (в дашборде — отбирает). Компактный вид: название, полоса и значение в своих колонках. */
-function Bars({ chart, result, rows, order, state, compact, incomplete, point, theme }: { chart: Chart; result: ResultInfo; rows: Cell[][]; order: number[]; state: State | "stale"; compact?: boolean; incomplete?: boolean[]; point?: PointApi; theme: "light" | "dark" }) {
+function Bars({ chart, result, rows, order, state, compact, incomplete, point, theme }: { chart: Chart; result: ResultInfo; rows: Cell[][]; order: number[]; state: State | "stale"; compact?: boolean; incomplete?: boolean[]; point?: PointApi; theme: ChartTheme }) {
   const r = resolveColumns(chart, result.columns);
   const yi = r.y[0] ?? 1;
   const col = result.columns[yi]!;
@@ -172,7 +186,7 @@ function Bars({ chart, result, rows, order, state, compact, incomplete, point, t
   const xName = result.columns[r.x]!.name;
   const colorKey = look?.colors?.[col.name];
   return (
-    <div className={`bars ${compact ? "c" : ""}`} style={{ ["--z" as string]: `${z}%` }} role="list" aria-label={xName}>
+    <div className={`bars ${compact ? "c" : ""} ${vals.some((v) => v < 0) ? "signed" : ""}`} style={{ ["--z" as string]: `${z}%` }} role="list" aria-label={xName}>
       {rows.map((row, i) => {
         const p = (Math.abs(vals[i]!) / sp) * W, neg = vals[i]! < 0;
         const lf = look?.format ? formatLook(row[yi], col.unit, look.format, lang) : null;
@@ -236,7 +250,7 @@ function Heat({ chart, result, rows, index, state }: { chart: Chart; result: Res
               const mark = ruleFor(chart.look?.rules, col.name, v);
               return (
                 <td key={x}>
-                  <i className={mark ? `rl ${mark.rule.tone}` : ""} style={mark ? undefined : { background: `color-mix(in oklab,var(--s1) ${k}%,var(--up))`, color: k > 58 ? "#fff" : "var(--ink)" }}>
+                  <i className={mark ? `rl ${mark.rule.tone}` : ""} style={mark ? undefined : { background: `color-mix(in oklab,var(--s1) ${k}%,var(--up))`, color: k > 58 ? "var(--onfill)" : "var(--ink)" }}>
                     <button className="num" style={{ font: "inherit", textAlign: "end" }} title={f.full} aria-label={`${y}, ${x}: ${f.full}${mark ? ", " + t(`ed.tone.${mark.tone}` as never) : ""}. ${t("passport.open")}`}
                       onClick={() => openPassport({ ref: result.ref, column: col.name, row: index?.[i] ?? i })}>{mark ? mark.icon + " " : ""}{f.short}</button>
                   </i>
@@ -291,7 +305,7 @@ const noteText = (n: View["notes"][number]): string => {
 
 const Warn = ({ children }: { children: React.ReactNode }) => <p className="warnline" role="note"><i className="d no" aria-hidden="true" />{children}</p>;
 
-export function ChartView({ chart, result, project, state, rows, onRerun, height, compact, maxRows, span, point, compare }: { chart: Chart | undefined; result: ResultInfo; project: string; state: State | "stale"; rows?: Cell[][] | null; onRerun?: () => void; height?: number; compact?: boolean; maxRows?: number; span?: Span; point?: PointApi; compare?: Comparison }) {
+export function ChartView({ chart, result, project, state, rows, onRerun, height, compact, maxRows, span, point, compare, hero }: { hero?: boolean; chart: Chart | undefined; result: ResultInfo; project: string; state: State | "stale"; rows?: Cell[][] | null; onRerun?: () => void; height?: number; compact?: boolean; maxRows?: number; span?: Span; point?: PointApi; compare?: Comparison }) {
   const c: Chart = chart ?? { type: "table", y: [] };
   const noRows = c.type === "table" || c.type === "histogram" || c.type === "pivot" || c.type === "waterfall";
   const all = needsAllRows(c);
@@ -316,11 +330,10 @@ export function ChartView({ chart, result, project, state, rows, onRerun, height
     return () => ro.disconnect();
   }, [holder, c.type]);
   const fit = height ? Math.max(Math.min(120, height), height - extra) : height;
-  const themeSetting = useStore((s) => s.info?.settings.theme);
   const [sys, setSys] = useState(0);
-  useEffect(() => { const m = matchMedia("(prefers-color-scheme:dark)"); const f = () => setSys((x) => x + 1); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
-  void themeSetting; void sys; // тема входит в зависимости: смена перекрашивает открытый график
-  const theme = currentTheme();
+  useEffect(() => { const f = () => setSys((x) => x + 1); addEventListener("provenum-style", f); return () => removeEventListener("provenum-style", f); }, []);
+  void sys; // смена стиля перекрашивает открытый график
+  const theme: ChartTheme = hero && currentStyle() === "signal" ? "hero" : currentStyle();
   if (c.type === "table") return <ResultTable result={result} project={project} onRerun={onRerun} state={state} height={height} />;
   if (c.type === "pivot") return <PivotView chart={c} result={result} project={project} state={state} height={height} />;
   if (own.err) return <ErrorBox error={own.err} onRetry={own.retry} />;
@@ -350,13 +363,15 @@ export function ChartView({ chart, result, project, state, rows, onRerun, height
   if (c.type === "histogram" && !bins) return <Skeleton lines={3} />;
   const ry = resolveColumns(c, result.columns);
   const xStep = result.columns[ry.x]?.dateStep;
-  const col0 = { ink: css("--ink"), mut: css("--mut"), line: css("--line"), pos: css("--pos"), neg: css("--neg"), card: css("--card"), palette: blueShades(css("--pos"), css("--card"), 6) };
+  const col0 = { ink: css("--ink", holder), mut: css("--mut", holder), line: css("--line", holder), pos: css("--pos", holder), neg: css("--neg", holder), card: css("--card", holder), palette: PALETTE[theme] };
   const incompleteFor = (rs: Cell[][]) => incompleteSegments(rs.map((row) => (typeof row[ry.x] === "string" ? (row[ry.x] as string) : null)), xStep, span ?? {}).map((x) => !!x);
   const cap = rowCap(c, result.columns, maxRows);
   const listy = c.type === "bar" || c.type === "stacked" || c.type === "pie";
   const sourceRows = listy ? rowsIn : rowsIn.slice(0, c.limit ? Infinity : cap);
   const view = buildView(c, result.columns, sourceRows, col0, lang, { theme, width, height: fit, incompleteFor, bins, wf: wfData, otherLabel: t("ed.other"), partial: rowsIn.length < result.rows ? "loaded" : result.truncated ? "truncated" : undefined });
   addPrevious(view, c, compare, ry.x, lang, col0.mut);
+  if (compact && fit && fit < 260) tightGrid(view, c);
+  roomForLast(view, width);
   let shown = view.rows, order = view.order, cut = 0;
   // компактный список столбцов ограничен высотой плитки: остальное счётчиком, а не молча
   if (isBars(c, result.columns) && maxRows && shown.length > maxRows) { cut = shown.length - maxRows; shown = shown.slice(0, maxRows); order = order.slice(0, maxRows); }

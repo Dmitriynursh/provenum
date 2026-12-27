@@ -3,6 +3,7 @@ import { call, toRpcError } from "../api/client";
 import type { JournalTurn, RpcError, SentItem } from "../api/types";
 import { getLang, t, tp } from "../i18n";
 import { formatMoney, formatSeconds } from "../lib/format";
+import { go } from "../store/actions";
 import { useStore } from "../store/store";
 import { Dot, Empty, ErrorBox, Skeleton, fmtTime } from "../ui/kit";
 import { Frame } from "./Frame";
@@ -61,6 +62,7 @@ export function Journal() {
       <>
         <h2 className="t">{t("journal.sent.title")}</h2>
         <p className="mut sm" style={{ marginBottom: 12 }}>{sel.sentSummary}</p>
+        {project.dashboards.some((d) => d.id === sel.dashboardId) && <p style={{ marginBottom: 12 }}><button className="lnk" onClick={() => go({ name: "dashboard", id: sel.dashboardId! })}>{t("journal.toDash")}</button></p>}
         <Sent project={project.path} turn={sel.id} />
       </>
     ) : null}>

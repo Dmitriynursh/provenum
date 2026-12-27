@@ -4,7 +4,7 @@
 import type { Locator } from "@playwright/test";
 import { normalizeNumber } from "./data.ts";
 import { expect, fillSecret, pgExpected, pgReader, test } from "./fixtures.ts";
-import { runNewQuery, openPeriod, runAgain } from "./ui.ts";
+import { runNewQuery, openPeriod, runAgain, addToDash } from "./ui.ts";
 
 const BY_CURRENCY = "select currency, sum(amount)::text from movements where mv_date >= $1::text::date and mv_date < $2::text::date group by currency order by currency";
 const pgq = (a: string, b: string) => pgExpected("bench_stock", BY_CURRENCY, a, b);
@@ -73,9 +73,7 @@ test("2. база: подключение → блок по валютам → �
   await page.getByRole("navigation").getByRole("button", { name: "Дашборд", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Дашборд", level: 1 })).toBeVisible();
   const tile = page.getByRole("region", { name: "Новый запрос" });
-  await page.getByRole("button", { name: "Править" }).click();
-  await page.getByRole("button", { name: "Добавить период" }).click();
-  await page.getByRole("button", { name: "Готово" }).click();
+  await addToDash(page, "Добавить период");
   await openPeriod(page);
   const dashPeriodStart = page.getByRole("textbox", { name: "Начало периода" });
   const dashPeriodEnd = page.getByRole("textbox", { name: "Последний день периода" });

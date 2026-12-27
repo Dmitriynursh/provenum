@@ -46,7 +46,8 @@ export class App {
     const ids = new Set<number>();
     const sent = await this.waitFrame((f) => f.dir === "→" && f.json?.method === method && this.frames.indexOf(f) >= after, timeout);
     ids.add(sent.json.id);
-    const got = await this.waitFrame((f) => f.dir === "←" && f.json?.id === sent.json.id, timeout);
+    const from = this.frames.indexOf(sent); // после повторного открытия окна номера начинаются заново: ответ ищем только после своего запроса
+    const got = await this.waitFrame((f) => f.dir === "←" && f.json?.id === sent.json.id && this.frames.indexOf(f) > from, timeout);
     if (got.json.error) throw new Error(`${method}: ${got.json.error.message}`);
     return got.json.result;
   }
@@ -82,7 +83,7 @@ export async function fillSecret(page: Page, locator: ReturnType<Page["getByLabe
 }
 
 export const test = base.extend<{ app: App; dataDir: string; agent: boolean }, { vite: Vite }>({
-  agent: [false, { option: true }], // test.use({ agent: true }): вместо модели записанные ответы, поле вопроса видно, ключ не нужен
+  agent: [false as boolean | string, { option: true }], // строка — свой файл ответов в app/dev; test.use({ agent: true }): вместо модели записанные ответы, поле вопроса видно, ключ не нужен
   vite: [async ({}, use) => {
     const v = await startVite();
     await use(v);
@@ -100,7 +101,7 @@ export const test = base.extend<{ app: App; dataDir: string; agent: boolean }, {
       mkdirSync(join(data, "appdata"), { recursive: true });
       writeFileSync(join(data, "appdata", "model.json"), JSON.stringify({ provider: "openai_compat", model: "script", baseUrl: "http://127.0.0.1:9/v1", turnLimit: "1", monthLimit: "10", price: { input: "0", cached: "0", output: "0" }, tested: true }));
     }
-    const bridge = await startBridge(data, { PROVENUM_TEST_TODAY: "2026-12-27", ...(agent ? { PROVENUM_DEV_AGENT: "app/dev/agent-script.json" } : {}) }) /* «сегодня» постоянное: быстрые периоды не зависят от дня прогона */;
+    const bridge = await startBridge(data, { PROVENUM_TEST_TODAY: "2026-12-27", ...(agent ? { PROVENUM_DEV_AGENT: `app/dev/${typeof agent === "string" ? agent : "agent-script.json"}` } : {}) }) /* «сегодня» постоянное: быстрые периоды не зависят от дня прогона */;
     // 5173 мост ждёт жёстко, а порт может быть занят чужим сервером: запросы окна к нему уходят на свой vite
     await context.route(/^http:\/\/127\.0\.0\.1:5173\//, async (route) => {
       const r = await route.fetch({ url: route.request().url().replace(":5173", `:${vite.port}`) });

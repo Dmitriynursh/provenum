@@ -52,7 +52,9 @@ Provenum studies a table the first time you use it, not your whole database up f
 
 ## Dashboards that do not bend the numbers
 
-Set up each chart on a dashboard: type, colors, labels, axes, a goal line. Filter by any column, click a bar to select it everywhere, drill down by date, compare with the previous period, a year ago or a plan, and present it full screen.
+Describe the dashboard you want, and the model proposes a list of charts. Nothing changes until you agree, and one click undoes a whole reply. Then refine it in words: "break it down by region", "make it bars". No model? Build it by hand.
+
+Build a chart right on the dashboard: pick a table, what to count, how to split it and how to show it. Unsuitable chart types stay visible and say why. Keep related charts on separate pages of one dashboard, adjust colors, labels, axes and a goal line, and choose one of three styles for the whole program. Filter by any column, click a bar to select it everywhere, drill down by date, compare with the previous period, a year ago or a plan, and present it full screen.
 
 The same care applies here:
 
@@ -62,7 +64,7 @@ The same care applies here:
 - amounts in different currencies never share an axis;
 - an unfinished month is compared with the same number of days, not with a full one.
 
-![A dashboard with chart settings on the right](docs/images/dashboard.png)
+![Building a chart on a dashboard page, with its settings on the right](docs/images/dashboard.png)
 
 ## Your data stays with you
 
@@ -76,7 +78,7 @@ The same care applies here:
 
 ## No AI? Still useful
 
-Without a model you get SQL analysis over files and PostgreSQL, checks, passports, charts, dashboards, and export to HTML and Excel. You can also build a whole dashboard from one table in a few clicks. The model adds one thing: questions in plain language. Point it at the tables you mean, and it reads only those.
+Without a model you get SQL analysis over files and PostgreSQL, checks, passports, charts, dashboards, and export to HTML and Excel. You can also build a whole dashboard from one table in a few clicks. The model adds plain language: ask a question or describe a dashboard. Point it at the tables you mean, and it reads only those.
 
 ## Get started
 

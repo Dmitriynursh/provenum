@@ -89,7 +89,7 @@ for (const [database, table] of [["bench_stock", "movements"], ["bench_clear", "
     const [[want]] = dateCol
       ? pgExpected(database, `select count(*)::text from ${table} where ${dateCol} >= $1::text::date and ${dateCol} < ($2::text::date + 1)`, from, last)
       : pgExpected(database, `select count(*)::text from ${table}`);
-    const kpi = page.locator(".kp > div").filter({ hasText: "Число строк" }).locator("button.n").first();
+    const kpi = page.locator(".tile.kpi").filter({ hasText: "Число строк" }).locator("button.n").first();
     await expect.poll(async () => normalizeNumber(await kpi.innerText()), { timeout: 60_000 }).toBe(want);
 
     // смена учётной записи: окно открывается с нынешним логином, та же запись проходит проверку, источник остаётся

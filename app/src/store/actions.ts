@@ -8,8 +8,10 @@ import { LIM, MIN_MID, getPanels, hide as hidePanel, show as showPanel } from ".
 import { drafts } from "../lib/draft";
 import { flushClientReports, reportClient } from "../lib/diag";
 import { periodProblem } from "./edits";
+import { applyStyle } from "../lib/style";
+import { setZoom } from "../lib/zoom";
 import { systemZone } from "../ui/TimeZoneSelect";
-import { type PassTarget, type Route, type Toast, getState, putTurn, set } from "./store";
+import { type PassTarget, type Route, type Toast, getState, putDashTurn, putTurn, set } from "./store";
 
 let toastId = 0;
 export function toast(text: string, kind: Toast["kind"] = "info", action?: Toast["action"]): void {
@@ -24,9 +26,8 @@ export function dismissToast(id: number): void {
 
 export function applySettings(s: Settings): void {
   setLang(s.language);
-  const r = document.documentElement;
-  if (s.theme === "system") delete r.dataset.theme;
-  else r.dataset.theme = s.theme;
+  applyStyle(s);
+  void setZoom(s.zoom ?? 100);
 }
 
 const waiters = new Map<string, { ok: () => void; fail: (e: RpcError) => void }>();
@@ -103,7 +104,8 @@ function onCore(e: CoreEvent): void {
       break;
     case "agent.turn": {
       const a = s.analyses[e.analysis];
-      if (a) set({ analyses: { ...s.analyses, [e.analysis]: putTurn(a, e.turn) } });
+      if (e.turn.dashboard) putDashTurn(e.project, e.turn);
+      else if (a) set({ analyses: { ...s.analyses, [e.analysis]: putTurn(a, e.turn) } });
       if (e.turn.status !== "running") set((st) => { const d = { ...st.drafts }; delete d[e.turn.id]; return { drafts: d }; });
       break;
     }

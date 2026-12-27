@@ -348,6 +348,7 @@ def text_problems(
     allowed: AllowedNumbers,
     *,
     catalog_only: bool = False,
+    uncited_ok: bool = False,
 ) -> list[str]:
     """Замечания к тексту: неизвестные ссылки и числа вне ссылок. В ответе о составе данных ссылок нет и чисел нет совсем."""
     problems: list[str] = []
@@ -356,7 +357,7 @@ def text_problems(
     cited = {m.group(1) for b in blocks for m in PLACEHOLDER.finditer(b.text)} & {
         name for b in blocks for name in b.refs
     }
-    if not cited and not catalog_only:
+    if not cited and not catalog_only and not uncited_ok:
         problems.append(
             W("ans_37")
         )

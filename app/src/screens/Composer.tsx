@@ -9,18 +9,21 @@ import { Icon, Seg } from "../ui/kit";
 import { PickPanel, TableChips } from "../ui/TablePicker";
 
 let lastMode: AgentMode = "work";
+const kept = new Map<string, string>(); // недописанный текст полей с keep: переживает переход на вкладку и обратно
 
 /**
  * Поле разговора: плашки выбранных таблиц, режим, «Данные», уровень отправки, отправка и остановка.
  * Enter отправляет, Shift+Enter переносит строку. Таблицы выбираются кнопкой «Данные» и через @ — это одно и то же состояние.
  * Пока агент работает (running), выбор общий для хода и не меняется: он показан из lockedTables.
  */
-export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, initial = "", tables, lockedTables, up }: {
-  id: string; rows?: number; placeholder: string; running?: boolean; onSend: (text: string, mode: AgentMode, tables: TableRef[]) => void; onStop?: () => void; initial?: string;
+export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, initial = "", tables, lockedTables, up, plain, keep, focus }: {
+  id: string; rows?: number; placeholder: string; running?: boolean; onSend: (text: string, mode: AgentMode, tables: TableRef[]) => void | Promise<boolean>; onStop?: () => void; initial?: string;
   /** с какого выбора начинать (последний ход разговора) */
   tables?: TableRef[]; lockedTables?: TableRef[]; /** список открывается вверх (поле внизу панели) */ up?: boolean;
+  /** без выбора режима (дашборд) */ plain?: boolean; /** помнить недописанное */ keep?: boolean; focus?: boolean;
 }) {
-  const [text, setText] = useState(initial);
+  const [text, setText0] = useState(initial || (keep ? kept.get(id) ?? "" : ""));
+  const setText = (v: string) => { if (keep) { if (v) kept.set(id, v); else kept.delete(id); } setText0(v); };
   const [mode, setMode] = useState<AgentMode>(lastMode);
   const [picked, setPicked] = useState<TableRef[]>(() => {
     const ask = id === "home" ? getState().ask : null;
@@ -44,6 +47,7 @@ export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, i
   useEffect(() => {
     if (id === "home" && getState().ask) { set({ ask: null }); setTimeout(() => ref.current?.focus(), 0); } // после показа экрана: сразу курсор ещё не ставится
   }, [id]);
+  useEffect(() => { if (focus) { const el = ref.current; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // выбор общий для кнопки и @: список закрывается, когда агент начал работу
   useEffect(() => { if (locked) { setOpen(false); setMention(null); } }, [locked]);
   // щелчок вне поля закрывает список
@@ -86,8 +90,9 @@ export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, i
   const send = () => {
     const v = text.trim();
     if (!v) return ref.current?.focus();
-    onSend(v, mode, shown);
+    const sent = onSend(v, mode, shown);
     setText("");
+    if (sent) void sent.then((ok) => { if (!ok) setText0((cur) => { const back = cur || v; if (keep) kept.set(id, back); return back; }); }); // не ушло: текст возвращается в поле
     setMention(null);
   };
   const track = (el: HTMLTextAreaElement) => {
@@ -129,7 +134,7 @@ export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, i
         onKeyDown={key}
       />
       <div className="row">
-        <Seg<AgentMode> label={t("composer.mode")} value={mode} onChange={(m) => { lastMode = m; setMode(m); }} options={[{ id: "ask", label: t("mode.ask") }, { id: "work", label: t("mode.work") }]} />
+        {!plain && <Seg<AgentMode> label={t("composer.mode")} value={mode} onChange={(m) => { lastMode = m; setMode(m); }} options={[{ id: "ask", label: t("mode.ask") }, { id: "work", label: t("mode.work") }]} />}
         <button ref={btn} className="opt" type="button" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined} disabled={locked || noSources}
           aria-label={shown.length ? `${t("pick.btn")}: ${shown.length}` : t("pick.btn")} title={locked ? t("pick.locked") : t("pick.btn.title")} onClick={() => { setMention(null); setOpen((v) => !v); }}>
           <Icon n="db" /><span className="lbl">{t("pick.btn")}</span>{shown.length > 0 && <b className="cnt" style={{ marginLeft: 2 }}>{shown.length}</b>}

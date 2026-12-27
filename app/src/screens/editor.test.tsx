@@ -1,3 +1,4 @@
+import { drafts } from "../lib/draft";
 // @vitest-environment jsdom
 // Экран дашборда 0.4.0 на поддельной службе: отбор щелчком, фильтры, панель настройки, показ, строки, быстрые периоды, текстовые плитки.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -16,12 +17,14 @@ vi.mock("echarts/core", async (orig) => {
 let core: FakeCore;
 let path: string;
 let emit: (e: CoreEvent) => void = () => {}; // события службы доходят до окна только там, где тест сам запустил boot()
+const subs = new Set<(e: CoreEvent) => void>(); // все подписчики окна; служба шлёт им события, только когда тест включил live
+let live = false;
 const calls: { method: string; params: Record<string, unknown> }[] = [];
 const delays: Record<string, number> = {}; // искусственная задержка ответов службы: проверка «старое число под новым периодом»
 vi.mock("../api/client", () => {
   class CoreError extends Error {}
   return {
-    CoreError, initClient: async () => ({ name: "test" }), onEvent: (cb: (e: CoreEvent) => void) => { emit = cb; return () => {}; }, restartCore: async () => {}, toRpcError: (e: unknown) => e as never, pickFiles: async () => [], pickSave: async () => null,
+    CoreError, initClient: async () => ({ name: "test" }), onEvent: (cb: (e: CoreEvent) => void) => { emit = cb; subs.add(cb); return () => { subs.delete(cb); }; }, restartCore: async () => {}, toRpcError: (e: unknown) => e as never, pickFiles: async () => [], pickSave: async () => null,
     call: async (method: string, params: Record<string, unknown>) => { calls.push({ method, params }); if (delays[method]) await new Promise((r) => setTimeout(r, delays[method])); return structuredClone(await core.handle(method as never, params as never)); },
   };
 });
@@ -34,7 +37,8 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  core = new FakeCore(() => {});
+  live = false;
+  core = new FakeCore((e) => { if (live) subs.forEach((f) => f(e)); });
   core.settings.language = "ru"; // служба отвечает фразами на языке человека
   path = [...core.projects.keys()][0]!;
   const ps = core.projects.get(path)!;
@@ -46,7 +50,8 @@ beforeEach(async () => {
   const project = await core.handle("project.open" as never, { path } as never);
   set({ project: structuredClone(project) as never, dashboards: {}, toasts: [], info: { version: "0.4.0", settings: { language: "ru", theme: "light" }, projects: [], model: { configured: false } } as never });
 });
-afterEach(() => { cleanup(); document.body.removeAttribute("data-present"); });
+afterEach(() => { cleanup(); drafts.clear(`dash:${path}:ded`); // черновик одного теста не достаётся следующему
+  document.body.removeAttribute("data-present"); });
 
 const open = async () => {
   const { DashboardScreen } = await import("./Dashboard");
@@ -54,7 +59,14 @@ const open = async () => {
   await screen.findByText("Выручка по филиалам");
   await screen.findByRole("listitem", { name: /^Астана:/ }, { timeout: 4000 });
 };
-const kpi = (name: string) => within(screen.getByText(name, { selector: ".kp span.grow" }).parentElement!.parentElement as HTMLElement).getByRole("button", { name: /\d/ });
+const tileOf = (name: string) => document.querySelector(`section.tile[aria-label="${name}"]`) as HTMLElement;
+const kpi = (name: string) => within(tileOf(name)).getByRole("button", { name: /\d/ });
+const setup = async (name: string, tab?: string) => {
+  fireEvent.click(screen.getByRole("button", { name: `Настроить плитку «${name}»` }));
+  const panel = await screen.findByRole("form", { name });
+  if (tab) fireEvent.click(within(panel).getByRole("tab", { name: tab }));
+  return panel;
+};
 
 describe("дашборд 0.4.0", () => {
   it("щелчок по столбцу отбирает остальные плитки, повтор и «Сбросить» возвращают; в файл ничего не пишется", async () => {
@@ -168,10 +180,7 @@ describe("дашборд 0.4.0", () => {
   });
   it("правка: плитка выбрана, справа панель; изменение сохраняется само, «Как в анализе» возвращает общий вид", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Править" }));
-    fireEvent.click(screen.getByRole("button", { name: "Настроить плитку «Выручка по филиалам»" }));
-    const panel = await screen.findByRole("form", { name: "Выручка по филиалам" });
-    expect(within(panel).getByText("Настройка графика")).toBeTruthy();
+    const panel = await setup("Выручка по филиалам", "Оформление");
     const labels = within(panel).getByLabelText("Подписи значений");
     fireEvent.change(labels, { target: { value: "last" } });
     await waitFor(() => {
@@ -190,10 +199,9 @@ describe("дашборд 0.4.0", () => {
   });
   it("недоступное объясняется: «Прочее» без предела, проценты при известной единице, ноль у столбцов", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Править" }));
-    fireEvent.click(screen.getByRole("button", { name: "Настроить плитку «Товары»" }));
-    const panel = await screen.findByRole("form", { name: "Товары" });
+    const panel = await setup("Товары");
     expect(within(panel).getByText(/Сначала задайте «Показать не больше»/)).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("tab", { name: "Оформление" }));
     expect(within(panel).getByText(/известная единица, это не доля/)).toBeTruthy();
     expect((within(panel).getByRole("checkbox", { name: "Показывать долю в процентах" }) as HTMLInputElement).disabled).toBe(true);
     expect(within(panel).getByText(/ноль на оси обязателен/)).toBeTruthy();
@@ -203,9 +211,8 @@ describe("дашборд 0.4.0", () => {
   });
   it("плитки «Заголовок» и «Текст»: добавляются, у текста нет состояния и написано, что он человеческий", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Править" }));
-    fireEvent.click(screen.getByRole("button", { name: /Добавить плитку/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Заголовок раздела/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Добавить" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Заголовок раздела/ }));
     await waitFor(() => {
       const save = calls.filter((c) => c.method === "dashboard.save").at(-1);
       expect((save?.params.tiles as { kind?: string; text?: string }[]).some((t) => t.kind === "title" && !!t.text)).toBe(true);
@@ -234,9 +241,7 @@ describe("дашборд 0.4.0", () => {
   });
   it("план ссылкой на шаг: подходящие выбираются, неподходящие названы с причиной", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Править" }));
-    fireEvent.click(screen.getByRole("button", { name: "Настроить плитку «Выручка»" }));
-    const panel = await screen.findByRole("form", { name: "Выручка" });
+    const panel = await setup("Выручка", "Оформление");
     fireEvent.change(within(panel).getByLabelText("Сравнить с"), { target: { value: "plan" } });
     fireEvent.change(await within(panel).findByLabelText("Откуда план", { selector: "select" }), { target: { value: "step" } });
     const pick = await within(panel).findByLabelText("Шаг");
@@ -267,7 +272,7 @@ describe("дашборд 0.4.0", () => {
     while (Date.now() - t0 < 6000 && !newNumber) {
       const now = kpi("Выручка");
       const header = screen.queryByRole("button", { name: /Параметры:.*Прошлый квартал/ });
-      const dots = [...document.querySelectorAll(".kp [role=img]")].map((e) => e.getAttribute("aria-label"));
+      const dots = [...document.querySelectorAll(".tile.kpi [role=img]")].map((e) => e.getAttribute("aria-label"));
       if (now.textContent === old && header) {
         expect(dots, "старое число под новым периодом").not.toContain("Проверено");
         expect(document.body.textContent, "общая отметка").not.toMatch(/ПроверкаПроверено|Проверено\d/);
@@ -279,7 +284,7 @@ describe("дашборд 0.4.0", () => {
     expect(sawStale).toBe(true);
     expect(newNumber).toBe(true); // пересчёт запустился сам, без кнопки «Обновить»
     await waitFor(() => expect(calls.some((c) => c.method === "dashboard.refresh")).toBe(true), { timeout: 3000 });
-    await waitFor(() => expect([...document.querySelectorAll(".kp [role=img]")].map((e) => e.getAttribute("aria-label"))).toContain("Проверено"), { timeout: 4000 });
+    await waitFor(() => expect([...document.querySelectorAll(".tile.kpi [role=img]")].map((e) => e.getAttribute("aria-label"))).toContain("Проверено"), { timeout: 4000 });
   });
   it("неверный период не считается: ждём исправления", async () => {
     await open();
@@ -295,7 +300,6 @@ describe("дашборд 0.4.0", () => {
     const w0 = innerWidth;
     Object.defineProperty(window, "innerWidth", { value: 1000, configurable: true });
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Править" }));
     fireEvent.click(screen.getByRole("button", { name: "Настроить плитку «Выручка по филиалам»" }));
     await waitFor(() => expect(getPanels().hL).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "Закрыть настройку" }));
@@ -309,4 +313,67 @@ describe("дашборд 0.4.0", () => {
     expect(getPanels().hL).toBe(false);
     Object.defineProperty(window, "innerWidth", { value: w0, configurable: true });
   });
+  it("0.5.0: недоступный вид остаётся видимым с причиной и щелчком не выбирается", async () => {
+    await open();
+    const panel = await setup("Выручка по филиалам");
+    const kind = within(panel).getByRole("radio", { name: "Сводная таблица" });
+    expect(kind.getAttribute("aria-disabled")).toBe("true");
+    expect(kind.getAttribute("title")).toBeTruthy();
+    const n = calls.filter((c) => c.method === "dashboard.save").length;
+    fireEvent.click(kind);
+    expect(within(panel).getByText(/^Сводная таблица: /)).toBeTruthy();
+    expect(calls.filter((c) => c.method === "dashboard.save").length).toBe(n);
+    fireEvent.click(within(panel).getByRole("radio", { name: "Круг" }));
+    await waitFor(() => expect((calls.filter((c) => c.method === "dashboard.save").at(-1)?.params.tiles as { id: string; view: { type: string } }[]).find((x) => x.id === "b1")!.view.type).toBe("pie"));
+  });
+  it("0.5.0: страница добавляется, плитки остаются на первой, удаление возвращается кнопкой «Отменить»", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Добавить" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Добавить страницу/ }));
+    expect(await screen.findByText("Что показать на странице?")).toBeTruthy();
+    expect(screen.getAllByRole("tab").map((x) => x.textContent)).toEqual(["Страница 1", "Страница 2"]);
+    fireEvent.click(screen.getByRole("tab", { name: "Страница 1" }));
+    await waitFor(() => expect(tileOf("Выручка по филиалам")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /Действия со страницей «Страница 1»/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Удалить страницу" }));
+    await waitFor(() => expect(tileOf("Выручка по филиалам")).toBeNull());
+    const { getState } = await import("../store/store");
+    getState().toasts.at(-1)!.action!.run();
+    await waitFor(() => expect(tileOf("Выручка по филиалам")).toBeTruthy());
+    const save = calls.filter((c) => c.method === "dashboard.save").at(-1)!;
+    expect((save.params.pages as unknown[]).length).toBe(2);
+  });
+  it("0.5.0: выбор кнопками уходит службе, смена вида объясняется словами", async () => {
+    const kept = (await import("../store/store")).getState();
+    await (await import("../store/actions")).boot();
+    set({ project: kept.project, dashboards: {}, info: kept.info });
+    live = true;
+    await open();
+    const made = await core.handle("dashboard.tile" as never, { project: path, dashboard: "ded", pick: { source: core.projects.get(path)!.sources[0]!.id, table: "finance.receivables_by_age", date: null, grain: null, measures: [{ column: null, agg: "count" }], dims: [] } } as never) as { tile: string; type: string; dashboard: { tiles: { id: string; title: string }[] } };
+    expect(made.type).toBe("number");
+    set({ dashboards: { ded: made.dashboard } } as never);
+    const title = made.dashboard.tiles.find((x) => x.id === made.tile)!.title;
+    await waitFor(() => expect(tileOf(title)).toBeTruthy());
+    const panel = await setup(title);
+    fireEvent.change(await within(panel).findByLabelText("По времени", {}, { timeout: 4000 }), { target: { value: "month" } });
+    await waitFor(() => expect((calls.filter((c) => c.method === "dashboard.tile").at(-1)?.params.pick as { grain: string })?.grain).toBe("month"), { timeout: 4000 });
+    expect(await screen.findByText(/Вид сменился: Число → Линия/, {}, { timeout: 4000 })).toBeTruthy();
+  });
+  it("0.5.0: «Отменить» возвращает удалённую плитку и не откатывает сделанное после удаления", async () => {
+    await open();
+    fireEvent.click(within(tileOf("Товары")).getAllByRole("button", { name: "Товары" }).at(-1)!);
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Убрать|Удалить/ }));
+    await waitFor(() => expect(tileOf("Товары")).toBeNull());
+    const { getState } = await import("../store/store");
+    const undo = getState().toasts.at(-1)!.action!;
+    const panel = await setup("Выручка по филиалам");
+    const name = within(panel).getByLabelText("Название плитки");
+    fireEvent.change(name, { target: { value: "Филиалы" } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(tileOf("Филиалы")).toBeTruthy());
+    undo.run();
+    await waitFor(() => expect(tileOf("Товары")).toBeTruthy());
+    expect(tileOf("Филиалы")).toBeTruthy();
+  });
 });
+

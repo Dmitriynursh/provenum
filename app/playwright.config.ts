@@ -14,6 +14,7 @@ export default defineConfig({
   reporter: [["list"]],
   outputDir: "../.local/e2e/results", // снимки и журналы службы только при падении; в .local, вне репозитория
   use: {
+    actionTimeout: 30_000, // не нашли кнопку за полминуты — причина видна сразу, а не после предела всего теста
     channel: "msedge",
     headless: true,
     locale: "ru-RU",

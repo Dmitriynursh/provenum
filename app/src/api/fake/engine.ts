@@ -447,7 +447,7 @@ export function project(ps: PState): Project {
     : id === "debt" ? { display: `${rn(fx(d0.debt.rows.reduce((a, r) => a + r[1], 0), d0.debt.dec))} ${d0.debt.unit}`, label: "Всего долгов", state: "clean" } : null;
   return {
     path: ps.path, name: ps.card.name, timezone: ps.timezone, trusted: ps.trusted, demo: ps.card.demo,
-    sources: ps.sources, analyses: ps.analyses.map((a) => ({ id: a.id, title: a.title, state: a.state, stale: a.stale, updatedAt: now(), headline: headlineOf(a.id) })),
+    sources: ps.sources, analyses: ps.analyses.map((a) => ({ id: a.id, title: a.title, state: a.state, stale: a.stale, updatedAt: now(), headline: headlineOf(a.id), ...((a as { forDashboard?: string }).forDashboard ? { forDashboard: (a as { forDashboard?: string }).forDashboard } : {}) })),
     dashboards: ps.dashboards.map((x) => ({ id: x.id, title: x.title, state: x.state, stale: x.tiles.some((tl) => tl.stale), refreshedAt: x.refreshedAt, headline: { display: `${rn(fx(n, d0.dec))} ${d0.scale || d0.unit}`.trim(), label: `${d0.metric} за ноябрь`, state: x.state, spark: series } })),
     questions: ps.questions.filter((q) => questionOpen(ps, q.id)).length, canUndo: ps.undo.length > 0, canRedo: ps.redo.length > 0,
     notice: (ps as PState & { notice?: string | null }).notice ?? null,

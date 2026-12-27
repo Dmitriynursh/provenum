@@ -1,0 +1,62 @@
+[
+ {
+  "calls": [
+   {
+    "id": "d1",
+    "name": "dashboard_change",
+    "arguments": {
+     "changes": [
+      {
+       "op": "add_tile",
+       "title": "Сумма",
+       "table": "rentals",
+       "date": "ride_date",
+       "measures": [
+        {
+         "column": "amount",
+         "agg": "sum"
+        }
+       ],
+       "type": "number",
+       "compare": "previous"
+      },
+      {
+       "op": "add_tile",
+       "title": "Сумма по месяцам",
+       "table": "rentals",
+       "date": "ride_date",
+       "measures": [
+        {
+         "column": "amount",
+         "agg": "sum"
+        }
+       ],
+       "grain": "month",
+       "size": "wide"
+      },
+      {
+       "op": "add_tile",
+       "title": "Станции по сумме",
+       "table": "rentals",
+       "date": "ride_date",
+       "measures": [
+        {
+         "column": "amount",
+         "agg": "sum"
+        }
+       ],
+       "dims": [
+        "station_code"
+       ],
+       "limit": 10
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Готово.\", \"refs\": {}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ }
+]

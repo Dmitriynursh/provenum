@@ -63,3 +63,25 @@ export async function afterAddFile(app: App, name: string): Promise<void> {
     await openProject(app, name);
   });
 }
+
+/** Вид графика выбирается значком (0.5.0). Панель плитки: вид живёт на вкладке «График». */
+export async function pickKind(scope: Locator, name: string): Promise<void> {
+  const chart = scope.getByRole("tab", { name: "График", exact: true });
+  if (await chart.count()) await chart.click();
+  const k = scope.getByRole("radio", { name, exact: true });
+  await k.click();
+  await expect(k).toHaveAttribute("aria-checked", "true");
+}
+/** Настройка плитки открывается карандашом на ней самой, отдельного режима правки нет. */
+export async function editTile(page: import("@playwright/test").Page, tile: Locator, tab?: "График" | "Оформление" | "Запрос"): Promise<Locator> {
+  await tile.hover();
+  const pen = tile.getByRole("button", { name: /^Настроить плитку/ });
+  if ((await pen.getAttribute("aria-pressed")) !== "true") await pen.click();
+  const form = page.getByRole("form");
+  if (tab) await form.getByRole("tab", { name: tab, exact: true }).click();
+  return form;
+}
+export async function addToDash(page: import("@playwright/test").Page, item: RegExp | string): Promise<void> {
+  await page.getByRole("main").getByRole("button", { name: "Добавить", exact: true }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}

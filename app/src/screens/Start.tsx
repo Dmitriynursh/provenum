@@ -41,7 +41,7 @@ export function Start() {
             <Icon n="db" /><b>{t("start.db")}</b><span className="mut sm">{t("start.db.text")}</span>
           </button>
           <button onClick={() => void pickFiles("folder", false).then(([d]) => { if (d) void openProject(d); }).catch(handleError)}>
-            <Icon n="file" /><b>{t("start.open")}</b><span className="mut sm">{t("start.open.text")}</span>
+            <Icon n="folder" /><b>{t("start.open")}</b><span className="mut sm">{t("start.open.text")}</span>
           </button>
           {!hasDemo && (
             <button onClick={() => void openDemo()}>

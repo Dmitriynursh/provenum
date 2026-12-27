@@ -108,10 +108,13 @@ def collect(ctx: Any, root: Path, what: dict[str, str]) -> tuple[str, list[Part]
     parts: list[Part] = []
     if what.get("dashboard"):
         dash = dsh.load(root, what["dashboard"])
-        tiles = dash["tiles"]
-        if any(not dsh.is_step(t) for t in tiles):  # текст стоит на своём месте: плитки идут сверху вниз и слева направо
-            tiles = sorted(tiles, key=lambda t: ((t.get("at") or {}).get("y", 0), (t.get("at") or {}).get("x", 0)))
-        for tile in tiles:
+        flat: list[dict[str, Any] | str] = []  # строка — название страницы; текст стоит на своём месте: плитки идут сверху вниз и слева направо
+        for page, tiles in dsh.in_order(dash):
+            flat += [*([page] if page is not None else []), *tiles]
+        for tile in flat:
+            if isinstance(tile, str):
+                parts.append(Part(tile, "clean", None, None, None, tile, kind="page"))
+                continue
             tv = dsh.tile_view(root, dash, tile)
             if not dsh.is_step(tile):
                 parts.append(Part(tv["title"], "clean", None, None, None, tile.get("text") or "", id=tile["id"], kind=dsh.kind_of(tile)))
@@ -230,12 +233,12 @@ def _check_target(path: str, ext: str) -> Path:
     return target
 
 
-def create(ctx: Any, root: Path, what: dict[str, str], fmt: str, path: str, include_hidden: bool, charts: list[dict[str, str]] | None = None) -> str:
+def create(ctx: Any, root: Path, what: dict[str, str], fmt: str, path: str, include_hidden: bool, charts: list[dict[str, str]] | None = None, style: str = "signal") -> str:
     target = _check_target(path, "html" if fmt == "html" else "xlsx")
     title, parts, params = collect(ctx, root, what)
     safe = _safe_charts(charts or [], {p.id for p in parts}) if fmt == "html" else {}
     flt = dash_filters(root, what)
-    data = render_html(ctx, root, title, parts, include_hidden, safe, params, flt) if fmt == "html" else render_xlsx(ctx, root, title, parts, include_hidden, flt)
+    data = render_html(ctx, root, title, parts, include_hidden, safe, params, flt, style) if fmt == "html" else render_xlsx(ctx, root, title, parts, include_hidden, flt)
     write_bytes(target, data)
     return str(target)
 
@@ -328,7 +331,7 @@ def period_text(params: list[dict[str, Any]]) -> str:
 
 
 def render_html(ctx: Any, root: Path, title: str, parts: list[Part], include_hidden: bool, charts: dict[str, str] | None = None,
-                params: list[dict[str, Any]] | None = None, filters: list[dict[str, Any]] | None = None) -> bytes:
+                params: list[dict[str, Any]] | None = None, filters: list[dict[str, Any]] | None = None, style: str = "signal") -> bytes:
     from string import Template
 
     pdoc = pj.load_doc(root)
@@ -343,6 +346,9 @@ def render_html(ctx: Any, root: Path, title: str, parts: list[Part], include_hid
     meta.append(T("s_exports_018"))
     body: list[str] = []
     for p in parts:
+        if p.kind == "page":
+            body.append(f"<h1 class=\"page\">{_esc(p.title)}</h1>")
+            continue
         if p.kind == "title":  # текст человека: у него нет расчёта и отметки состояния
             body.append(f"<h2 class=\"human\">{_esc(p.note)}</h2>")
             continue
@@ -401,7 +407,7 @@ def render_html(ctx: Any, root: Path, title: str, parts: list[Part], include_hid
     css = (TEMPLATES / "report.css").read_text(encoding="utf-8")
     text = "\n".join(body)
     text = _ISO_Z.sub(lambda m: local_text(m.group(0), tz), text)  # служебные отметки времени в текстах находок — в поясе проекта
-    return tpl.substitute(title=_esc(title), css=css, meta=". ".join(meta) + ".", body=text).encode("utf-8")
+    return tpl.substitute(lang=i18n.lang(), style=_esc(style), title=_esc(title), css=css, meta=". ".join(meta) + ".", body=text).encode("utf-8")
 
 
 # --- Excel ----------------------------------------------------------------------------------------------------------------------
@@ -579,7 +585,7 @@ def render_xlsx(ctx: Any, root: Path, title: str, parts: list[Part], include_hid
     if human:  # заголовки и тексты человека: отдельным листом, по порядку на дашборде
         ts = wb.create_sheet(_sheet_name(str(T("s_exports_texts")), used))
         for i, p in enumerate(human, 1):
-            _put(ts, i, 1, T("s_exports_text_title") if p.kind == "title" else T("s_exports_text_plain"))
+            _put(ts, i, 1, T("s_exports_page") if p.kind == "page" else T("s_exports_text_title") if p.kind == "title" else T("s_exports_text_plain"))
             _put(ts, i, 2, p.note)
     if len(wb.sheetnames) == 1:
         wb.create_sheet(T("s_exports_049"))

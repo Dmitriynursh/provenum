@@ -291,10 +291,66 @@ STEP_WRITE_SPEC = _spec(
 )
 TOOL_SPECS_WORK: tuple[ToolSpec, ...] = (*TOOL_SPECS, STEP_WRITE_SPEC)
 
+DASH_OPS = ("add_tile", "change_tile", "move_tile", "remove_tile", "add_page", "rename_page", "add_text", "set_period")
+DASH_TYPES = ("number", "bar", "line", "area", "stacked", "pie", "table", "pivot", "heat", "funnel", "waterfall", "combo", "scatter", "histogram", "map")
+DASH_PRESETS = ("today", "yesterday", "last_7", "last_30", "this_month", "prev_month", "this_quarter", "prev_quarter", "this_year", "prev_year", "last_12_months")
+DASHBOARD_CHANGE_SPEC = _spec(
+    "dashboard_change",
+    W("das_tool"),
+    {
+        "changes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "op": {"type": "string", "enum": list(DASH_OPS), "description": W("das_op")},
+                    "tile": {**_STR, "description": W("das_tile")},
+                    "page": {**_STR, "maxLength": 80, "description": W("das_page")},
+                    "title": {**_STR, "maxLength": 120, "description": W("das_title")},
+                    "text": {**_STR, "maxLength": 1000},
+                    "table": _STR,
+                    "date": {**_STR, "description": W("das_date")},
+                    "grain": {"type": "string", "enum": ["day", "week", "month", "quarter", "year", "none"], "description": W("das_grain")},
+                    "measures": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "description": W("das_measures"),
+                        "items": {
+                            "type": "object",
+                            "properties": {"column": _STR, "agg": {"type": "string", "enum": ["sum", "avg", "min", "max", "count", "distinct"]}},
+                            "required": ["agg"],
+                            "additionalProperties": False,
+                        },
+                    },
+                    "dims": {"type": "array", "maxItems": 2, "items": _STR, "description": W("das_dims")},
+                    "type": {"type": "string", "enum": list(DASH_TYPES), "description": W("das_type")},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": W("das_limit")},
+                    "compare": {"type": "string", "enum": ["previous", "year", "none"], "description": W("das_compare")},
+                    "size": {"type": "string", "enum": ["small", "medium", "wide"], "description": W("das_size")},
+                    "result": {**_STR, "description": W("das_result")},
+                    "x": {**_STR, "description": W("das_x")},
+                    "y": {"type": "array", "minItems": 1, "maxItems": 5, "items": _STR, "description": W("das_y")},
+                    "series": {**_STR, "description": W("das_series")},
+                    "preset": {"type": "string", "enum": list(DASH_PRESETS)},
+                    "start": _STR,
+                    "end": {**_STR, "description": W("das_end")},
+                },
+                "required": ["op"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    ["changes"],
+)
+TOOL_SPECS_DASH: tuple[ToolSpec, ...] = (*TOOL_SPECS, DASHBOARD_CHANGE_SPEC)  # разговор на дашборде: шагов анализа здесь нет
 
-def specs_for(dialect: str, work: bool, lang: str = "ru") -> tuple[ToolSpec, ...]:
+
+def specs_for(dialect: str, work: bool, lang: str = "ru", dash: bool = False) -> tuple[ToolSpec, ...]:
     """Описания инструментов на диалекте источника и языке хода. Для PostgreSQL по-русски это те же объекты, что `TOOL_SPECS` и `TOOL_SPECS_WORK`."""
-    base = TOOL_SPECS_WORK if work else TOOL_SPECS
+    base = TOOL_SPECS_DASH if dash else TOOL_SPECS_WORK if work else TOOL_SPECS
     if dialect == "PostgreSQL" and lang != "en":
         return base
     swap = lambda text: text.replace("PostgreSQL", dialect)  # noqa: E731

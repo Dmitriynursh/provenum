@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures.ts";
-import { addFileAsNewProject, afterAddFile, runNewQuery } from "./ui.ts";
+import { addFileAsNewProject, afterAddFile, runNewQuery, editTile, pickKind } from "./ui.ts";
 
 test("17. виды графиков и оформление на настоящей службе", async ({ app, dataDir }) => {
   test.setTimeout(420_000);
@@ -44,8 +44,9 @@ test("17. виды графиков и оформление на настоящ�
   await expect(page.getByRole("heading", { name: "Виды графиков", exact: true })).toBeVisible();
   const tile = (n: number) => page.locator("section.tile").nth(n);
   const form = page.getByRole("form");
-  const pick = async (n: number, kind: string) => { await tile(n).getByRole("button", { name: /^Настроить плитку/ }).click(); await form.getByLabel("Вид", { exact: true }).selectOption(kind); };
-  await page.getByRole("button", { name: "Править" }).click();
+  const NAME: Record<string, string> = {"combo": "Столбцы и линия", "funnel": "Воронка", "map": "Карта", "bar": "Столбцы", "number": "Число"};
+  const pick = async (n: number, kind: string) => { await editTile(page, tile(n)); await pickKind(form, NAME[kind]!); };
+  const look = () => form.getByRole("tab", { name: "Оформление" }).click();
 
   // столбцы и линия
   await pick(0, "combo");
@@ -75,7 +76,8 @@ test("17. виды графиков и оформление на настоящ�
   await expect(tile(3).getByRole("listitem").first()).toHaveAttribute("aria-label", /^Запад:/);
   await form.getByLabel("Порядок").selectOption("value_asc");
   await expect(tile(3).getByRole("listitem").first()).toHaveAttribute("aria-label", /^Север:/);
-  await form.getByRole("radiogroup").first().getByRole("radio", { name: "Бирюзовый" }).click();
+  await look();
+  await form.getByRole("radio", { name: "Бирюзовый" }).first().click();
   await form.getByLabel("Знаки после запятой").selectOption("1");
   await form.getByLabel("Сокращение").selectOption("thousand");
   await expect(tile(3)).toContainText(/17,6\s*тыс\./);
@@ -89,10 +91,12 @@ test("17. виды графиков и оформление на настоящ�
   await shot("edit");
   // доля в процентах
   await pick(6, "number");
+  await look();
   await form.getByRole("checkbox", { name: "Показывать долю в процентах" }).check();
   await expect(tile(6)).toContainText(/12,5\s*%/);
   // план ссылкой на шаг: 52 680 к 50 000 — плюс 5,4 %
   await pick(4, "number");
+  await look();
   await form.getByText("Сравнение", { exact: true }).click();
   await form.getByLabel("Сравнить с").selectOption("plan");
   await form.getByLabel("Откуда план").selectOption("step");
@@ -109,7 +113,7 @@ test("17. виды графиков и оформление на настоящ�
   await form.getByText("Цель и раскраска", { exact: true }).click();
   await form.getByLabel("Цель", { exact: true }).fill("60000");
   await expect(tile(4)).toContainText(/▼ −7\s*320/);
-  await page.getByRole("button", { name: "Готово", exact: true }).click();
+  await page.getByRole("button", { name: "Закрыть настройку" }).click();
   await shot("done");
 
   // после повторного открытия всё то же
@@ -118,9 +122,9 @@ test("17. виды графиков и оформление на настоящ�
   await expect(page.getByRole("listitem", { name: /^Север:/ })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("#main")).toContainText("Нарния");
   await expect(page.locator("#main")).toContainText(/17,6\s*тыс\./);
-  await expect(page.locator(".kp")).toContainText(/12,5\s*%/); // формат действует и в полосе главных чисел
-  await expect(page.locator(".kp")).toContainText(/\+5,4\s*%/);
-  await expect(page.locator(".kp")).toContainText(/60\s*000/);
+  await expect(page.locator("#main")).toContainText(/12,5\s*%/);
+  await expect(page.locator("#main")).toContainText(/\+5,4\s*%/);
+  await expect(page.locator("#main")).toContainText(/60\s*000/);
   await expect(tile(1).getByRole("img", { name: /^График: Воронка/ })).toBeVisible();
   await shot("reopened");
 

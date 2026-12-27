@@ -148,6 +148,27 @@ RU: dict[str, str] = {
     'too_8': 'Читает часть сохранённого результата (до 50 строк). Работает только для результатов, про которые доказано, что это итоги; для остальных вернёт отказ.',
     'too_9': 'Задаёт человеку один вопрос с вариантами. Спрашивай, только если просьбу можно понять двумя способами и числа получатся разные. Укажи, на что влияет ответ.',
     # --- 0.3.0: агент
+    'das_tool': 'Меняет дашборд, открытый у человека: добавляет, меняет, переносит и убирает плитки, добавляет страницы. Все изменения одной просьбы присылай одним вызовом. Программа сама пишет запрос по выбору, проверяет каждое изменение, показывает человеку список и считает числа. Если хоть одно изменение не подходит, не выполняется ни одно: исправь и пришли все заново. Чисел из данных в названиях и текстах быть не должно.',
+    'das_op': 'add_tile — новая плитка (table и measures либо result); change_tile — изменить плитку tile, указывать только то, что меняется; move_tile — перенести на страницу page или сменить size; remove_tile — убрать; add_page — страница с названием title; rename_page — переименовать page в title; add_text — текст text; set_period — период всего дашборда (preset либо start и end)',
+    'das_tile': 'номер плитки из раздела «[дашборд]»',
+    'das_page': 'номер или название страницы; можно назвать страницу, добавленную раньше в этом же вызове',
+    'das_title': 'название плитки или страницы словами человека, без чисел из данных',
+    'das_date': 'колонка даты, по которой действует период дашборда; без неё берётся главная дата таблицы; none — плитка без периода',
+    'das_grain': 'шаг по времени; none — без разбивки по времени',
+    'das_measures': 'что считаем, от одного до трёх: колонка и действие. Число строк: agg count без column',
+    'das_dims': 'по каким колонкам разбить, не больше двух; пустой список — без разбивки',
+    'das_type': 'вид; не указан — программа подберёт сама',
+    'das_limit': 'сколько первых показать у столбцов и круга (топ)',
+    'das_compare': 'сравнение у числа и линии: previous — с прошлым периодом, year — с прошлым годом, none — убрать',
+    'das_size': 'small — четверть ширины, medium — половина, wide — вся ширина',
+    'das_result': 'номер результата query_run (r-0001), запрос которого станет запросом плитки: только когда выбором table, measures, dims нужное не собрать',
+    'das_x': 'для result: колонка по горизонтали',
+    'das_y': 'для result: колонки значений',
+    'das_series': 'для result: колонка, по которой значения делятся на ряды',
+    'das_end': 'последний день периода включительно, ГГГГ-ММ-ДД',
+    'das_head': '[дашборд] Человек пишет в разговоре рядом с открытым дашбордом. Меняй дашборд только инструментом dashboard_change; ниже его нынешнее состояние.\n- Просят собрать или поправить: найди таблицы и посмотри их описание, потом пришли все изменения одним вызовом dashboard_change. Сначала числа (type number), затем графики по времени, затем разбивки. Не добавляй того, о чём не просили, и не трогай плитки, о которых речи нет.\n- Обычные плитки собирай выбором (table, date, grain, measures, dims). Запрос через query_run и result нужен, только если выбором не собрать: доля, отбор строк, соединение таблиц. В таком запросе период дашборда пиши как {{period.start}} и {{period.end}}, если он есть.\n- Сравнение с прошлым годом или периодом — поле compare, отдельный запрос не нужен.\n- «Эта плитка», «здесь» — плитка с пометкой selected. Если ни одна не выделена и непонятно, о какой речь, спроси через ask_user.\n- Несколько изменений и удаление человек сначала подтверждает: ответ инструмента скажет, что применено, от чего человек отказался и что он попросил изменить. Не повторяй то, от чего он отказался.\n- После применения плитки посчитаны: у каждой есть state. blocked значит «число неверно»: исправь плитку новым вызовом или прямо скажи об этом.\n- Спрашивают о данных, а не о дашборде: отвечай как обычно, через query_run и ссылки.\n- Окончательный ответ об изменениях дашборда — та же форма JSON, ссылки в нём не обязательны: {"blocks":[{"text":"Добавил выручку по месяцам и товары, сравнение — с прошлым годом.","refs":{}}],"assumptions":["Период считается по дате заказа"],"not_done":[]}. Коротко, без чисел из данных и без количества плиток; плитки называй по названиям, а не по номерам.',
+    'das_empty': 'На дашборде пока ничего нет.',
+    'das_more': 'Показаны не все плитки: ещё {e0}.',
     'cat_1': 'catalog_only может быть только true.',
     'cat_2': 'Блок {e0}: в ответе о составе данных нет ссылок: убери refs и {{{{имя}}}} из текста.',
     'cat_3': 'Блок {e0}: в ответе о составе данных чисел нет совсем ({e1}). Опиши словами, без цифр и слов-чисел; если данные читать можно, а спрошено о величинах, ответь обычной формой со ссылками на результат запроса.',
@@ -309,6 +330,27 @@ EN: dict[str, str] = {
     'too_8': 'Reads a part of a saved result (up to 50 rows). Works only for results proven to be totals; for the others it returns a refusal.',
     'too_9': 'Asks the person one question with options. Ask only if the request can be understood in two ways and the numbers would differ. Say what the answer affects.',
     # --- 0.3.0: агент
+    'das_tool': 'Changes the dashboard the person has open: adds, changes, moves and removes tiles, adds pages. Send all changes of one request in a single call. The program writes the query from the choice itself, checks every change, shows the person a list and calculates the numbers. If even one change does not fit, none is carried out: fix it and send all of them again. Titles and texts must contain no numbers from the data.',
+    'das_op': 'add_tile: a new tile (table and measures, or result); change_tile: change the tile, give only what changes; move_tile: move to page or change size; remove_tile: remove; add_page: a page named title; rename_page: rename page to title; add_text: a text tile; set_period: the period of the whole dashboard (preset, or start and end)',
+    'das_tile': 'tile id from the "[dashboard]" section',
+    'das_page': 'page id or name; a page added earlier in the same call may be named',
+    'das_title': 'tile or page name in the person’s words, with no numbers from the data',
+    'das_date': 'date column the dashboard period applies to; if omitted, the main date of the table is used; none: a tile without a period',
+    'das_grain': 'time step; none: no split by time',
+    'das_measures': 'what to calculate, one to three: column and action. Number of rows: agg count without column',
+    'das_dims': 'columns to split by, two at most; an empty list: no split',
+    'das_type': 'type; if omitted, the program picks one',
+    'das_limit': 'how many first items bars and pies show (top)',
+    'das_compare': 'comparison for a number or a line: previous period, last year, none to remove it',
+    'das_size': 'small: a quarter of the width, medium: half, wide: full width',
+    'das_result': 'query_run result number (r-0001) whose query becomes the tile query: only when table, measures and dims cannot express what is needed',
+    'das_x': 'for result: the horizontal column',
+    'das_y': 'for result: the value columns',
+    'das_series': 'for result: the column that splits values into series',
+    'das_end': 'last day of the period, inclusive, YYYY-MM-DD',
+    'das_head': '[dashboard] The person is writing in the conversation next to an open dashboard. Change the dashboard only with the dashboard_change tool; its current state is below.\n- Asked to build or fix it: find the tables and look at their descriptions, then send all changes in one dashboard_change call. Numbers first (type number), then charts over time, then splits. Do not add what was not asked for and do not touch tiles that were not mentioned.\n- Build ordinary tiles by choice (table, date, grain, measures, dims). A query through query_run and result is needed only when the choice cannot express it: a share, a row filter, a join. In such a query write the dashboard period as {{period.start}} and {{period.end}}, if there is one.\n- Comparison with last year or the previous period is the compare field, no separate query is needed.\n- "This tile", "here" mean the tile marked selected. If none is selected and it is unclear which one is meant, ask through ask_user.\n- Several changes and any removal are confirmed by the person first: the tool reply says what was applied, what the person refused and what they asked to change. Do not repeat what they refused.\n- After applying, the tiles are calculated: each has a state. blocked means "the number is wrong": fix the tile with a new call or say so plainly.\n- If the question is about the data and not about the dashboard, answer as usual, through query_run and references.\n- The final answer about dashboard changes has the same JSON form, references are optional in it: {"blocks":[{"text":"Added revenue by month and products, compared with last year.","refs":{}}],"assumptions":["The period uses the order date"],"not_done":[]}. Keep it short, with no numbers from the data and no count of tiles; call tiles by name, not by id.',
+    'das_empty': 'There is nothing on the dashboard yet.',
+    'das_more': 'Not all tiles are shown: {e0} more.',
     'cat_1': 'catalog_only can only be true.',
     'cat_2': 'Block {e0}: an answer about what data exists has no references: remove refs and {{{{name}}}} from the text.',
     'cat_3': 'Block {e0}: an answer about what data exists has no numbers at all ({e1}). Describe it in words, without digits or number words; if the data can be read and the question is about amounts, give the usual form with references to a query result.',
@@ -329,6 +371,7 @@ EN: dict[str, str] = {
 }
 FORMATTED = frozenset(['ans_34', 'ans_41', 'ans_42', 'ans_43', 'ans_44', 'ans_45', 'ans_46', 'con_15', 'con_22', 'con_23', 'con_3', 'con_4', 'con_5', 'con_9', 'loo_20', 'loo_22', 'loo_30', 'loo_4', 'loo_5', 'run_0', 'run_1', 'run_11', 'run_15', 'run_18', 'run_19', 'run_20', 'run_21', 'run_22', 'run_25', 'run_27', 'run_29', 'run_3', 'run_31', 'run_34', 'run_36', 'run_37', 'run_41', 'run_45', 'run_46', 'run_48', 'too_12', 'too_13', 'too_14', 'too_15', 'too_16', 'too_17', 'too_18', 'too_19', 'too_20', 'too_21', 'too_22', 'too_35', 'too_38'])  # шаблоны из f-строк: в них скобки удвоены, подстановка через format
 FORMATTED = FORMATTED | frozenset(['cat_2', 'cat_3', 'sco_1', 'sco_2', 'sco_5', 'sco_6', 'sco_7', 'acc_1', 'fb_2', 'fb_3', 'fb_4'])  # 0.3.0: агент
+FORMATTED = FORMATTED | frozenset(['das_more'])  # 0.5.0: разговор на дашборде
 
 
 def use(lang: str) -> contextvars.Token:

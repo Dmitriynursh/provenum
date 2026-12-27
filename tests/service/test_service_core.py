@@ -20,9 +20,23 @@ def test_app_info_and_settings(svc):
     assert info["version"] and info["settings"]["language"] in ("ru", "en") and info["projects"] == []
     assert info["model"]["configured"] is False
     s = svc.op("app.settings", {"language": "en", "theme": "dark"})
-    assert s == {"language": "en", "theme": "dark", "textSize": "normal"}
+    want = {"language": "en", "theme": "dark", "textSize": "normal", "style": "night", "followDark": False, "zoom": 100}
+    assert s == want
     svc.restart()
-    assert svc.call("app.info")["settings"] == {"language": "en", "theme": "dark", "textSize": "normal"}
+    assert svc.call("app.info")["settings"] == want
+
+
+def test_style_and_zoom_are_stored_and_checked(svc):
+    s = svc.call("app.info")["settings"]
+    assert (s["style"], s["followDark"], s["zoom"]) == ("signal", True, 100)
+    want = {"style": "polosa", "followDark": False, "zoom": 90}
+    s = svc.op("app.settings", want)
+    assert {k: s[k] for k in want} == want
+    svc.restart()
+    s = svc.call("app.info")["settings"]
+    assert {k: s[k] for k in want} == want
+    for bad in ({"zoom": 37}, {"style": "neon"}):
+        assert svc.raw("app.settings", {**bad, "opId": f"bad-{next(iter(bad))}"})["error"]["data"]["code"] == "bad_request"
 
 
 def test_unknown_method_and_bad_requests_have_stable_codes(svc):

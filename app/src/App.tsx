@@ -1,3 +1,4 @@
+import { applyStyle, effectiveStyle, nextZoom, toggledStyle } from "./lib/style";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { closeNow, onCloseRequest } from "./api/client";
@@ -58,10 +59,10 @@ function Header({ full }: { full: boolean }) {
   const project = useStore((s) => s.project);
   const rightKind = useStore((s) => s.rightKind);
   const tauri = useStore((s) => s.tauri);
-  const theme = useStore((s) => s.info?.settings.theme);
+  const settings = useStore((s) => s.info?.settings);
   const p = usePanels();
-  const dark = theme && theme !== "system" ? theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
-  const toggleTheme = () => void setSettings({ theme: dark ? "light" : "dark" });
+  const dark = effectiveStyle(settings) === "night";
+  const toggleTheme = () => void setSettings(toggledStyle(settings));
   return (
     <header id="bar" data-tauri-drag-region onMouseDown={(e) => {
       // перетаскивание за верхнюю полосу и разворот по двойному щелчку; кнопки, поиск и поля не трогаем
@@ -112,8 +113,8 @@ function Side() {
       <NavBtn route={{ name: "home" }} icon="home" label={t("nav.home")} current={rn === "home"} />
       <button title={t("nav.newQuestion")} aria-label={t("nav.newQuestion")} className="new" onClick={() => go({ name: "home" })}><Icon n="plus" /><span>{t("nav.newQuestion")}</span><kbd>Ctrl N</kbd></button>
       <h2>{t("nav.analyses")}</h2>
-      {project.analyses.length === 0 && <p className="mut sm navnote">{t("nav.noAnalyses")}</p>}
-      {project.analyses.map((a) => (
+      {!project.analyses.some((a) => !a.forDashboard) && <p className="mut sm navnote">{t("nav.noAnalyses")}</p>}
+      {project.analyses.filter((a) => !a.forDashboard).map((a) => (
         <div key={a.id} className="navrow">
           <button title={a.title} aria-label={a.title} aria-current={rn === "analysis" && route.id === a.id ? "page" : undefined} onClick={() => go({ name: "analysis", id: a.id })}>
             <Dot state={a.stale ? "stale" : a.state} /><span>{a.title}</span>
@@ -175,13 +176,13 @@ function Palette() {
   const items: { label: string; icon: string; run: () => void }[] = [];
   if (project) {
     items.push({ label: t("nav.newQuestion"), icon: "plus", run: () => go({ name: "home" }) });
-    project.analyses.forEach((a) => items.push({ label: a.title, icon: a.state, run: () => go({ name: "analysis", id: a.id }) }));
+    project.analyses.filter((a) => !a.forDashboard).forEach((a) => items.push({ label: a.title, icon: a.state, run: () => go({ name: "analysis", id: a.id }) }));
     project.dashboards.forEach((d) => items.push({ label: d.title, icon: "dash", run: () => go({ name: "dashboard", id: d.id }) }));
     items.push({ label: t("nav.sources"), icon: "db", run: () => go({ name: "sources" }) }, { label: t("nav.knowledge"), icon: "book", run: () => go({ name: "knowledge" }) }, { label: t("nav.journal"), icon: "clock", run: () => go({ name: "journal" }) });
   }
   (info?.projects ?? []).forEach((p) => items.push({ label: `${t("cmd.project")}: ${p.name}`, icon: p.kind === "files" ? "file" : "db", run: () => void openProject(p.path) }));
   items.push({ label: t("nav.guide"), icon: "book", run: () => go({ name: "guide" }) }, { label: t("nav.newProject"), icon: "plus", run: () => go({ name: "new" }) }, { label: t("nav.settings"), icon: "gear", run: () => go({ name: "settings" }) },
-    { label: t("theme.toggle"), icon: "moon", run: () => { const dark = matchMedia("(prefers-color-scheme:dark)").matches; void setSettings({ theme: document.documentElement.dataset.theme ? (document.documentElement.dataset.theme === "dark" ? "light" : "dark") : dark ? "light" : "dark" }); } },
+    { label: t("theme.toggle"), icon: "moon", run: () => void setSettings(toggledStyle(info?.settings)) },
     { label: t("panel.left"), icon: "pl", run: () => toggle("L") }, { label: t("panel.right"), icon: "pr", run: () => toggle("R") });
   const list = items.filter((i) => i.label.toLowerCase().includes(q.toLowerCase()));
   const close = () => { set({ cmd: false }); setQ(""); setIdx(0); };
@@ -285,6 +286,21 @@ export function App() {
   useStore((s) => s.info?.settings.language); // перерисовка при смене языка
   const p = usePanels();
   useEffect(() => { void boot(); }, []);
+  useEffect(() => {
+    // тёмная тема Windows включилась или выключилась: «Ночь» идёт за ней, если так выбрано
+    const m = matchMedia("(prefers-color-scheme:dark)"), f = () => applyStyle(getState().info?.settings);
+    m.addEventListener("change", f);
+    const k = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey) return;
+      const dir = e.key === "+" || e.key === "=" ? 1 : e.key === "-" ? -1 : e.key === "0" ? 0 : null;
+      if (dir === null) return;
+      e.preventDefault();
+      const cur = getState().info?.settings.zoom ?? 100, next = dir === 0 ? 100 : nextZoom(cur, dir);
+      if (next !== cur) void setSettings({ zoom: next });
+    };
+    addEventListener("keydown", k);
+    return () => { m.removeEventListener("change", f); removeEventListener("keydown", k); };
+  }, []);
   useEffect(() => {
     const r = document.documentElement;
     if (textSize && textSize !== "normal") r.dataset.text = textSize; else delete r.dataset.text;

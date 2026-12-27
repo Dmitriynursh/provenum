@@ -1,22 +1,27 @@
 // Оформление графика (Chart.look): чистые функции без экрана. Один код на экране и в выгрузке.
 // Главное правило: вид не меняет число. Здесь считается только то, как число показать.
 import type { Cell, Chart, ChartType, ColorKey, ColorRule, Look, NumberFormat, ResultColumn } from "../api/types";
+import type { ChartTheme } from "./style";
 import { formatDateValue, formatDecimalString, isNumericType, roundDecimal, splitDecimal, type Lang } from "./format";
 
 // --- цвета ----------------------------------------------------------------
 
 export const COLOR_KEYS: ColorKey[] = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"];
 /**
- * c1 совпадает с акцентным цветом прежних графиков (--s1) в каждой теме. Набор проверен скриптом validate_palette.js (навык dataviz) на светлой подложке #ffffff и тёмной #16171b:
- * порядок подобран перебором: у всех соседних пар при любом виде цветового зрения (включая тританопию) ΔE не меньше 11,07,
- * при обычном зрении не меньше 20,1, в обеих темах.
- * Красного и зелёного состояний в нём нет: они только у отметок состояния.
+ * Свой набор у каждого стиля; c1 совпадает с --s1 этого стиля. Наборы проверены скриптом validate_palette.js (навык dataviz) на подложке плитки:
+ * #ffffff у «Сигнала» и «Полосы», #1d1b19 у «Ночи». Порядок подобран перебором: у соседних пар при любом виде цветового зрения (включая тританопию)
+ * ΔE не меньше 10,4, при обычном зрении не меньше 18,3, контраст с подложкой у всех не меньше 3:1.
+ * hero — главная плитка «Сигнала» на сплошном синем #2b43e6: первый ряд белый, соседние пары различаются не меньше чем на 10,9.
  */
-export const PALETTE: Record<"light" | "dark", string[]> = {
-  light: ["#4a5df0", "#f47230", "#00b894", "#f2a600", "#12a0c7", "#a8642a", "#6a4ce2", "#ee7fac"],
-  dark: ["#6d7eff", "#e76624", "#00a888", "#d28e05", "#14a3c9", "#b8743a", "#9887ef", "#e24d8b"],
+export const PALETTE: Record<ChartTheme, string[]> = {
+  signal: ["#2b43e6", "#e8622a", "#009e86", "#8a3fd1", "#b38600", "#1486b8", "#9a5a1e", "#e0579b"],
+  night: ["#7b8cff", "#e0703a", "#1fa58a", "#c79210", "#a06be8", "#d0607a", "#2a9fd0", "#86a03a"],
+  polosa: ["#d43a1c", "#1f5fd0", "#c08a00", "#0f93b8", "#9a5a1e", "#7a45c8", "#d0508f", "#5d8a1f"],
+  hero: ["#ffffff", "#ffb3dd", "#c8e86b", "#8fd3ff", "#ffc53d", "#7be0cf", "#f0a35c", "#d9c2ff"],
 };
-export const colorHex = (key: ColorKey, theme: "light" | "dark"): string => PALETTE[theme][COLOR_KEYS.indexOf(key)] ?? PALETTE[theme][0]!;
+/** Готовые наборы: с какого цвета начинать. Первый — как у стиля. */
+export const PALETTE_SETS: ColorKey[][] = [["c1", "c2", "c3", "c4"], ["c3", "c1", "c2", "c5"], ["c2", "c3", "c1", "c6"], ["c4", "c3", "c2", "c1"], ["c6", "c5", "c7", "c1"]];
+export const colorHex = (key: ColorKey, theme: ChartTheme): string => PALETTE[theme][COLOR_KEYS.indexOf(key)] ?? PALETTE[theme][0]!;
 
 const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 

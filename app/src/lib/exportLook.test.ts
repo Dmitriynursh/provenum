@@ -15,7 +15,7 @@ describe("выгрузка: вид и новые виды рисуются те�
     expect(svg.indexOf("Астана")).toBeLessThan(svg.indexOf("Актобе"));
     expect(svg).toContain("Прочее");
     expect(svg).toContain("План");
-    expect(svg.toLowerCase()).toContain("#f47230"); // c2
+    expect(svg.toLowerCase()).toContain("#e8622a"); // c2
     expect(svg).not.toContain("Алматы");
   });
   it("длинная пометка переносится, подпись цели не срезана краем", () => {

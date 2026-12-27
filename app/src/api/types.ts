@@ -18,7 +18,7 @@ export interface RpcError {
 }
 
 // --- программа и проекты
-export interface Settings { language: "ru" | "en"; theme: "light" | "dark" | "system"; textSize?: "normal" | "large" | "larger" } // нет textSize — normal
+export interface Settings { language: "ru" | "en"; theme: "light" | "dark" | "system"; textSize?: "normal" | "large" | "larger"; style?: "signal" | "night" | "polosa"; followDark?: boolean; zoom?: number } // нет textSize — normal
 export interface AppInfo { version: string; settings: Settings; projects: ProjectCard[]; model: ModelStatus }
 export interface ProjectCard { path: string; name: string; kind: "database" | "files" | "mixed" | "empty"; openedAt: string | null; missing: boolean; demo: boolean }
 export interface Project {
@@ -87,7 +87,7 @@ export interface AnswerEffect {
 // --- анализ
 /** Главное число для списка: то, что человек увидит первым, открыв анализ. spark — ряд по времени той же величины, не больше 24 точек, без неполных отрезков в конце. */
 export interface Headline { display: string; label: string; state: State; spark?: number[] }
-export interface AnalysisCard { id: string; title: string; state: State; stale: boolean; updatedAt: string; headline?: Headline | null; dashboards?: string[] } // dashboards — названия дашбордов, чьи плитки ссылаются на анализ
+export interface AnalysisCard { id: string; title: string; state: State; stale: boolean; updatedAt: string; headline?: Headline | null; dashboards?: string[]; forDashboard?: string } // forDashboard — служебный анализ плиток дашборда, в списках не виден; dashboards — названия дашбордов, чьи плитки ссылаются на анализ
 export interface Param { name: string; label?: string; type: "date_range" | "list" | "number" | "text" | "boolean"; value: ParamValue; options?: string[] } // name — имя в SQL, {{name}}: латиница, цифры и _, первой буква; label — подпись для человека на любом языке
 export type ParamValue = { start: string; end: string; preset?: Preset } | string[] | string | number | boolean; // конец периода не входит
 export interface Analysis { id: string; title: string; params: Param[]; steps: Step[]; state: State; stale: boolean; conversation: Turn[] }
@@ -151,7 +151,7 @@ export interface Passport {
 
 // --- агент
 export type AgentMode = "ask" | "work";
-export type Attach = { kind: "step" | "source"; id: string } | { kind: "table"; id: string; source: string }; // table: id — имя таблицы как в TableCard.name
+export type Attach = { kind: "step" | "source" | "tile"; id: string } | { kind: "table"; id: string; source: string }; // table: id — имя таблицы как в TableCard.name
 export interface PlanItem { id: string; text: string; status: "todo" | "doing" | "done" | "removed" }
 export interface Activity { id: string; kind: "query" | "read" | "check" | "fix" | "write" | "wait" | "think"; title: string; detail: string; status: "running" | "done" | "failed"; seconds: number | null; stepId?: string }
 export interface Edit { id: string; stepId: string; stepTitle: string; before: StepDraft; after: StepDraft; status: "proposed" | "accepted" | "rejected"; reason: string }
@@ -161,8 +161,18 @@ export interface Turn {
   plan: PlanItem[]; activity: Activity[]; question: HumanQuestion | null; edits: Edit[];
   answer: { text: string; refs: Record<string, ValueRef>; assumptions: string[]; notDone: string[]; catalogOnly?: true } | null; // catalogOnly — ответ о составе данных по названиям и описаниям, сами данные не читались
   tables?: TableRef[]; // таблицы, которыми человек ограничил этот вопрос; нет или пусто — весь источник
+  dashboard?: string; // разговор на дашборде: его номер
+  boards?: Board[]; // изменения дашборда, предложенные или сделанные этим ходом
   reason: string; reasonCode?: "turn_limit" | "month_limit" | "model_auth" | "model_connection" | "model_protocol"; usage: Usage;
 }
+/** Одно изменение дашборда словами службы; was — только то, что было другим. */
+export interface BoardItem {
+  id: string; op: "add_tile" | "change_tile" | "move_tile" | "remove_tile" | "add_page" | "rename_page" | "add_text" | "set_period"; title: string;
+  tile?: string; type?: string; page?: string | null; size?: { w: number; h: number }; detail?: string; period?: { start: string; end: string };
+  was?: { title?: string; type?: string; page?: string | null; size?: { w: number; h: number }; detail?: string; period?: { start: string; end: string } };
+}
+/** discarded — ход остановлен до решения; kept — что оставлено при отмене, потому что человек это потом менял. */
+export interface Board { id: string; state: "proposed" | "applied" | "declined" | "discarded" | "undone"; items: BoardItem[]; kept?: string[] }
 export interface Usage { steps: number; inputTokens: number; cachedTokens: number; outputTokens: number; money: string; currency: "USD"; seconds: number }
 
 // --- модель
@@ -178,6 +188,7 @@ export interface BuildOptions {
   grain: Grain | null;
   measures: { column: string; label: string; unit: string | null; agg: Agg; aggs: Agg[]; note?: string; suggested: boolean }[]; // note — почему предложено среднее, а не сумма
   dims: { column: string; label: string; distinct: number | null; suggested: boolean }[];
+  moreDims?: { column: string; label: string }[]; counts?: string[]; // ещё колонки для разбивки; колонки, по которым можно считать разные значения
   warnings: string[]; // например «строки повторяются: сумма может быть завышена»
 }
 export interface BuildPlan { date: string | null; grain: Grain | null; period: { start: string; end: string } | null; measures: { column: string | null; agg: Agg }[]; dims: string[] } // column null — число строк; конец периода не входит
@@ -191,8 +202,16 @@ export interface Tile {
   kind?: "step" | "title" | "text"; text?: string; // нет поля — step; у title и text stepId и analysisId пустые, расчёта и состояния нет
   view?: Chart | null; // свой вид плитки; null или нет — как в анализе. chart — уже итоговый
   compare?: Compare | null; comparison?: Comparison | null; filters?: TileFilter[]; drill?: DrillRef;
+  page?: string; main?: boolean; pick?: TilePick | null; kinds?: Partial<Record<ChartType, KindReason | null>> | null; ownSql?: boolean; // 0.5.0
   question?: string; id: string; stepId: string; analysisId: string; title: string; at: { x: number; y: number; w: number; h: number }; params: Record<string, string>; ignores: string[]; chart: Chart; result: ResultInfo | null; state: State; stale: boolean; staleReason?: StaleReason; error?: RpcError; preview: Cell[][] }
-export interface Dashboard { filters?: DashFilter[]; id: string; title: string; params: Param[]; tiles: Tile[]; state: State; dataUntil: string | null; refreshedAt: string | null }
+export interface Dashboard { pages?: DashPage[]; layout?: 1 | 2; filters?: DashFilter[]; id: string; title: string; params: Param[]; tiles: Tile[]; state: State; dataUntil: string | null; refreshedAt: string | null }
+export interface DashPage { id: string; title: string }
+/** Выбор кнопками: из чего собрана плитка. */
+export interface TilePick { source: string; table: string; date: string | null; grain: Grain | null; measures: { column: string | null; agg: TileAgg }[]; dims: string[] }
+export type TileAgg = Agg | "distinct";
+/** Почему вид сейчас не подходит; null — подходит. */
+export type KindReason = "units" | "hasSplit" | "needsSplit" | "needsDate" | "needsTwo" | "oneMeasure" | "oneSplit" | "needsSecond" | "tooMany" | "byDate" | "notAdditive";
+export interface TileMade { tile: string; type: ChartType; calc: boolean; note?: { from: ChartType; to: ChartType; why: KindReason }; dashboard: Dashboard }
 export interface ExportPreview { files: string[]; tables: { title: string; rows: number; columns: string[] }[]; warnings: string[]; hiddenColumns: string[] }
 
 // --- 0.4.0: дашборд
@@ -233,7 +252,7 @@ export interface RowsBehind {
 }
 
 // --- журнал
-export interface JournalTurn { id: string; analysisId: string; text: string; status: Turn["status"]; startedAt: string; usage: Usage; queries: number; sentSummary: string }
+export interface JournalTurn { id: string; analysisId: string; dashboardId?: string; text: string; status: Turn["status"]; startedAt: string; usage: Usage; queries: number; sentSummary: string }
 export interface SentItem { at: string; model: string; level: SendLevel; tokens: number; content: string }
 
 type Op = { opId: string }; // повтор с тем же номером не выполняется второй раз
@@ -303,7 +322,10 @@ export interface Methods {
   "model.configure": [ModelConfig & Op, ModelStatus]; // ключ ядро сразу кладёт в хранилище Windows
   "model.forget": [Op, ModelStatus];
   "model.test": [{}, ModelStatus]; // настоящий платный вызов: окно предупреждает заранее
-  "agent.start": [P & { analysis: string; text: string; mode: AgentMode; attach: Attach[] } & Op, Turn];
+  "agent.start": [P & { analysis?: string; dashboard?: string; text: string; mode: AgentMode; attach: Attach[] } & Op, Turn];
+  "agent.turns": [P & { dashboard: string }, Turn[]]; // разговор на дашборде целиком
+  "agent.decide": [P & { turn: string; accept: boolean; skip?: string[]; text?: string } & Op, Turn]; // решение по предложенным изменениям; text — что поправить
+  "agent.undo": [P & { dashboard: string; turn: string } & Op, { turn: Turn; dashboard: Dashboard }]; // отменить всё, что сделал этот ответ
   "agent.steer": [P & { turn: string; text: string } & Op, Turn];
   "agent.plan": [P & { turn: string; plan: PlanItem[] } & Op, Turn];
   "agent.stop": [P & { turn: string } & Op, Turn];
@@ -322,14 +344,16 @@ export interface Methods {
   "result.bins": [P & { ref: string; column: string; bins?: number }, Bins]; // границы круглые: шаг из ряда 1; 2; 2,5; 5 × 10^k, первая кратна шагу и не больше наименьшего, последняя не меньше наибольшего; у целых шаг целый и не меньше 1. bins — желаемое число, получится приблизительно столько
   "result.waterfall": [P & { ref: string; x: string; value: string; total?: string }, Waterfall]; // слагаемые y по x и итог со сверкой; без total итог считает служба
   "result.rows": [P & { ref: string; column: string; row: number; limit?: number }, RowsBehind]; // строки, из которых посчитано число; нельзя — cannot_open_rows
-  "dashboard.save": [P & { dashboard: string; title?: string; params?: Param[]; filters?: DashFilter[]; tiles?: Pick<Tile, "id" | "stepId" | "analysisId" | "title" | "at" | "params" | "ignores" | "kind" | "text" | "view" | "compare">[] } & Op, Dashboard];
+  "dashboard.save": [P & { dashboard: string; title?: string; params?: Param[]; filters?: DashFilter[]; pages?: DashPage[]; layout?: 2; known?: string[]; tiles?: Pick<Tile, "id" | "stepId" | "analysisId" | "title" | "at" | "params" | "ignores" | "kind" | "text" | "view" | "compare" | "page" | "main">[] } & Op, Dashboard];
+  // собрать плитку на дашборде, поменять её выбор, вид или запрос: передаётся одно из pick, sql, либо только type. Число считает следующий dashboard.refresh с этой плиткой
+  "dashboard.tile": [P & { dashboard: string; tile?: string; pick?: TilePick; sql?: string; source?: string; title?: string; page?: string; type?: ChartType } & Op, TileMade];
   "dashboard.refresh": [P & { dashboard: string; live?: Live; tiles?: string[] } & Op, { job: string }]; // tiles — посчитать только эти плитки (новая плитка), даты быстрых периодов не меняются; без live пересчитывает даты быстрых периодов; с live считает только недостающее для временного вида
   "dashboard.copy": [P & { dashboard: string; title?: string } & Op, Dashboard]; // плитки ссылаются на те же шаги
   "dashboard.delete": [P & { dashboard: string } & Op, Project];
   "export.preview": [P & { what: { analysis?: string; dashboard?: string }; format: "html" | "xlsx" }, ExportPreview];
   // charts: графики рисует окно тем же кодом, что на экране (SVG без скриптов и внешних ссылок); id — плитка или шаг.
   // Служба пропускает только разрешённые элементы и атрибуты; нет графика или он отклонён — в файле таблица.
-  "export.create": [P & { what: { analysis?: string; dashboard?: string }; format: "html" | "xlsx"; path: string; includeHidden: boolean; charts?: { id: string; svg: string }[] } & Op, { path: string }];
+  "export.create": [P & { what: { analysis?: string; dashboard?: string }; format: "html" | "xlsx"; path: string; includeHidden: boolean; charts?: { id: string; svg: string }[]; style?: "signal" | "night" | "polosa" } & Op, { path: string }];
   "diag.report": [{}, DiagReport]; // то же, что попадёт в файл: человек читает до сохранения
   "diag.save": [{ path: string } & Op, { path: string }];
   "diag.client": [{ kind: "screen" | "promise" | "core"; name: string; where: string }, {}]; // падение окна: класс ошибки и место в коде, без текста ошибки
@@ -345,7 +369,7 @@ export type CoreEvent =
   | { type: "knowledge.changed"; project: string; source: string }
   | { type: "step.changed"; project: string; analysis: string; step: Step }
   | { type: "dashboard.changed"; project: string; dashboard: string }
-  | { type: "agent.turn"; project: string; analysis: string; turn: Turn } // целиком, не чаще 5 раз в секунду
+  | { type: "agent.turn"; project: string; analysis: string; dashboard?: string; turn: Turn } // целиком, не чаще 5 раз в секунду
   | { type: "agent.text"; project: string; turn: string; text: string } // черновик ответа, чисел в нём нет
   | { type: "build.options"; job: string; options: BuildOptions }
   | { type: "budget.warning"; scope: "turn" | "month"; spent: string; limit: string }

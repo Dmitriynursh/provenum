@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.0
+
+Dashboards are now built where you look at them:
+
+- "Build a chart" right on a dashboard: pick a table, what to count, how to split and how to show it. No analysis and no AI model needed. The tile changes at once and keeps the same checks, passport and SQL
+- The chart type is chosen by icons. A type that does not suit the data stays visible, with the reason
+- No separate edit mode: a pencil on the tile opens its settings, a click on a bar still selects data
+- A chat on the dashboard (needs a connected model): describe the whole dashboard or a change to one tile. Several changes come as a list to approve; tiles pass the same checks; one click undoes a reply and keeps what you changed since
+- Several pages in one dashboard, with a shared period and filters; exports contain all pages
+- "Undo" after deleting a tile or a page
+
+A new look:
+
+- Three styles to choose from in Settings: Signal, Night and Column. They apply to every screen, the charts and the HTML report
+- Colored icons for sections and chart types
+- A more compact window, and a zoom from 80 to 150% (Ctrl +, Ctrl −, Ctrl 0)
+- Color sets checked for color-blind readers, a main tile, tile sizes by one click, duplicating a tile
+
+Projects and dashboards made in 0.2.x to 0.4.x open as before.
+
 ## 0.4.1
 
 Fixes for numbers that could be wrong or stale:

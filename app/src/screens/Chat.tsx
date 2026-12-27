@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { call } from "../api/client";
 import type { Activity, Edit, PlanItem, TableRef, Turn } from "../api/types";
 import { getLang, has, t, tp } from "../i18n";
 import { formatMoney, formatSeconds } from "../lib/format";
 import { go, handleError, loadAnalysis, putAnalysis, putProject } from "../store/actions";
-import { getState, putTurn, set, useStore } from "../store/store";
+import { getState, putDashTurn, putTurn, set, useStore } from "../store/store";
 import { Icon, RefText } from "../ui/kit";
 import { Composer } from "./Composer";
 import { hide } from "../lib/panels";
@@ -13,6 +13,7 @@ import { ModelNeeded, startQuestion } from "./Home";
 const KIND_ICON: Record<Activity["kind"], string> = { query: "code", read: "eye", check: "clean", fix: "stale", write: "edit", wait: "clock", think: "find" };
 
 function updateTurn(analysis: string, turn: Turn) {
+  if (turn.dashboard) { putDashTurn(getState().project!.path, turn); return; }
   const a = getState().analyses[analysis];
   if (a) putAnalysis(putTurn(a, turn));
 }
@@ -98,14 +99,15 @@ export function TurnStop({ turn, cont }: { turn: Turn; cont: () => void }) {
   );
 }
 
-function TurnView({ turn, analysis, project, steers }: { turn: Turn; analysis: string; project: string; steers: string[] }) {
+/** boards, foot, onContinue — для разговора на дашборде: список изменений, отмена ответа и продолжение там же. */
+export function TurnView({ turn, analysis, project, steers, boards, foot, onContinue }: { turn: Turn; analysis: string; project: string; steers: string[]; boards?: ReactNode; foot?: ReactNode; onContinue?: () => void }) {
   const lang = getLang();
   const draft = useStore((s) => s.drafts[turn.id]);
   const [own, setOwn] = useState("");
   const answerQ = async (option: string, text?: string) => {
     try { updateTurn(analysis, await call("agent.answer", { project, turn: turn.id, option, text })); } catch (e) { handleError(e); }
   };
-  const cont = () => void startQuestion(`${t("chat.continuePrefix")} ${turn.text}`, turn.mode, analysis);
+  const cont = onContinue ?? (() => void startQuestion(`${t("chat.continuePrefix")} ${turn.text}`, turn.mode, analysis));
   const u = turn.usage;
   return (
     <div style={{ marginBottom: 24 }}>
@@ -119,12 +121,13 @@ function TurnView({ turn, analysis, project, steers }: { turn: Turn; analysis: s
             {a.status === "running" ? <Icon n="run" cls="spin" /> : a.status === "failed" ? <Icon n="blocked" cls="blocked" /> : <Icon n={KIND_ICON[a.kind]} />}
             <span>{a.title}</span><time>{formatSeconds(a.seconds, lang)}</time>
           </summary>
-          <div>{a.detail}{a.stepId && <> · <button className="lnk" onClick={() => go({ name: "analysis", id: analysis, step: a.stepId })}>{t("chat.toStep")}</button></>}</div>
+          <div>{a.detail}{a.stepId && analysis && <> · <button className="lnk" onClick={() => go({ name: "analysis", id: analysis, step: a.stepId })}>{t("chat.toStep")}</button></>}</div>
         </details>
       ))}
       {turn.status === "running" && (
         <p className="row mut" style={{ minHeight: 30 }} aria-live="polite"><Icon n="run" cls="spin" />{draft ?? t("chat.working")}</p>
       )}
+      {boards}
       {turn.edits.map((e) => <Diff key={e.id} edit={e} analysis={analysis} project={project} />)}
       {turn.question && (
         <div className="ask" role="group" aria-label={t("chat.question")}>
@@ -147,6 +150,7 @@ function TurnView({ turn, analysis, project, steers }: { turn: Turn; analysis: s
           {turn.answer.notDone.length > 0 && turn.status === "answered" && <p className="mut sm"><b>{t("chat.notDone")}</b> {turn.answer.notDone.join(" ")}</p>}
         </div>
       )}
+      {foot}
       {turn.status === "declined" && <p className="note blocked"><Icon n="blocked" /><span>{turn.reason}</span></p>}
       {(turn.status === "limit" || turn.status === "error") && <TurnStop turn={turn} cont={cont} />}
       {turn.status === "stopped" && (

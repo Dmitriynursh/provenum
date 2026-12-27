@@ -45,8 +45,8 @@ for (const lang of ["ru", "en"] as const) {
     // дашборд: числа сверху и в плитках
     await dashBtn.click();
     const side = side0;
-    await page.locator(".kp .n, .tile .n").first().waitFor({ timeout: 60_000 });
-    const dashN = page.locator(".kp .n, .tile .n");
+    await page.locator(".tile .n").first().waitFor({ timeout: 60_000 });
+    const dashN = page.locator(".tile .n");
     const total = Math.min(await dashN.count(), 12);
     expect(total).toBeGreaterThan(2);
     for (let i = 0; i < total; i++) {

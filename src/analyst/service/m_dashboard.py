@@ -10,6 +10,7 @@ from analyst.service import dashboards as dsh
 from analyst.service import exports as ex
 from analyst.service import projects as pj
 from analyst.service import sources as sv
+from analyst.service import tile_svc
 from analyst.service import views
 from analyst.service.errors import ServiceError
 from analyst.service.m_analysis import PARAM
@@ -19,7 +20,10 @@ from analyst.service.i18n import T
 
 TILE = obj({"id": str, "stepId": str, "analysisId": str, "title": str, "at": obj({"x": int, "y": int, "w": int, "h": int}),
             "params": map_of(str), "ignores": list_of(str)},
-           {"kind": enum("step", "title", "text"), "text": str, "view": opt(any_), "compare": opt(any_)})
+           {"kind": enum("step", "title", "text"), "text": str, "view": opt(any_), "compare": opt(any_), "page": str, "main": bool})
+PAGE = obj({"id": str, "title": str})
+PICK = obj({"source": str, "table": str, "date": opt(str), "grain": opt(enum(*build_svc.GRAINS)),
+            "measures": list_of(obj({"column": opt(str), "agg": enum(*tile_svc.AGGS)})), "dims": list_of(str)})
 FILTER = obj({"id": str, "label": str, "targets": list_of(obj({"source": str, "table": str, "column": str})), "values": list_of(any_)})
 WHAT = obj({}, {"analysis": str, "dashboard": str})
 
@@ -79,6 +83,18 @@ async def dashboard_build(ctx: Context, p: dict[str, Any]) -> Any:
     return {"dashboard": dsh.view(root, dash), "analysis": made["analysis"], "job": job}
 
 
+@rpc("dashboard.tile", obj({"project": str, "dashboard": str}, {"tile": str, "pick": PICK, "sql": str, "source": str, "title": str, "page": str, "type": enum(*tile_svc.TYPES)}), op=True)
+async def dashboard_tile(ctx: Context, p: dict[str, Any]) -> Any:
+    """Собрать плитку на дашборде, поменять её выбор, вид или запрос. Число считает следующий dashboard.refresh с этой плиткой."""
+    root = _root(p)
+    pj.require_trusted(ctx, root)
+    dash = dsh.load(root, p["dashboard"])
+    made = await tile_svc.save_tile(ctx, root, dash, p)
+    ctx.emit({"type": "dashboard.changed", "project": str(root), "dashboard": dash["id"]})
+    ctx.emit({"type": "project.changed", "project": str(root)})
+    return {**made, "dashboard": dsh.view(root, dsh.load(root, dash["id"]))}
+
+
 LIVE = obj({}, {"picks": list_of(obj({"tile": str, "column": str, "value": any_})),
                 "drill": map_of(obj({"grain": enum("quarter", "month", "week", "day"), "start": str, "end": str}))})
 
@@ -92,7 +108,7 @@ async def dashboard_get(ctx: Context, p: dict[str, Any]) -> Any:
     return dsh.view(root, dash, live_mod.build(root, dash, p.get("live")) if p.get("live") else None)
 
 
-@rpc("dashboard.save", obj({"project": str, "dashboard": str}, {"title": str, "params": list_of(PARAM), "tiles": list_of(TILE), "filters": list_of(FILTER)}), op=True)
+@rpc("dashboard.save", obj({"project": str, "dashboard": str}, {"title": str, "params": list_of(PARAM), "tiles": list_of(TILE), "filters": list_of(FILTER), "pages": list_of(PAGE), "layout": int, "known": list_of(str)}), op=True)
 async def dashboard_save(ctx: Context, p: dict[str, Any]) -> Any:
     root = _root(p)
     doc = dsh.load(root, p["dashboard"])
@@ -141,11 +157,11 @@ async def export_preview(ctx: Context, p: dict[str, Any]) -> Any:
     return ex.preview(ctx, root, p["what"], p["format"])
 
 
-@rpc("export.create", obj({"project": str, "what": WHAT, "format": enum("html", "xlsx"), "path": str, "includeHidden": bool}, {"charts": list_of(obj({"id": str, "svg": str}))}), op=True)
+@rpc("export.create", obj({"project": str, "what": WHAT, "format": enum("html", "xlsx"), "path": str, "includeHidden": bool}, {"charts": list_of(obj({"id": str, "svg": str})), "style": enum("signal", "night", "polosa")}), op=True)
 async def export_create(ctx: Context, p: dict[str, Any]) -> Any:
     root = _root(p)
     pj.require_trusted(ctx, root)
-    return {"path": ex.create(ctx, root, p["what"], p["format"], p["path"], p["includeHidden"], p.get("charts"))}
+    return {"path": ex.create(ctx, root, p["what"], p["format"], p["path"], p["includeHidden"], p.get("charts"), p.get("style") or "signal")}
 
 
 # --- фильтры (0.4.0) ----------------------------------------------------------------------------------------------------------

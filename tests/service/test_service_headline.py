@@ -72,11 +72,11 @@ def test_text_size_is_stored_validated_and_old_settings_still_read(svc, tmp_path
         svc.op("app.settings", {"textSize": "huge"})
     assert e.value.code == "bad_request"
     svc.op("app.settings", {"language": "en"})
-    assert svc.call("app.info")["settings"] == {"language": "en", "theme": "system", "textSize": "larger"}
+    assert svc.call("app.info")["settings"] == {"language": "en", "theme": "system", "textSize": "larger", "style": "signal", "followDark": True, "zoom": 100}
     settings = tmp_path / "appdata" / "settings.json"
     path = next(p for p in tmp_path.rglob("settings.json"))
     path.write_text(json.dumps({"language": "ru", "theme": "dark"}), encoding="utf-8")  # настройки прежней версии без поля
-    assert svc.call("app.info")["settings"] == {"language": "ru", "theme": "dark", "textSize": "normal"}
+    assert svc.call("app.info")["settings"] == {"language": "ru", "theme": "dark", "textSize": "normal", "style": "night", "followDark": False, "zoom": 100}
     del settings
 
 
