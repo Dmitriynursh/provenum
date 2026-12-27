@@ -18,7 +18,7 @@ from analyst.service import i18n
 from analyst.service.i18n import T
 from analyst.text.templates import PROJECT_NOTES
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 FORMAT = 1
 PROJECT_ORDER = ("format", "id", "name", "timezone", "demo", "sources", "limits")
 DEFAULT_LIMITS = {"query_seconds": 60, "rows": 1_000_000, "turn_money": "0.5", "month_money": "20"}

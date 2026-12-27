@@ -62,7 +62,7 @@ from analyst.contracts import (
 from analyst.models.base import JournaledGateway, ModelError
 from analyst.models.recorded import RecordedGateway, reply_to_dict, usage_to_dict
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 MAX_LOOP_BLOCKS = 3
 # Правила хода, которые менялись между версиями; номер пишется в журнал (`versions.rules`), воспроизведение берёт тот, что в записи.
 # 1 — токены хода считают весь вход вместе с кэшем, отклонённые ответы повторяются до пределов; 2 — только новые токены (вход минус кэш плюс выход),

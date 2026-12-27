@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -121,6 +122,19 @@ def _value_check(proj: exp.Expression) -> tuple[str, exp.Expression] | None:
     return None
 
 
+_ENDLESS = object()
+
+
+def _key_value(one: Any, name: str, tz: str) -> Any:
+    """Значение ключа группы с настоящим типом. Время с поясом напрямую не читается (нет базы поясов, см. `columns`): берём его со смещением."""
+    if not colsvc._is_tz_ts(one.column(name)):  # noqa: SLF001
+        return one.column(name)[0].as_py()
+    text = colsvc.iso_column(one.column(name), tz)[0]
+    if text is None:
+        return None
+    return _ENDLESS if text.endswith("infinity") else datetime.fromisoformat(text)
+
+
 def _num(v: Any) -> Decimal | None:
     try:
         return Decimal(str(v))
@@ -144,21 +158,45 @@ async def _run(ctx: Context, root: Path, pdoc: dict[str, Any], run: dict[str, An
         ex.release(res.ref)
 
 
-def _tables(tree: exp.Select, dialect: str) -> list[tuple[str, exp.Table]]:
-    """(псевдоним, таблица) каждого чтения: настоящие таблицы и простые подзапросы над одной таблицей."""
-    out: list[tuple[str, exp.Table]] = []
+def _outputs(sel: exp.Select, alias: str) -> dict[str, str] | None:
+    """Что отдаёт простой подзапрос: имя колонки -> колонка того, что он читает; None — всё как есть (`*`). Посчитанные колонки не называются:
+    из чего они получены, а значит и нет ли там скрытого, здесь не доказать."""
+    out: dict[str, str] = {}
+    star = False
+    for p in sel.expressions:
+        node = p.this if isinstance(p, exp.Alias) else p
+        if isinstance(node, exp.Star) or (isinstance(node, exp.Column) and isinstance(node.this, exp.Star)):
+            star = True
+            if (node if isinstance(node, exp.Star) else node.this).args.get("except_") or len(sel.expressions) > 1 or any(v for v in (node if isinstance(node, exp.Star) else node.this).args.values()):
+                raise No("s_rows_why_subquery")  # звёздочка с исключениями или рядом с другими колонками
+        elif isinstance(node, exp.Column) and (not node.table or node.table.lower() == alias.lower()):
+            out[p.alias_or_name] = node.name
+    return None if star else out
+
+
+def _tables(tree: exp.Select, dialect: str) -> list[tuple[str, exp.Table, dict[str, str] | None]]:
+    """(псевдоним, таблица, колонки) каждого чтения: настоящие таблицы и простые подзапросы над одной таблицей.
+    Колонки подзапроса — имя наружу -> имя в таблице; None — таблица читается как есть."""
+    out: list[tuple[str, exp.Table, dict[str, str] | None]] = []
     frm = _arg(tree, "from")
     for src in [frm.this if frm is not None else None, *[j.this for j in tree.args.get("joins") or []]]:
         node = src
         alias = src.alias_or_name if src is not None else ""
+        names: dict[str, str] | None = None
         while isinstance(node, exp.Subquery):
             node = node.this
             if not isinstance(node, exp.Select) or not _simple(node) or _arg(node, "from") is None:
                 raise No("s_rows_why_subquery")
+            if node.args.get("joins"):
+                raise No("s_rows_why_subquery")
+            inner = _outputs(node, _arg(node, "from").this.alias_or_name)
+            if inner is not None:
+                low = {k.lower(): v for k, v in inner.items()}
+                names = inner if names is None else {k: low[v.lower()] for k, v in names.items() if v.lower() in low}
             node = _arg(node, "from").this
         if not isinstance(node, exp.Table):
             raise No("s_rows_why_subquery")
-        out.append((alias, node))
+        out.append((alias, node, names))
     return out
 
 
@@ -204,7 +242,7 @@ async def rows_behind(ctx: Context, root: Path, ref: str, column: str, row: int,
         chain = run.get("chain")
         if chain:
             steps |= {s["name"].lower() for s in an.load(root, chain["analysis"])["steps"]}
-        if local and any(t.name.lower() in steps for _, t in sources):
+        if local and any(t.name.lower() in steps for _, t, _n in sources):
             raise No("s_rows_why_step")
     except No as e:
         raise _refuse(e) from None
@@ -214,7 +252,9 @@ async def rows_behind(ctx: Context, root: Path, ref: str, column: str, row: int,
     conds: list[exp.Expression] = []
     for i, (g, idx) in enumerate(keys, 1):
         out_name = names[idx]
-        value = table.column(out_name)[row].as_py()
+        value = _key_value(table.slice(row, 1), out_name, colsvc.run_tz(root, run))
+        if value is _ENDLESS:
+            raise _refuse(No("s_rows_why_key"))
         if value is None:
             conds.append(exp.Is(this=g.copy(), expression=exp.Null()))
         else:
@@ -227,15 +267,17 @@ async def rows_behind(ctx: Context, root: Path, ref: str, column: str, row: int,
     cat = await learn_svc.catalog(ctx, root, pdoc, run["sourceId"], whole=True)
     low = {k.lower(): t for k, t in cat.items()}
     shown: list[tuple[str, str, str]] = []  # (псевдоним, колонка, имя в ответе)
-    for alias, t in sources:
+    for alias, t, renamed in sources:
         key = f"main.{t.name.lower()}" if local else (f"{t.args['db'].name.lower()}.{t.name.lower()}" if t.args.get("db") else None)
         info = low.get(key) if key else next((v for k, v in low.items() if k.endswith("." + t.name.lower()) and k.startswith("public.")), None)
         if info is None:
             raise _refuse(No("s_rows_why_nocat"))
         tkey = info.name.lower().removeprefix("main.")
-        for c in info.columns:
-            if c.readable and (run["sourceId"].lower(), tkey, c.name.lower()) not in hidden:
-                shown.append((alias, c.name, c.name if len(sources) == 1 else f"{alias}.{c.name}"))
+        allowed = {c.name.lower(): c.name for c in info.columns if c.readable and (run["sourceId"].lower(), tkey, c.name.lower()) not in hidden}
+        # у подзапроса свои имена колонок: скрытость проверяется по настоящей колонке таблицы, а не по имени наружу
+        for outer in (renamed if renamed is not None else allowed.values()):
+            if (renamed[outer] if renamed is not None else outer).lower() in allowed:
+                shown.append((alias, outer, outer if len(sources) == 1 else f"{alias}.{outer}"))
     if len(shown) > MAX_COLUMNS:
         refs = {(c.table.lower() or sources[0][0].lower(), c.name.lower()) for c in tree.find_all(exp.Column)} if len(sources) > 1 else {("", c.name.lower()) for c in tree.find_all(exp.Column)}
         shown = [s for s in shown if (s[0].lower() if len(sources) > 1 else "", s[1].lower()) in refs][:MAX_COLUMNS]

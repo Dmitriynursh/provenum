@@ -48,6 +48,11 @@ export function switchType(chart: Chart, type: ChartType, cols: ResultColumn[]):
   if (type === "map") { const g = findLatLon(cols); if (g.lat && g.lon) { next.lat = g.lat; next.lon = g.lon; } else if (x[0]) next.place = x[0].name; next.y = mapValue(next, cols); }
   if (type === "pivot") { next.rows = x[0] ? [x[0].name] : []; next.cols = x[1] ? [x[1].name] : []; next.y = y.slice(0, 1); delete next.x; }
   if (type === "number") { next.y = y.slice(0, 1); delete next.x; }
+  if (ZERO_BASED.includes(type) && next.look && (Number(next.look.yMin ?? 0) > 0 || Number(next.look.yMax ?? 0) < 0)) { // граница, верная для линии, у столбцов не принимается
+    next.look = { ...next.look };
+    if (Number(next.look.yMin ?? 0) > 0) delete next.look.yMin;
+    if (Number(next.look.yMax ?? 0) < 0) delete next.look.yMax;
+  }
   if (type !== "bar" && type !== "stacked" && next.look?.horizontal) next.look = { ...next.look, horizontal: undefined };
   return next;
 }

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.1
+
+Fixes for numbers that could be wrong or stale:
+
+- After "Refresh", tiles with a click selection or a drill-down are recalculated instead of keeping the old numbers
+- A click on a chart split into series now selects the value that was clicked
+- A pivot cell and a map no longer add up different currencies, or averages; the reason is written instead
+- A waterfall that goes below zero is drawn correctly
+- Order by value, "Show no more than" and "Other" use all rows, not the first 200
+- A filter is no longer applied to a query that counts rows without a match: that number used to become zero
+
+Other fixes:
+
+- "Show rows" works for time with a time zone and for subqueries with some of the columns, and never shows a hidden column under another name
+- The dashed line of the previous period is drawn again
+- One outdated tile setting no longer prevents saving the whole dashboard
+- Axis limits, goals, rules and a plan can be typed in without errors; "horizontal bars" can be turned off
+- Going back to an earlier click selection no longer leaves old numbers
+
 ## 0.4.0
 
 First public release.

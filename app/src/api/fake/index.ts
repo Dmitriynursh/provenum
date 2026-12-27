@@ -73,13 +73,13 @@ export class FakeCore {
   }
   diagText(): string {
     const lines = [
-      '{"t":"2026-12-27T09:00:00Z","v":"0.4.0-fake","event":"start","startMs":1840,"state":"ok"}',
+      '{"t":"2026-12-27T09:00:00Z","v":"0.4.1-fake","event":"start","startMs":1840,"state":"ok"}',
       '{"t":"2026-12-27T09:01:12Z","cmd":"source.tables","ms":212,"queries":2,"queryMs":180,"tables":5}',
       '{"t":"2026-12-27T09:02:40Z","cmd":"table.list","ms":96,"queries":1,"queryMs":60,"tables":3000}',
       '{"t":"2026-12-27T09:05:03Z","cmd":"table.rows","ms":41,"code":"no_access","class":"PgPrivilege","where":"core.tables"}',
       ...this.diag.map((x) => JSON.stringify({ t: new Date().toISOString(), client: x })),
     ];
-    return `Отчёт о работе программы\nВерсия 0.4.0-fake\n\n${lines.join("\n")}`;
+    return `Отчёт о работе программы\nВерсия 0.4.1-fake\n\n${lines.join("\n")}`;
   }
   addBig(ps: PState): Source {
     const s: Source & { demo?: string } = { id: "sbig", name: "Большое хранилище", kind: "postgres", status: "ready", statusText: "Только чтение", level: 2, tables: 3000, hidden: [], dataUntil: "2026-11-30", limits: { seconds: 60, rows: 1_000_000 }, readOnly: "yes", warnings: [], favorites: [], access: { readable: bigCatalog().filter((x) => x.access).length, total: 3000 }, pg: { host: "big.local", port: 5432, database: "big", user: "analyst_ro", ssl: "prefer" }, demo: "big" };
@@ -92,7 +92,7 @@ export class FakeCore {
     if (!p) return fail(err("project_missing", "Проект не найден", { hint: "Возможно, папку переместили." }));
     return p;
   }
-  info(): AppInfo { return { version: "0.4.0-fake", settings: this.settings, projects: [...this.projects.values()].filter((p) => !this.forgotten.has(p.path)).map((p) => p.card), model: this.model }; }
+  info(): AppInfo { return { version: "0.4.1-fake", settings: this.settings, projects: [...this.projects.values()].filter((p) => !this.forgotten.has(p.path)).map((p) => p.card), model: this.model }; }
   nextJob() { const id = `job-${++this.seq}`; this.jobs.set(id, { cancelled: false }); return id; }
 
   async handle(method: Method, p: { opId?: string }): Promise<unknown> {

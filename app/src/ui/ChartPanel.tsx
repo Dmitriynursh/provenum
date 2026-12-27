@@ -37,11 +37,41 @@ function Swatches({ name, value, auto, onPick }: { name: string; value: ColorKey
   );
 }
 
+/** Готовое десятичное число строкой; недописанное («-», «5.», пусто) — null. */
+export const asNumber = (s: string): string | null => { const v = s.replace(/[\s\u00a0\u202f]/g, "").replace(",", "."); return /^-?\d+(\.\d+)?$/.test(v) ? v : null; };
+
+/**
+ * Поле числа с черновиком: наружу уходит только верное значение (служба недописанное не принимает и отвергла бы всё сохранение),
+ * а введённое остаётся в поле с объяснением. `problem` — чем число не годится; когда мешавшая граница изменилась, черновик досылается сам.
+ */
+function NumField({ value, onValue, problem, empty, label, id, placeholder }: { value: string; onValue: (v: string) => void; problem?: (v: string) => string | null; empty?: boolean; label?: string; id?: string; placeholder?: string }) {
+  const [text, setText] = useState<string | null>(null); // только то, что пока нельзя отправить; null — показываем сохранённое
+  const seen = useRef(value);
+  const check = (s: string): string | null => { if (s.trim() === "") return empty ? null : t("ed.why.number"); const n = asNumber(s); return n === null ? t("ed.why.number") : problem?.(n) ?? null; };
+  const type = (s: string) => {
+    if (check(s)) { setText(s); return; }
+    setText(null);
+    const v = s.trim() === "" ? "" : asNumber(s)!;
+    if (v !== value) onValue(v);
+  };
+  const bad = text !== null ? check(text) : null;
+  useEffect(() => {
+    if (seen.current !== value) { seen.current = value; setText(null); } // значение сменили снаружи («Отменить»): черновик больше не нужен
+    else if (text !== null && !bad) type(text);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  const err = `${useId()}-err`;
+  return (<>
+    <input id={id} className="inp" inputMode="decimal" aria-label={label} aria-invalid={bad ? true : undefined} aria-describedby={bad ? err : undefined} placeholder={placeholder} value={text ?? value}
+      onChange={(e) => type(e.target.value)} />
+    {bad && <p className="cf-why" id={err} role="note">{bad}</p>}
+  </>);
+}
+
 const setLook = (c: Chart, patch: Partial<Look>): Chart => {
   const look: Look = { ...c.look, ...patch };
   for (const k of Object.keys(look) as (keyof Look)[]) if (look[k] === undefined || look[k] === "" || (k === "colors" && Object.keys(look.colors ?? {}).length === 0)) delete look[k];
   const next: Chart = { ...c, look };
-  if (isPlainLook(look)) delete next.look;
+  if (isPlainLook(look) && look.horizontal !== false) delete next.look; // «не горизонтально» — это выбор: без вида одиночные столбцы ложатся набок
   return next;
 };
 const setFmt = (c: Chart, patch: Partial<NumberFormat>): Chart => {
@@ -54,10 +84,13 @@ const setFmt = (c: Chart, patch: Partial<NumberFormat>): Chart => {
  * Панель настройки графика. Один компонент для шага анализа и для плитки дашборда: что показывать, как оформить, как писать числа,
  * какая цель. Каждое изменение сразу уходит наружу (onChange) и видно на графике; «Отменить» возвращает прежнее.
  */
-export function ChartPanel({ heading, chart, columns, seriesValues, scope, canReset, onReset, onChange, onClose, compare, onCompare, compareWhy, planOptions }: {
+export function ChartPanel({ heading, chart, columns, seriesValues, scope, canReset, onReset, onChange, onClose, compare: saved, onCompare: saveCompare, compareWhy, planOptions }: {
   heading: string; chart: Chart; columns: ResultColumn[]; seriesValues: string[]; scope: "step" | "tile"; canReset?: boolean; onReset?: () => void; onChange: Setter; onClose?: () => void;
   compare?: Compare | null; onCompare?: (c: Compare | null) => void; compareWhy?: string | null; planOptions?: PlanStep[]; // сравнение хранится у плитки, а не у графика
 }) {
+  const [planAsk, setPlanAsk] = useState(false); // «план» выбран, но числа ещё нет: сохранять нечего
+  const compare: Compare | null | undefined = planAsk ? { with: "plan", plan: { value: "" } } : saved;
+  const onCompare = saveCompare && ((c: Compare | null) => { const blank = c?.with === "plan" && !!c.plan && "value" in c.plan && c.plan.value === ""; setPlanAsk(blank); if (!blank) saveCompare(c); });
   const uid = useId();
   const id = (n: string) => `${uid}-${n}`;
   const r = resolveColumns(chart, columns);
@@ -76,10 +109,11 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
   const colorNames = type === "pie" || type === "funnel" ? seriesValues : r.series >= 0 ? seriesValues : [...chart.y, ...(chart.lines ?? [])];
   const auto: Record<string, ColorKey> = type === "funnel" ? Object.fromEntries(colorNames.map((n) => [n, "c1"])) : assignColors(colorNames, look.colors, r.series < 0 && type !== "pie" ? colorNames[0] : undefined);
   const minV = look.yMin ?? "", maxV = look.yMax ?? "";
-  const minBad = av.zero && minV !== "" && Number(minV) > 0, maxBad = av.zero && maxV !== "" && Number(maxV) < 0;
+  const badMin = (v: string) => (av.zero && Number(v) > 0 ? t("ed.why.yMinZero") : maxV !== "" && Number(v) >= Number(maxV) ? t("ed.why.minMax") : null);
+  const badMax = (v: string) => (av.zero && Number(v) < 0 ? t("ed.why.yMaxZero") : minV !== "" && Number(v) <= Number(minV) ? t("ed.why.minMax") : null);
   const fmt = look.format ?? {};
   const rules: ColorRule[] = look.rules ?? [];
-  const setRule = (i: number, patch: Partial<ColorRule>) => apply(setLook(chart, { rules: rules.map((q, k) => (k === i ? { ...q, ...patch } : q)) }));
+  const setRule = (i: number, patch: Partial<ColorRule>) => apply(setLook(cur.current, { rules: (cur.current.look?.rules ?? []).map((q, k) => { if (k !== i) return q; const n = { ...q, ...patch }; if (n.to === undefined) delete n.to; return n; }) }));
   const why = (a: { ok: boolean; why?: string }) => (a.ok ? undefined : t(`ed.why.${a.why}` as never));
   const geo = type === "map";
 
@@ -176,10 +210,10 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
           {!["pie", "funnel", "map", "heat"].includes(type) && (<>
             <Row label={t("ed.xTitle")} id={id("xt")}><input id={id("xt")} className="inp" maxLength={60} value={look.xTitle ?? ""} onChange={(e) => apply(setLook(chart, { xTitle: e.target.value }))} /></Row>
             <Row label={t("ed.yTitle")} id={id("yt")}><input id={id("yt")} className="inp" maxLength={60} value={look.yTitle ?? ""} onChange={(e) => apply(setLook(chart, { yTitle: e.target.value }))} /></Row>
-            <Row label={t("ed.yMin")} id={id("ymin")} why={minBad ? t("ed.why.yMinZero") : av.zero ? t("ed.hint.zero") : t("ed.hint.noZero")}>
-              <input id={id("ymin")} className="inp" inputMode="decimal" aria-invalid={minBad || undefined} value={minV} placeholder={t("ed.axis.auto")} onChange={(e) => apply(setLook(chart, { yMin: e.target.value.replace(",", ".") }))} /></Row>
-            <Row label={t("ed.yMax")} id={id("ymax")} why={maxBad ? t("ed.why.yMaxZero") : undefined}>
-              <input id={id("ymax")} className="inp" inputMode="decimal" aria-invalid={maxBad || undefined} value={maxV} placeholder={t("ed.axis.auto")} onChange={(e) => apply(setLook(chart, { yMax: e.target.value.replace(",", ".") }))} /></Row>
+            <Row label={t("ed.yMin")} id={id("ymin")} why={av.zero ? t("ed.hint.zero") : t("ed.hint.noZero")}>
+              <NumField id={id("ymin")} empty value={minV} problem={badMin} placeholder={t("ed.axis.auto")} onValue={(v) => apply(setLook(cur.current, { yMin: v }))} /></Row>
+            <Row label={t("ed.yMax")} id={id("ymax")}>
+              <NumField id={id("ymax")} empty value={maxV} problem={badMax} placeholder={t("ed.axis.auto")} onValue={(v) => apply(setLook(cur.current, { yMax: v }))} /></Row>
           </>)}
           {colorNames.length > 0 && !["map", "heat"].includes(type) && (
             <Row label={t("ed.colors")}>
@@ -235,7 +269,7 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
                 </Row>
               ) : (
                 <Row label={t("ed.cmp.planValue")} id={id("pv2")} why={t("ed.cmp.planHint")}>
-                  <input id={id("pv2")} className="inp" inputMode="decimal" value={compare.plan && "value" in compare.plan ? compare.plan.value : ""} onChange={(e) => onCompare({ with: "plan", plan: { value: e.target.value.replace(",", ".") } })} />
+                  <NumField id={id("pv2")} value={compare.plan && "value" in compare.plan ? compare.plan.value : ""} onValue={(v) => onCompare({ with: "plan", plan: { value: v } })} />
                 </Row>
               )}
             </>
@@ -245,8 +279,8 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
       )}
       <Group title={t("ed.g.goal")} open={!!look.goal || rules.length > 0 || !!look.shade}>
         {type !== "pie" && type !== "map" && type !== "funnel" && type !== "heat" && type !== "histogram" && type !== "pivot" && (<>
-          <Row label={t("ed.goal.value")} id={id("g")}><input id={id("g")} className="inp" inputMode="decimal" value={look.goal?.value ?? ""} onChange={(e) => { const v = e.target.value.replace(",", "."); apply(setLook(chart, { goal: v ? { value: v, label: look.goal?.label } : undefined })); }} /></Row>
-          {look.goal && <Row label={t("ed.goal.label")} id={id("gl")}><input id={id("gl")} className="inp" maxLength={40} value={look.goal.label ?? ""} onChange={(e) => apply(setLook(chart, { goal: { value: look.goal!.value, label: e.target.value || undefined } }))} /></Row>}
+          <Row label={t("ed.goal.value")} id={id("g")}><NumField id={id("g")} empty value={look.goal?.value ?? ""} onValue={(v) => { const g = cur.current.look?.goal; apply(setLook(cur.current, { goal: v ? { value: v, ...(g?.label ? { label: g.label } : {}) } : undefined })); }} /></Row>
+          {look.goal && <Row label={t("ed.goal.label")} id={id("gl")}><input id={id("gl")} className="inp" maxLength={40} value={look.goal.label ?? ""} onChange={(e) => apply(setLook(chart, { goal: { value: look.goal!.value, ...(e.target.value ? { label: e.target.value } : {}) } }))} /></Row>}
         </>)}
         {(type === "heat" || type === "pivot" || type === "bar" || type === "number") && (
           <>
@@ -254,9 +288,9 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
               {rules.map((q, i) => (
                 <div key={i} className="cf-rule" role="group" aria-label={t("ed.rule.n", { n: i + 1 })}>
                   <select className="inp" aria-label={t("ed.rule.column")} value={q.column} onChange={(e) => setRule(i, { column: e.target.value })}>{numeric.map((n) => <option key={n}>{n}</option>)}</select>
-                  <select className="inp" aria-label={t("ed.rule.op")} value={q.op} onChange={(e) => setRule(i, { op: e.target.value as ColorRule["op"], to: e.target.value === "between" ? q.to ?? "" : undefined })}>{(["gt", "gte", "lt", "lte", "between"] as const).map((o) => <option key={o} value={o}>{t(`ed.rule.${o}` as never)}</option>)}</select>
-                  <input className="inp" aria-label={t("ed.rule.value")} inputMode="decimal" value={q.value} onChange={(e) => setRule(i, { value: e.target.value.replace(",", ".") })} />
-                  {q.op === "between" && <input className="inp" aria-label={t("ed.rule.to")} inputMode="decimal" value={q.to ?? ""} onChange={(e) => setRule(i, { to: e.target.value.replace(",", ".") })} />}
+                  <select className="inp" aria-label={t("ed.rule.op")} value={q.op} onChange={(e) => setRule(i, { op: e.target.value as ColorRule["op"], to: e.target.value === "between" ? q.to ?? q.value : undefined })}>{(["gt", "gte", "lt", "lte", "between"] as const).map((o) => <option key={o} value={o}>{t(`ed.rule.${o}` as never)}</option>)}</select>
+                  <NumField label={t("ed.rule.value")} value={q.value} onValue={(v) => setRule(i, { value: v, ...(q.op === "between" && Number(q.to) < Number(v) ? { to: v } : {}) })} />
+                  {q.op === "between" && <NumField label={t("ed.rule.to")} value={q.to ?? ""} problem={(v) => (Number(v) < Number(q.value) ? t("ed.why.ruleTo") : null)} onValue={(v) => setRule(i, { to: v })} />}
                   <select className="inp" aria-label={t("ed.rule.tone")} value={q.tone} onChange={(e) => setRule(i, { tone: e.target.value as ColorRule["tone"] })}>{(["good", "warn", "bad", "accent"] as const).map((o) => <option key={o} value={o}>{t(`ed.tone.${o}` as never)}</option>)}</select>
                   <button className="ib" aria-label={t("ed.rule.remove", { n: i + 1 })} onClick={() => apply(setLook(chart, { rules: rules.filter((_, k) => k !== i) }))}><Icon n="x" /></button>
                 </div>

@@ -15,9 +15,11 @@ export interface ViewCtx {
   wf?: Waterfall | null; // waterfall: ответ службы
   worldReady?: boolean; // map: контуры зарегистрированы
   otherLabel?: string; // подпись строки «Прочее»
+  partial?: "loaded" | "truncated"; // строк больше, чем загружено; результат обрезан пределом источника: по части строк «первые N» и «Прочее» были бы неверны
 }
 
 export interface View {
+  refuse?: "map_units" | "map_not_additive" | "partial"; // график не нарисован: число на нём было бы неверным
   option: Record<string, unknown> | null; // null — нечего рисовать этим кодом (таблица, число)
   rows: Cell[][]; order: number[]; // показанные строки и их номера в результате
   notes: NoteKey[];
@@ -41,8 +43,17 @@ const NEW_TYPES = new Set(["combo", "funnel", "waterfall", "histogram", "map"]);
 /** Нужен ли новый путь: вид задан, вид из новых, либо порядок, предел или «Прочее» (их без этого пути не применить). */
 export const needsLook = (chart: Chart): boolean => !isPlainLook(chart.look) || NEW_TYPES.has(chart.type) || !!chart.limit || !!chart.other || (!!chart.sort && chart.sort !== "query");
 
+/** Графику нужны все строки результата: порядок, предел, «Прочее», доли круга и суммы по странам по части строк были бы неверны. */
+export function needsAllRows(chart: Chart): boolean {
+  if (chart.type === "pie" || chart.type === "map" || chart.type === "funnel") return true;
+  return (chart.type === "bar" || chart.type === "stacked") && (!!chart.limit || !!chart.other || normSort(chart.sort) !== "query");
+}
+
+/** Просят ли у графика порядок или «Прочее», для которых нужны все строки. */
+const ranks = (chart: Chart): boolean => ["bar", "stacked", "pie"].includes(chart.type) && (!!chart.other || normSort(chart.sort) !== "query");
+
 /** Строки после сортировки, предела и «Прочее». order — номера строк результата, по ним открывается паспорт. */
-export function arrangeRows(chart: Chart, columns: ResultColumn[], rows: Cell[][], ctx?: Pick<ViewCtx, "otherLabel">): { rows: Cell[][]; order: number[]; arranged: Arranged | null } {
+export function arrangeRows(chart: Chart, columns: ResultColumn[], rows: Cell[][], ctx?: Pick<ViewCtx, "otherLabel" | "partial">): { rows: Cell[][]; order: number[]; arranged: Arranged | null } {
   const r = resolveColumns(chart, columns);
   const yi = r.y[0];
   const listy = chart.type === "bar" || chart.type === "stacked" || chart.type === "pie";
@@ -53,8 +64,9 @@ export function arrangeRows(chart: Chart, columns: ResultColumn[], rows: Cell[][
   }
   const av = sortAvailability(chart, columns, r.x);
   const sort = normSort(chart.sort);
+  const part = !!ctx?.partial && ranks(chart); // порядок и остаток по части строк не считаем: оставляем порядок запроса
   const arranged = arrange(rows, {
-    x: r.x, y: yi, sort: av.value || (sort === "label" && av.label) ? sort : "query", limit: chart.limit, other: chart.other,
+    x: r.x, y: yi, sort: !part && (av.value || (sort === "label" && av.label)) ? sort : "query", limit: chart.limit, other: part ? undefined : chart.other,
     additive: !!columns[yi]?.additive, mixedUnits: mixedUnits(chart, columns), sortable: av.value || av.label,
   });
   const out = arranged.rows.slice(), order = arranged.order.slice();
@@ -350,36 +362,46 @@ function waterfallOption(chart: Chart, columns: ResultColumn[], wf: Waterfall, c
   const missing = false;
   const parts = wf.steps;
   const cats = [...wf.steps.map((s) => xl(s.label)), ...(total != null ? [chart.total || (lang === "ru" ? "Итого" : "Total")] : [])];
+  // столбец стоит между прежним и новым итогом. Ниже нуля он откладывается вниз от нуля (ось складывает плюс и минус раздельно),
+  // а при переходе через ноль состоит из двух частей: над нулём и под ним
+  const add = (v: number): number => +v.toPrecision(15); // 0,1 + 0,2 без хвоста двоичной дроби
   let run = 0;
   const base: number[] = [], up: (number | null)[] = [], down: (number | null)[] = [], tot: (number | null)[] = [];
+  const upN: (number | null)[] = [], downN: (number | null)[] = [], ext: number[] = [0];
   parts.forEach((_q, k) => {
-    const v = Number(vals[k]);
-    if (v >= 0) { base.push(run); up.push(v); down.push(null); } else { base.push(run + v); up.push(null); down.push(-v); }
+    const v = Number(vals[k]), a = run, b = add(run + v), lo = Math.min(a, b), hi = Math.max(a, b);
+    const cross = lo < 0 && hi > 0;
+    const main = cross ? hi : hi <= 0 && lo < 0 ? add(lo - hi) : add(hi - lo), rest = cross ? lo : null;
+    base.push(cross ? 0 : hi <= 0 ? hi : lo);
+    up.push(v >= 0 ? main : null); down.push(v < 0 ? main : null); upN.push(v >= 0 ? rest : null); downN.push(v < 0 ? rest : null);
     tot.push(null);
-    run += v;
+    ext.push(lo, hi);
+    run = b;
   });
-  if (total != null) { base.push(Math.min(0, Number(total))); up.push(null); down.push(null); tot.push(Math.abs(Number(total))); }
+  if (total != null) { base.push(0); up.push(null); down.push(null); upN.push(null); downN.push(null); tot.push(Number(total)); ext.push(Number(total)); }
   const fmtV = (v: string | null) => formatLook(v, unit, look.format?.scale || look.format?.decimals != null ? look.format : { ...look.format, scale: "auto", ...(ctx.width < 420 ? { decimals: 0 } : {}) }, lang); // подписи на столбцах короткие, полное число в подсказке
   const goodC = hexOf("c1", ctx.theme), badC = hexOf("c2", ctx.theme), totC = col.mut;
-  const lbl = (text: string) => ({ show: true, position: "top", color: col.ink, fontSize: 12, formatter: text });
+  const lbl = (text: string, below: boolean) => ({ show: true, position: below ? "bottom" : "top", color: col.ink, fontSize: 12, formatter: text });
   const lp = labelPlan(look.labels === "none" ? "none" : "all", cats.length, Math.max(120, ctx.width - 64), 66); // подписи столбцов не налезают друг на друга: что не помещается, остаётся в подсказке
   const thinned = look.labels !== "none" && lp.thinned;
-  const withLabels = (arr: (number | null)[], pick: (k: number) => string) => arr.map((v, k) => (v == null ? null : !lp.show[k] ? v : { value: v, label: lbl(pick(k)) }));
+  const round = (v: number) => ({ value: v, itemStyle: { borderRadius: v < 0 ? [0, 0, 3, 3] : [3, 3, 0, 0] } });
+  const withLabels = (arr: (number | null)[], pick: (k: number) => string) => arr.map((v, k) => (v == null ? null : !lp.show[k] ? round(v) : { ...round(v), label: lbl(pick(k), v < 0) }));
   const signed = (k: number) => { const v = vals[k]!; const f = fmtV(v.replace("-", "")); return (v.startsWith("-") ? "▼" : "▲") + f.short; }; // значок и число: знак виден и без цвета
-  const axis = planAxis("waterfall", look, [...base, ...up.map((v) => v ?? 0), ...tot.map((v) => v ?? 0)]);
-  const stackTop = base.map((b, k) => b + (up[k] ?? 0) + (down[k] ?? 0) + (tot[k] ?? 0));
+  const axis = planAxis("waterfall", look, ext);
   return {
     color: PALETTE[ctx.theme], textStyle: { color: col.mut, fontFamily: FONT }, animation: false, aria: { enabled: true, label: { enabled: false } },
     grid: { ...gridBox, top: 34, bottom: look.xTitle ? 46 : 28 },
     tooltip: { ...tooltipBase(col), formatter: (ps: { dataIndex: number }[]) => { const i = ps[0]!.dataIndex; const isTot = total != null && i === cats.length - 1; const f = isTot ? fmtV(total) : formatLook(vals[i], unit, { ...look.format, scale: "none", decimals: undefined }, lang); return `${cats[i]}<br/>${isTot ? f.full : (vals[i]!.startsWith("-") ? "−" : "+") + formatLook(vals[i]!.replace("-", ""), unit, { ...look.format, scale: "none", decimals: undefined }, lang).full}${f.unit ? " " + f.unit : ""}`; } },
     xAxis: { ...emptyAxisOnlyCat(col, cats), name: look.xTitle, nameLocation: "middle", nameGap: 26 },
-    yAxis: { ...valueAxisFrom([...base, ...stackTop, 0], [], col, unit, look.format, lang, axis), name: look.yTitle, nameTextStyle: { color: col.mut, align: "left" } },
+    yAxis: { ...valueAxisFrom(ext, [], col, unit, look.format, lang, axis), name: look.yTitle, nameTextStyle: { color: col.mut, align: "left" } },
     series: [
       { type: "bar", stack: "w", silent: true, itemStyle: { color: "transparent" }, emphasis: { disabled: true }, data: base },
       { name: lang === "ru" ? "Рост" : "Increase", type: "bar", stack: "w", color: goodC, itemStyle: { color: goodC, borderRadius: [3, 3, 0, 0] }, data: withLabels(up, (k) => signed(k)) },
       { name: lang === "ru" ? "Снижение" : "Decrease", type: "bar", stack: "w", color: badC, itemStyle: { color: badC, borderRadius: [3, 3, 0, 0] }, data: withLabels(down, (k) => signed(k)) },
       { name: lang === "ru" ? "Итого" : "Total", type: "bar", stack: "w", color: totC, itemStyle: { color: totC, borderRadius: [3, 3, 0, 0] }, data: withLabels(tot, () => fmtV(total).short),
         ...(look.goal && toDecimal(look.goal.value) ? { markLine: { silent: true, symbol: "none", lineStyle: { color: col.ink, type: "dashed" }, label: { formatter: look.goal.label || look.goal.value, color: col.ink }, data: [{ yAxis: Number(look.goal.value) }] } } : {}) },
+      ...(upN.some((v) => v != null) ? [{ name: lang === "ru" ? "Рост" : "Increase", type: "bar", stack: "w", color: goodC, itemStyle: { color: goodC }, data: upN }] : []),
+      ...(downN.some((v) => v != null) ? [{ name: lang === "ru" ? "Снижение" : "Decrease", type: "bar", stack: "w", color: badC, itemStyle: { color: badC }, data: downN }] : []),
     ],
     _wf: { sum, total, mismatch, computed, missing, thinned, truncated: wf.truncated, more: wf.more, note: wf.note },
   } as Record<string, unknown>;
@@ -425,9 +447,15 @@ function histogramOption(chart: Chart, columns: ResultColumn[], col: Colors, lan
 /** Размер карты по меньшей стороне плитки с её пропорциями (контуры примерно 1,95 : 1): растянуть по ширине нельзя. */
 const mapSize = (ctx: ViewCtx): number => Math.round(Math.min(ctx.width, (ctx.height ?? ctx.width / 2) * 1.95));
 
+/** Колонки валюты или единицы: по знаниям, а если знаний нет — текстовые с говорящим названием (как в сводной у службы). */
+const unitColumns = (columns: ResultColumn[]): number[] => {
+  const known = columns.some((c) => c.unitKey !== undefined);
+  return columns.flatMap((c, i) => ((known ? c.unitKey === true : !isNumericType(c.type) && /currency|валют|^curr$|^units?$|unit_?of_?meas|measure_?unit|^uom$|^единиц|^ед_?изм/i.test(c.name)) ? [i] : []));
+};
+
 // --- map --------------------------------------------------------------------------------
 
-function mapOption(chart: Chart, columns: ResultColumn[], rows: Cell[][], col: Colors, lang: Lang, ctx: ViewCtx, unknown: string[]) {
+function mapOption(chart: Chart, columns: ResultColumn[], rows: Cell[][], col: Colors, lang: Lang, ctx: ViewCtx, unknown: string[]): Record<string, unknown> | { refuse: NonNullable<View["refuse"]> } {
   const look = chart.look ?? {};
   const idx = (n?: string) => (n ? columns.findIndex((c) => c.name === n) : -1);
   const pi = idx(chart.place), lat = idx(chart.lat), lon = idx(chart.lon);
@@ -435,6 +463,11 @@ function mapOption(chart: Chart, columns: ResultColumn[], rows: Cell[][], col: C
   const asked = r.y[0] ?? -1; // сохранённый раньше график мог взять величиной саму широту: такой размер кружка ничего не значит
   const yi = asked >= 0 && asked !== lat && asked !== lon ? asked : columns.findIndex((c, i) => isNumericType(c.type) && i !== pi && i !== lat && i !== lon);
   const unit = yi >= 0 ? columns[yi]?.unit ?? null : null;
+  if (yi >= 0 && unitColumns(columns).some((k) => k !== yi && new Set(rows.map((row) => String(row[k] ?? ""))).size > 1)) return { refuse: "map_units" }; // тенге и доллары на одной шкале ничего не значат
+  if (pi >= 0 && yi >= 0 && !columns[yi]!.additive) {
+    const seen = new Set<string>();
+    for (const row of rows) { const a = findCountry(row[pi])?.atlas; if (!a || row[yi] == null) continue; if (seen.has(a)) return { refuse: "map_not_additive" }; seen.add(a); } // средние двух строк одной страны не складываем
+  }
   const accent = hexOf("c1", ctx.theme);
   const land = ctx.theme === "light" ? "#e9eaee" : "#2a2d35";
   const common = { color: PALETTE[ctx.theme], textStyle: { color: col.mut, fontFamily: FONT }, animation: false, aria: { enabled: true, label: { enabled: false } } };
@@ -470,6 +503,42 @@ function mapOption(chart: Chart, columns: ResultColumn[], rows: Cell[][], col: C
   } as Record<string, unknown>;
 }
 
+// --- щелчок по графику ----
+
+const labelsX = (chart: Chart, columns: ResultColumn[], rows: Cell[][], lang: Lang): string[] => { const l = makeLabeler(columns, rows, resolveColumns(chart, columns).x, lang); return rows.map((row) => l(row[resolveColumns(chart, columns).x])); };
+
+/** Место значения x на оси графика: при разбивке на ряды у оси категории, а не строки. −1 — такого значения на графике нет. */
+export function categoryOf(chart: Chart, columns: ResultColumn[], rows: Cell[][], value: Cell, lang: Lang): number {
+  const r = resolveColumns(chart, columns);
+  if (r.series < 0 || chart.type === "pie") return rows.findIndex((row) => row[r.x] === value);
+  if (unitSplit(chart, columns, rows)) return [...new Set(rows.map((row) => row[r.x]))].indexOf(value);
+  return [...new Set(labelsX(chart, columns, rows, lang))].indexOf(makeLabeler(columns, rows, r.x, lang)(value));
+}
+
+/** По какой строке и какой колонке щёлкнули. null — это не число результата (линия прошлого периода, пустое место, вид без щелчка). */
+export function pointAt(chart: Chart, columns: ResultColumn[], rows: Cell[][], q: { dataIndex?: number; seriesName?: string }, lang: Lang): { row: number; column: number } | null {
+  const i = q.dataIndex;
+  if (i == null || ["map", "funnel", "histogram", "waterfall"].includes(chart.type)) return null;
+  const r = resolveColumns(chart, columns);
+  const y0 = r.y[0] ?? 0;
+  if (chart.type === "pie" || chart.type === "scatter") return rows[i] ? { row: i, column: y0 } : null;
+  if (r.series >= 0 && chart.type !== "combo") {
+    const sp = unitSplit(chart, columns, rows);
+    let row = -1;
+    if (sp) {
+      const x = [...new Set(rows.map((k) => k[r.x]))][i];
+      row = x === undefined ? -1 : rows.findIndex((k) => k[r.x] === x && String(k[r.series] ?? "") === q.seriesName);
+    } else {
+      const xs = labelsX(chart, columns, rows, lang), sl = makeLabeler(columns, rows, r.series, lang), cat = [...new Set(xs)][i];
+      row = cat === undefined ? -1 : rows.findIndex((k, n) => xs[n] === cat && sl(k[r.series]) === q.seriesName);
+    }
+    return row >= 0 ? { row, column: y0 } : null;
+  }
+  const drawn = chart.type === "combo" ? [...chart.y, ...(chart.lines ?? [])].map((n) => columns.findIndex((c) => c.name === n)).filter((k) => k >= 0) : r.y;
+  const column = drawn.find((k) => columns[k]!.name === q.seriesName);
+  return column === undefined || !rows[i] ? null : { row: i, column };
+}
+
 // --- вход ---------------------------------------------------------------------------------
 
 /** Единая сборка: описание графика, показанные строки, обязательные пометки. null в option — этот код ничего не рисует (число, таблица). */
@@ -480,7 +549,8 @@ export function buildView(chart: Chart, columns: ResultColumn[], rows: Cell[][],
   const view: View = { option: null, rows: a.rows, order: a.order, notes: [], hidden: a.arranged?.hidden ?? 0, other: a.arranged?.other ?? null, otherWhy: a.arranged?.otherWhy, goal };
   const th = { thinned: false };
   const axisOut = { plan: planAxis(chart.type, chart.look, []) };
-  const finish = (): View => { view.notes = lookNotes({ axis: axisOut.plan, thinned: th.thinned, hidden: view.hidden, otherWhy: view.otherWhy }); return view; };
+  const finish = (): View => { view.notes = lookNotes({ axis: axisOut.plan, thinned: th.thinned, hidden: view.hidden, otherWhy: view.otherWhy, partial: !!ctx.partial && (ranks(chart) || chart.type === "pie" || chart.type === "map") }); return view; };
+  if (ctx.partial === "loaded" && (chart.type === "pie" || chart.type === "map")) { view.refuse = "partial"; view.hidden = 0; return view; } // доли и суммы по части строк неверны
   switch (chart.type) {
     case "combo": {
       const o = comboOption(chart, columns, a.rows, col, lang, ctx, view.notes, axisOut);
@@ -496,7 +566,7 @@ export function buildView(chart: Chart, columns: ResultColumn[], rows: Cell[][],
       return finish();
     }
     case "histogram": view.option = histogramOption(chart, columns, col, lang, ctx); if (ctx.bins) view.binsNote = { truncated: ctx.bins.truncated, nulls: ctx.bins.nulls }; return finish();
-    case "map": { const unknown: string[] = []; view.option = mapOption(chart, columns, a.rows, col, lang, ctx, unknown); view.unknownPlaces = unknown; return finish(); }
+    case "map": { const unknown: string[] = []; const o = mapOption(chart, columns, a.rows, col, lang, ctx, unknown); if ("refuse" in o) view.refuse = o.refuse as View["refuse"]; else view.option = o; view.unknownPlaces = unknown; return finish(); }
     default: {
       if (chart.type === "table" || chart.type === "number" || chart.type === "heat" || chart.type === "pivot") return view;
       const sp = unitSplit(chart, columns, rows);

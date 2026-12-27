@@ -48,6 +48,7 @@ class Rewritten:
     problems: dict[str, str] = field(default_factory=dict)  # id фильтра -> ключ причины
     conds: dict[str, list[Cond]] = field(default_factory=dict)
     owners: dict[str, Cond] = field(default_factory=dict)  # имя параметра -> условие, которому он принадлежит
+    optional: dict[str, Any] = field(default_factory=dict)  # id фильтра -> какие колонки результата зависят от «пустой» стороны соединения (Optional_)
 
 
 # --- хранение ---------------------------------------------------------------------------------------------------------------
@@ -241,6 +242,113 @@ def _risky(scope: Scope, uses: dict[int, list[tuple[exp.Expression, Scope]]], de
     return False
 
 
+@dataclass(frozen=True)
+class Optional_:
+    """Колонки, которые внешнее соединение может заполнить пустыми: псевдонимы источника и имена (None — любая его колонка).
+    `counted` — имена, посчитанные из таких колонок: у строки без пары в них 0 или пусто."""
+
+    aliases: frozenset[str] | set[str]
+    names: frozenset[str] | set[str] | None
+    counted: frozenset[str] | set[str] = frozenset()
+
+    def has(self, col: exp.Expression) -> bool:
+        return isinstance(col, exp.Column) and (not col.table or col.table.lower() in self.aliases) and (self.names is None or col.name.lower() in self.names)
+
+    def inside(self, node: exp.Expression) -> bool:
+        return any(self.has(c) for c in node.find_all(exp.Column))
+
+    def total(self, node: exp.Expression) -> bool:
+        """В выражении есть величина, посчитанная по таким колонкам: агрегат или уже посчитанная колонка вложенного запроса."""
+        if any(self.inside(a) for a in node.find_all(exp.AggFunc)):
+            return True
+        return any(self.has(c) and c.name.lower() in self.counted for c in node.find_all(exp.Column))
+
+
+def _tests_missing(part: exp.Expression, opt: Optional_, totals: bool) -> bool:
+    """Выражение отличает строку без пары: `is null`, `coalesce` в условии, `count(*)` вместе с `count(колонка)`; `totals` — и сравнение итога с нулём."""
+    for n in part.find_all(exp.Is, exp.NullSafeEQ, exp.NullSafeNEQ):
+        if (isinstance(n.expression, exp.Null) or isinstance(n.this, exp.Null)) and opt.inside(n):
+            return True
+    conds = [i.this for i in part.find_all(exp.If)] + [f.expression for f in part.find_all(exp.Filter)]
+    if isinstance(part, exp.Where | exp.Having):
+        conds.append(part.this)
+    if any(opt.inside(c) for cond in conds if cond is not None for c in cond.find_all(exp.Coalesce)):
+        return True
+    counts = list(part.find_all(exp.Count))
+    if len(counts) > 1 and any(opt.inside(c) for c in counts) and any(not opt.inside(c) for c in counts):
+        return True  # «всех минус с парой»
+    if totals:
+        for n in part.find_all(exp.EQ, exp.LT, exp.LTE, exp.GT, exp.GTE, exp.NEQ, exp.In, exp.Between):
+            if not opt.total(n):
+                continue
+            if isinstance(n, exp.GT | exp.GTE) and opt.total(n.this) and isinstance(n.expression, exp.Literal) and (isinstance(n, exp.GT) or n.expression.name.strip("0.") != ""):
+                continue  # «больше стольких-то»: строка без пары сюда и так не попадает
+            return True
+    return False
+
+
+def _seeks_missing(sel: exp.Expression, opt: Optional_, uses: dict[int, list[tuple[exp.Expression, Scope]]], depth: int = 0) -> tuple[bool, Optional_]:
+    """(ищет ли запрос строки без пары здесь или выше, какие колонки верхнего запроса зависят от такой стороны)."""
+    if depth > 10:
+        return True, opt
+    if isinstance(sel, exp.Select):
+        nested = depth > 0 or bool(opt.counted)
+        parts = [(p, nested) for p in sel.expressions] + [(sel.args[k], True) for k in ("having", "qualify") if sel.args.get(k)]
+        parts += [(sel.args["where"], nested)] if sel.args.get("where") else []
+        parts += [(j.args["on"], nested) for j in sel.args.get("joins") or [] if j.args.get("on") is not None]
+        if any(_tests_missing(p, opt, t) for p, t in parts):
+            return True, opt
+        names: set[str] | None = set()
+        counted: set[str] = set()
+        for p in sel.expressions:
+            if isinstance(p, exp.Star) or (isinstance(p, exp.Column) and isinstance(p.this, exp.Star)):
+                names = None
+                counted |= set(opt.counted)
+            elif opt.inside(p):
+                if names is not None:
+                    names.add(p.alias_or_name.lower())
+                if opt.total(p):
+                    counted.add(p.alias_or_name.lower())
+    else:  # объединение: колонки сопоставляются по месту, поэтому считаем зависимой любую
+        names, counted = None, set(opt.counted)
+    top = Optional_(frozenset(), names, frozenset(counted))
+    if names is not None and not names:
+        return False, top
+    for node, outer in uses.get(id(sel), []):
+        if node is outer.expression:
+            bad, top = _seeks_missing(outer.expression, Optional_(frozenset(), None, frozenset(counted)), uses, depth + 1)
+        else:
+            holder = node.parent if isinstance(node.parent, exp.Subquery) and not isinstance(node, exp.Table | exp.Subquery) else node  # псевдоним стоит у скобок
+            bad, top = _seeks_missing(outer.expression, Optional_(frozenset({(holder.alias_or_name or "").lower()}), names, frozenset(counted)), uses, depth + 1)
+        if bad:
+            return True, top
+    return False, top
+
+
+def step_seeks_missing(sql: str, dialect: str, name: str, opt: Optional_) -> tuple[bool, Optional_]:
+    """То же для следующего шага, который читает результат шага `name` как таблицу. Не разобралось — считаем, что ищет."""
+    text = PARAM_RE.sub(lambda m: f"'{PARAM_PREFIX}{m.group(1)}{PARAM_SUFFIX}'", sql)
+    try:
+        tree = parse_one(text, read=dialect)
+        if isinstance(tree, exp.Subquery):
+            tree = tree.unnest()
+        scopes = traverse_scope(tree)
+        uses = _uses(scopes)
+        names: set[str] | None = set()
+        counted: set[str] = set()
+        for sc in scopes:
+            for src in sc.sources.values():
+                if isinstance(src, exp.Table) and src.name.lower() == name and src.args.get("db") is None:
+                    bad, top = _seeks_missing(sc.expression, Optional_(frozenset({(src.alias_or_name or "").lower()}), opt.names, opt.counted or frozenset({""})), uses)
+                    if bad:
+                        return True, top
+                    names = None if names is None or top.names is None else names | set(top.names)
+                    counted |= set(top.counted)
+        return False, Optional_(frozenset(), names, frozenset(counted))
+    except Exception:  # noqa: BLE001
+        return True, opt
+
+
 def _outer_problem(node: exp.Table, mine: list[Cond], sel: exp.Expression, scope: Scope, uses: dict[int, list[tuple[exp.Expression, Scope]]]) -> str | None:
     """Ключ причины отказа для чтения таблицы под внешним соединением, отрицанием и т. п.; None — условие можно ставить."""
     if _negated(node):
@@ -249,17 +357,8 @@ def _outer_problem(node: exp.Table, mine: list[Cond], sel: exp.Expression, scope
     if nullable:
         if any(None in c.values for c in mine):
             return "s_flt_why_unsure"  # «нет пары» и «пустое значение» не различить
-        alias = (node.alias_or_name or "").lower()
-        parts: list[exp.Expression] = []
-        if isinstance(sel, exp.Select):
-            if sel.args.get("where"):
-                parts.append(sel.args["where"])
-            parts += [j.args["on"] for j in sel.args.get("joins") or [] if j.args.get("on") is not None]
-        for part in parts:
-            for is_ in part.find_all(exp.Is):
-                col = is_.this
-                if isinstance(is_.expression, exp.Null) and isinstance(col, exp.Column) and (not col.table or col.table.lower() == alias):
-                    return "s_flt_why_unsure"  # поиск строк без пары
+        if _seeks_missing(sel, Optional_({(node.alias_or_name or "").lower()}, None), uses)[0]:
+            return "s_flt_why_unsure"  # запрос ищет или считает строки без пары: условие убрало бы именно их
     if _risky(scope, uses):
         return "s_flt_why_unsure"
     return None
@@ -308,6 +407,7 @@ def rewrite(sql: str, dialect: str, conds: list[Cond], steps: set[str], columns_
         res.sql = sql
         res.params = {}
         res.hits = {}
+        res.optional = {}
         return res
 
     names: list[str] = []
@@ -374,6 +474,10 @@ def rewrite(sql: str, dialect: str, conds: list[Cond], steps: set[str], columns_
                 block[c.fid] = bad
         elif _nullable(node):
             outer[id(node)] = sel
+            _bad, top = _seeks_missing(sel, Optional_({(node.alias_or_name or "").lower()}, None), uses)
+            for c in mine:
+                was = res.optional.get(c.fid)
+                res.optional[c.fid] = top if was is None else Optional_(frozenset(), None if was.names is None or top.names is None else set(was.names) | set(top.names), set(was.counted) | set(top.counted))
     if block:
         res.problems.update(block)
         mine_ids = set(block)

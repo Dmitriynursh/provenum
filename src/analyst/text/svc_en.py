@@ -740,6 +740,7 @@ CATALOG: dict[str, str] = {
     's_cmp_month_12': 'December',
     's_pv_hidden': 'The column "{column}" is hidden: its values are not given out.',
     's_pv_shape': 'Pivot: at least one row column is needed, columns do not repeat, the value is a separate column.',
+    's_pv_units': 'One pivot cell would add up different units or currencies. Add to rows or columns: {columns}.',
     's_pv_dups': 'One pivot cell has several result rows and the value is not additive (not a sum or a row count): there is nothing honest to show.',
     's_pv_why_more': 'No totals: not all rows or columns are shown.',
     's_pv_why_truncated': 'No totals: the result is truncated and does not hold all rows.',

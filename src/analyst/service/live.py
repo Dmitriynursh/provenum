@@ -315,14 +315,15 @@ def live_key(fp: str) -> tuple[str, str]:
     return LIVE, f"c_{fp}"
 
 
-def trim(root: Path, keep: int = KEEP) -> None:
-    """Временных результатов не больше `keep`: старые удаляются вместе с файлами данных."""
+def trim(root: Path, keep: int = KEEP, fresh: set[str] | None = None) -> None:
+    """Временных результатов не больше `keep`: старые удаляются вместе с файлами данных. `fresh` — то, что посчитано или понадобилось сейчас: не удаляется."""
     base = root / ".local" / "runs" / LIVE
     if not base.is_dir():
         return
     files = sorted(base.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
     for p in files[keep:]:
-        _drop(root, p)
+        if p.stem not in (fresh or ()):
+            _drop(root, p)
 
 
 def _drop(root: Path, p: Path) -> None:

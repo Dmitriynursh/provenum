@@ -209,6 +209,21 @@ def plan_for(root: Path, dash: dict[str, Any], adoc: dict[str, Any], chain: list
                             problems.setdefault(fid, "s_flt_why_unsure")
                     elif not dfilter.top_groups(dsql, an.step_dialect(d)):
                         todo.append(d["id"])
+    for sid, r in per.items():  # строки без пары: следующий шаг может считать именно их, условие их уже убрало бы
+        for fid, opt0 in r.optional.items():
+            todo2, seen2 = [(sid, opt0)], {sid}
+            while todo2 and fid not in problems:
+                cid, opt = todo2.pop()
+                if opt.names is not None and not opt.names:
+                    continue
+                for d in chain:
+                    if cid in g.get(d["id"], ()) and d["id"] not in seen2:
+                        seen2.add(d["id"])
+                        bad, nxt = dfilter.step_seeks_missing(step_sql(root, adoc, d, variant), an.step_dialect(d), by_id[cid]["name"].lower(), opt)
+                        if bad:
+                            problems.setdefault(fid, "s_flt_why_unsure")
+                            break
+                        todo2.append((d["id"], nxt))
     if any(f not in problems for r in per.values() for f in r.hits) is False or any(f in problems for r in per.values() for f in r.hits):
         per = run(set(problems))
     found = {fid: why for r in per.values() for fid, why in r.problems.items()}
@@ -493,6 +508,15 @@ def _text_tile(t: dict[str, Any], kind: str, at: dict[str, Any]) -> dict[str, An
     return {"id": t["id"], "kind": kind, "title": (t.get("title") or "").strip() or t["id"], "text": text, "at": {k: at[k] for k in ("x", "y", "w", "h")}}
 
 
+def _same_view(old: Any, new: Any) -> bool:
+    """Вид плитки не меняли: окно присылает его таким, каким получило (`look.read_chart`)."""
+    from analyst.service import look
+
+    if old is None or new is None:
+        return old is None and new is None
+    return bool(new == old or new == look.read_chart(old))
+
+
 def apply_save(root: Path, dash: dict[str, Any], p: dict[str, Any]) -> None:
     if "title" in p:
         if not p["title"].strip():
@@ -514,6 +538,7 @@ def apply_save(root: Path, dash: dict[str, Any], p: dict[str, Any]) -> None:
     if "tiles" in p:
         seen: set[str] = set()
         tiles = []
+        stored = {x["id"]: x for x in dash["tiles"]}
         for t in p["tiles"]:
             if t["id"] in seen:
                 raise ServiceError("bad_request", T("s_dashboards_009", id=t['id']))
@@ -527,7 +552,16 @@ def apply_save(root: Path, dash: dict[str, Any], p: dict[str, Any]) -> None:
                 continue
             tile = {"id": t["id"], "analysis": t["analysisId"], "step": t["stepId"], "title": t["title"], "at": {k: at[k] for k in ("x", "y", "w", "h")},
                     "params": dict(t.get("params") or {}), "ignores": []}
-            adoc, step = _step_of(root, tile)
+            old = stored.get(t["id"])
+            old = old if old and is_step(old) and (old.get("analysis"), old.get("step")) == (tile["analysis"], tile["step"]) else None
+            try:
+                adoc, step = _step_of(root, tile)
+            except ServiceError:
+                if old is None:
+                    raise
+                # шага больше нет, плитка об этом говорит сама: перенести соседнюю или убрать эту всё равно можно
+                tiles.append({**old, "title": tile["title"], "at": tile["at"]})
+                continue
             if not tile["params"]:
                 chain, _ = chain_steps(root, adoc, step)
                 tile["params"] = default_binding(dash, chain_used(root, adoc, chain))
@@ -535,17 +569,24 @@ def apply_save(root: Path, dash: dict[str, Any], p: dict[str, Any]) -> None:
                 if dash_param not in dash["params"]:
                     raise ServiceError("bad_param", T("s_dashboards_011", dash_param=dash_param))
             tile["ignores"] = [n for n in dash["params"] if n not in set(tile["params"].values())]
-            if t.get("view") is not None:
+            # строго проверяется только то, что меняют сейчас: прежняя настройка могла устареть сама (удалён план, стала известна единица)
+            same_view = old is not None and _same_view(old.get("view"), t.get("view"))
+            same_cmp = old is not None and (old.get("compare") or None) == (t.get("compare") or None)
+            if same_view and old and old.get("view") is not None:
+                tile["view"] = old["view"]
+            elif t.get("view") is not None:
                 from analyst.service import look
 
                 chain, _ = chain_steps(root, adoc, step)
                 run0 = an.read_run(root, adoc["id"], step["id"])
                 tile["view"] = look.check_chart(t["view"], (run0 or {}).get("columns"))
-            if t.get("compare") is not None:
+            if same_cmp and same_view and old and old.get("compare"):
+                tile["compare"] = old["compare"]
+            elif t.get("compare") is not None:
                 from analyst.service import compare as cmp
                 from analyst.service import look as lk
 
-                tile["compare"] = cmp.check_compare(root, t["compare"])
+                tile["compare"] = old["compare"] if same_cmp and old else cmp.check_compare(root, t["compare"])
                 shown = tile.get("view") or step.get("chart") or {}
                 if lk.read_chart(shown).get("type") not in ("number", "line"):
                     raise ServiceError("bad_request", T("s_cmp_kind", id=t["id"]))
@@ -656,6 +697,7 @@ async def refresh(ctx: Context, root: Path, did: str, progress: Any, live_req: d
         from analyst.service import presets
 
         dash = presets.recount(ctx, root, dash)  # быстрые периоды пересчитываются только кнопкой «Обновить»
+        live_mod.cleanup(root)  # временные числа посчитаны по прежним данным: после «Обновить» щелчок и провал считаются заново
     tiles = [t for t in dash["tiles"] if only is None or t["id"] in only]
     lv = live_mod.build(root, dash, live_req) if live_req else None
     computed: set[str] = set()
@@ -681,6 +723,8 @@ async def refresh(ctx: Context, root: Path, did: str, progress: Any, live_req: d
             write_json_atomic(_marker(root, did, tile["id"]).with_suffix(".err.json"), {"error": err.to_rpc(), "at": now()})
         ctx.emit({"type": "dashboard.changed", "project": str(root), "dashboard": did})
     if lv is not None:
-        live_mod.trim(root)
+        live_mod.trim(root, keep=max(live_mod.KEEP, len(computed) * 2), fresh={live_mod.live_key(fp)[1] for fp in computed})
+    elif only is None:
+        live_mod.cleanup(root)  # пока шло обновление, временный вид мог посчитаться по ещё не обновлённым шагам
     progress(len(tiles), len(tiles), T("s_dashboards_013"))
     ctx.emit({"type": "dashboard.changed", "project": str(root), "dashboard": did})

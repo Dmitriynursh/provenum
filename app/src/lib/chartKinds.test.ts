@@ -120,7 +120,7 @@ describe("buildView", () => {
     expect(buildView({ type: "histogram", y: ["сумма"] }, hc, [], LIGHT, "ru", ctx).option).toBeNull();
   });
   it("map: нераспознанные места перечислены, значения по стране складываются", () => {
-    const mc = [c("страна", "text"), c("продажи", "decimal", "₸")];
+    const mc = [c("страна", "text"), c("продажи", "decimal", "₸", { additive: true })];
     const v = buildView({ type: "map", place: "страна", y: ["продажи"] }, mc, [["Казахстан", "10"], ["KZ", "5"], ["Атлантида", "1"], ["Germany", "2"]], LIGHT, "ru", ctx);
     const d = (v.option!.series as { data: { name: string; value: number }[] }[])[0]!.data;
     expect(d.find((x) => x.name === "Kazakhstan")!.value).toBe(15);

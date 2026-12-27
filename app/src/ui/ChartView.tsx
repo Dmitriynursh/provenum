@@ -1,12 +1,12 @@
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef, useState } from "react";
-import { resultPage } from "../api/pages";
+import { MAX_CHART_ROWS, loadRows } from "../lib/allRows";
 import { call, toRpcError } from "../api/client";
 import type { Bins, Cell, Chart, Comparison, ResultInfo, RpcError, State, Waterfall } from "../api/types";
 import { getLang, t } from "../i18n";
 import { blueShades, isBars, makeLabeler, mixedUnits, resolveColumns, rowCap } from "../lib/chartOption";
-import { type View, buildView } from "../lib/chartKinds";
+import { type View, buildView, categoryOf, needsAllRows, pointAt } from "../lib/chartKinds";
 import { useKinds } from "../lib/echartsUse";
 import { colorHex, formatLook, goalInfo, ruleFor } from "../lib/look";
 import { loadWorld } from "../lib/worldMap";
@@ -36,7 +36,7 @@ export function currentTheme(): "light" | "dark" {
   return matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light";
 }
 
-/** Строки результата для графика: первая страница. */
+/** Строки результата для графика: первые `limit`, большие числа — несколькими страницами. */
 export function useRows(project: string, result: ResultInfo | null, limit = 200, preview?: Cell[][]) {
   const [rows, setRows] = useState<Cell[][] | null>(preview ?? null);
   const [index, setIndex] = useState<number[] | null>(null);
@@ -47,7 +47,7 @@ export function useRows(project: string, result: ResultInfo | null, limit = 200,
     if (preview) { setRows(preview); return; }
     let dead = false;
     setErr(null);
-    resultPage({ project, ref: result.ref, offset: 0, limit })
+    loadRows(project, result.ref, limit)
       .then((r) => { if (!dead) { setRows(r.rows); setIndex(r.index); } })
       .catch((e) => { if (!dead) setErr(toRpcError(e)); });
     return () => { dead = true; };
@@ -118,19 +118,17 @@ function EChart({ chart, result, view, rows, state, height, point, theme }: { ch
   }, []);
   const r = resolveColumns(chart, result.columns);
   const pointOf = (p: unknown, ev?: MouseEvent): Point | null => {
-    const q = p as { dataIndex?: number; name?: string };
-    const i = q.dataIndex;
-    if (i == null || chart.type === "map" || chart.type === "funnel" || chart.type === "histogram" || chart.type === "waterfall") return null;
-    const a = view.order[i];
-    if (a == null) return null;
-    const xv = rows[i]?.[r.x] ?? null;
-    const yc = result.columns[r.y[0] ?? 0]!.name;
-    return { row: a, column: yc, xColumn: result.columns[r.x]!.name, xValue: xv, label: String(q.name ?? xv ?? ""), value: rows[i]?.[r.y[0] ?? 0] ?? null, ...(ev ? { at: { x: ev.clientX, y: ev.clientY } } : {}) };
+    const q = p as { dataIndex?: number; name?: string; seriesName?: string };
+    const hit = pointAt(chart, result.columns, rows, q, lang);
+    const a = hit ? view.order[hit.row] : null;
+    if (!hit || a == null) return null;
+    const xv = rows[hit.row]?.[r.x] ?? null;
+    return { row: a, column: result.columns[hit.column]!.name, xColumn: result.columns[r.x]!.name, xValue: xv, label: String(q.name ?? xv ?? ""), value: rows[hit.row]?.[hit.column] ?? null, ...(ev ? { at: { x: ev.clientX, y: ev.clientY } } : {}) };
   };
   useEffect(() => {
     const c = inst.current!;
     if (!view.option) return;
-    const opt = point?.picked ? markPicked(view.option, rows, r.x, point.picked, result.columns[r.x]?.name ?? "") : view.option;
+    const opt = point?.picked ? markPicked(view.option, categoryOf(chart, result.columns, rows, point.picked.value, lang), point.picked.column === result.columns[r.x]?.name) : view.option;
     c.setOption(opt as never, true);
     c.off("click"); c.off("contextmenu");
     c.on("click", (p: unknown) => {
@@ -150,10 +148,8 @@ function EChart({ chart, result, view, rows, state, height, point, theme }: { ch
 }
 
 /** Выбранное значение: у столбцов остальные бледнее, у линии — вертикальная черта. */
-function markPicked(option: Record<string, unknown>, rows: Cell[][], xi: number, picked: { column: string; value: Cell }, xName: string): Record<string, unknown> {
-  if (picked.column !== xName) return option;
-  const at = rows.findIndex((row) => row[xi] === picked.value);
-  if (at < 0) return option;
+function markPicked(option: Record<string, unknown>, at: number, mine: boolean): Record<string, unknown> {
+  if (!mine || at < 0) return option;
   const series = (option.series as Record<string, unknown>[] | undefined)?.map((s) => {
     if (s.type !== "bar" || !Array.isArray(s.data)) return s;
     return { ...s, data: (s.data as unknown[]).map((v, i) => (i === at || v == null ? v : { ...(typeof v === "object" ? (v as object) : { value: v }), itemStyle: { opacity: 0.35, borderRadius: [3, 3, 0, 0] } })) };
@@ -256,10 +252,10 @@ function Heat({ chart, result, rows, index, state }: { chart: Chart; result: Res
 }
 
 /** Линия прошлого периода (пунктиром, серым) по местам нынешнего: значения даёт служба, окно их не считает. */
-function addPrevious(view: View, c: Chart, compare: Comparison | undefined, xi: number, lang: "ru" | "en", mut: string): void {
+export function addPrevious(view: View, c: Chart, compare: Comparison | undefined, xi: number, lang: "ru" | "en", mut: string): void {
   const pts = compare?.points;
   const opt = view.option as { series?: Record<string, unknown>[]; legend?: unknown; tooltip?: Record<string, unknown>; grid?: { bottom?: number } } | null;
-  if (!pts || !opt?.series || (c.type !== "line" && c.type !== "area") || view.split || compare!.reason) return;
+  if (!pts || !opt?.series || (c.type !== "line" && c.type !== "area") || view.split || view.unitSplit || c.series) return; // reason при готовых точках — пояснение службы, а не отказ; у рядов по значениям мест на оси меньше, чем строк
   const at = new Map(pts.map((p) => [String(p.x), p.y]));
   const data = view.rows.map((row) => { const v = at.get(String(row[xi])); return v == null || v === "" ? null : Number(v); });
   if (data.every((v) => v == null)) return;
@@ -289,6 +285,7 @@ const noteText = (n: View["notes"][number]): string => {
     case "other_why": return t(n.why === "units" ? "ed.note.otherUnits" : "ed.note.otherNotAdditive");
     case "units_split": return t("ed.units.split");
     case "units_hidden": return t("ed.units.hidden", { n: n.n ?? 0 });
+    case "partial_rows": return t("ed.note.partialRows");
   }
 };
 
@@ -297,7 +294,8 @@ const Warn = ({ children }: { children: React.ReactNode }) => <p className="warn
 export function ChartView({ chart, result, project, state, rows, onRerun, height, compact, maxRows, span, point, compare }: { chart: Chart | undefined; result: ResultInfo; project: string; state: State | "stale"; rows?: Cell[][] | null; onRerun?: () => void; height?: number; compact?: boolean; maxRows?: number; span?: Span; point?: PointApi; compare?: Comparison }) {
   const c: Chart = chart ?? { type: "table", y: [] };
   const noRows = c.type === "table" || c.type === "histogram" || c.type === "pivot" || c.type === "waterfall";
-  const own = useRows(project, noRows || rows ? null : result);
+  const all = needsAllRows(c);
+  const own = useRows(project, noRows || rows ? null : result, all ? MAX_CHART_ROWS : 200);
   const data = rows ?? own.rows;
   const { bins, err: binsErr } = useBins(project, result, c);
   const { wf: wfData, err: wfErr } = useWaterfall(project, result, c);
@@ -357,7 +355,7 @@ export function ChartView({ chart, result, project, state, rows, onRerun, height
   const cap = rowCap(c, result.columns, maxRows);
   const listy = c.type === "bar" || c.type === "stacked" || c.type === "pie";
   const sourceRows = listy ? rowsIn : rowsIn.slice(0, c.limit ? Infinity : cap);
-  const view = buildView(c, result.columns, sourceRows, col0, lang, { theme, width, height: fit, incompleteFor, bins, wf: wfData, otherLabel: t("ed.other") });
+  const view = buildView(c, result.columns, sourceRows, col0, lang, { theme, width, height: fit, incompleteFor, bins, wf: wfData, otherLabel: t("ed.other"), partial: rowsIn.length < result.rows ? "loaded" : result.truncated ? "truncated" : undefined });
   addPrevious(view, c, compare, ry.x, lang, col0.mut);
   let shown = view.rows, order = view.order, cut = 0;
   // компактный список столбцов ограничен высотой плитки: остальное счётчиком, а не молча
@@ -380,7 +378,7 @@ export function ChartView({ chart, result, project, state, rows, onRerun, height
       {mixed && c.type !== "combo" && !view.unitSplit && <p className="note warning" role="note" style={{ marginTop: 0, marginBottom: 8, fontSize: compact ? 12.5 : undefined }}><Icon n="warning" /><span>{t("chart.mixed")}</span></p>}
       {unitWord && !skip && <p className="mut sm" style={{ margin: compact ? "0 4px 2px" : "0 6px 4px" }}>{t("chart.unit", { unit: unitWord })}</p>}
       {single ? <Bars chart={c} result={result} rows={shown} order={order} state={state} compact={compact} incomplete={incomplete} point={point} theme={theme} />
-        : view.option ? <EChart chart={c} result={result} view={view} rows={shown} state={state} height={chartH} point={point} theme={theme} /> : null}
+        : view.option ? <EChart chart={c} result={result} view={view} rows={shown} state={state} height={chartH} point={point} theme={theme} /> : view.refuse ? <Warn>{t(`ed.refuse.${view.refuse}` as never)}</Warn> : null}
       {wf?.mismatch != null && <Warn>{t("ed.wf.mismatch", { sum: formatLook(wf.sum, yUnit, undefined, lang).full, total: formatLook(wf.total, yUnit, undefined, lang).full, diff: formatLook(wf.mismatch, yUnit, undefined, lang).full })}</Warn>}
       {wf && wf.mismatch == null && !wf.computed && !wf.truncated && <p className="mut sm" role="note">{t("ed.wf.ok")}</p>}
       {wf?.computed && <p className="mut sm" role="note">{t("ed.wf.computed")}</p>}
@@ -389,11 +387,11 @@ export function ChartView({ chart, result, project, state, rows, onRerun, height
       {view.binsNote?.truncated && <Warn>{t("ed.bins.truncated")}</Warn>}
       {view.binsNote && view.binsNote.nulls > 0 && <p className="mut sm" role="note">{t("ed.bins.nulls", { n: view.binsNote.nulls })}</p>}
       {view.unknownPlaces && view.unknownPlaces.length > 0 && <Warn>{t("ed.map.unknown", { list: view.unknownPlaces.slice(0, 12).join(", ") + (view.unknownPlaces.length > 12 ? ` … +${view.unknownPlaces.length - 12}` : "") })}</Warn>}
-      {c.type === "map" && <p className="mut sm" role="note">{t("ed.map.note")}</p>}
+      {c.type === "map" && !view.refuse && <p className="mut sm" role="note">{t("ed.map.note")}</p>}
       {view.split && <p className="mut sm" role="note" title={t(view.splitWhy === "scale" ? "ed.combo.splitScale" : "ed.combo.split")}>{t(view.splitWhy === "scale" ? "ed.combo.scaleShort" : "ed.combo.unitsShort")}</p>}
       {view.notes.map((n) => <Warn key={n.key + (n.n ?? "")}>{noteText(n)}</Warn>)}
       {incNote && <Warn>{incNote}</Warn>}
-      {note && !view.notes.some((n) => n.key === "more_hidden") && <p className={`mut sm ${compact ? "" : "mt"}`} style={compact ? { padding: "2px 6px" } : undefined}>{note}</p>}
+      {note && !view.refuse && !view.notes.some((n) => n.key === "more_hidden") && <p className={`mut sm ${compact ? "" : "mt"}`} style={compact ? { padding: "2px 6px" } : undefined}>{note}</p>}
     </div>
   );
 }

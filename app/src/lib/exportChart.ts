@@ -59,7 +59,10 @@ function forFile(svg: string): string {
       .replace(/(\sid="|url\(#)/g, (m) => m + own));
 }
 
-export interface ExportOpts { bins?: Bins | null; wf?: import("../api/types").Waterfall | null; truncated?: boolean }
+export interface ExportOpts { bins?: Bins | null; wf?: import("../api/types").Waterfall | null; truncated?: boolean; total?: number }
+
+/** Показаны не все строки результата: порядок и «Прочее» по части не считаем, а о пропущенных строках пишем в рисунке. */
+const partOf = (rows: Cell[][], opts?: ExportOpts): "loaded" | "truncated" | undefined => (opts?.total != null && rows.length < opts.total ? "loaded" : opts?.truncated ? "truncated" : undefined);
 
 /** Длинная пометка переносится по словам: в рисунке текст сам не переносится и обрезался бы краем. */
 export function wrap(notes: string[], max: number): string[] {
@@ -84,7 +87,7 @@ function viewNotes(view: View, lang: Lang, yUnit: string | null | undefined): st
   if (view.binsNote?.truncated) out.push(t("ed.bins.truncated"));
   if (view.binsNote && view.binsNote.nulls > 0) out.push(t("ed.bins.nulls", { n: view.binsNote.nulls }));
   if (view.unknownPlaces?.length) out.push(t("ed.map.unknown", { list: view.unknownPlaces.slice(0, 12).join(", ") }));
-  for (const n of view.notes) out.push(n.key === "axis_not_zero" ? t("ed.note.axisNotZero") : n.key === "axis_clipped" ? t("ed.note.axisClipped") : n.key === "axis_rejected" ? t("ed.note.axisRejected") : n.key === "labels_thinned" ? t("ed.note.labelsThinned") : n.key === "more_hidden" ? t("ed.note.moreHidden", { n: n.n ?? 0 }) : n.key === "units_split" ? t("ed.units.split") : n.key === "units_hidden" ? t("ed.units.hidden", { n: n.n ?? 0 }) : t(n.why === "units" ? "ed.note.otherUnits" : "ed.note.otherNotAdditive"));
+  for (const n of view.notes) out.push(n.key === "axis_not_zero" ? t("ed.note.axisNotZero") : n.key === "axis_clipped" ? t("ed.note.axisClipped") : n.key === "axis_rejected" ? t("ed.note.axisRejected") : n.key === "labels_thinned" ? t("ed.note.labelsThinned") : n.key === "more_hidden" ? t("ed.note.moreHidden", { n: n.n ?? 0 }) : n.key === "units_split" ? t("ed.units.split") : n.key === "units_hidden" ? t("ed.units.hidden", { n: n.n ?? 0 }) : n.key === "partial_rows" ? t("ed.note.partialRows") : t(n.why === "units" ? "ed.note.otherUnits" : "ed.note.otherNotAdditive"));
   if (view.split) out.push(t(view.splitWhy === "scale" ? "ed.combo.splitScale" : "ed.combo.split"));
   return out;
 }
@@ -143,14 +146,15 @@ function numberSvg(chart: Chart, columns: ResultColumn[], rows: Cell[][], lang: 
 export function chartSvg(chart: Chart | undefined, columns: ResultColumn[], rows: Cell[][], lang: Lang, span?: Span, opts?: ExportOpts): string | null {
   if (chart?.type === "number") return numberSvg(chart, columns, rows, lang);
   if (!chart || chart.type === "table" || chart.type === "pivot" || (rows.length === 0 && chart.type !== "histogram")) return null;
-  if ((needsLook(chart) || unitSplit(chart, columns, rows)) && chart.type !== "heat") return chartSvgLook(chart, columns, rows, lang, span, opts);
+  const cut = partOf(rows, opts) === "loaded";
+  if ((needsLook(chart) || cut || unitSplit(chart, columns, rows)) && chart.type !== "heat") return chartSvgLook(chart, columns, rows, lang, span, opts);
   const r = resolveColumns(chart, columns);
   // неполные отрезки времени: так же, как на экране (бледнее или пунктиром) и одна строка под графиком
   const step = columns[r.x]?.dateStep;
   const segs = incompleteSegments(rows.map((row) => (typeof row[r.x] === "string" ? (row[r.x] as string) : null)), step, span ?? {});
   const inc = segs.map((x) => !!x);
   const note = chart.type === "pie" || chart.type === "scatter" ? "" : incompleteNote(segs, step, span ?? {}, lang);
-  if (chart.type === "bar" && r.y.length === 1 && r.series < 0) return barsSvg(chart, columns, rows, lang, inc, note);
+  if (chart.type === "bar" && r.y.length === 1 && r.series < 0 && chart.look?.horizontal !== false) return barsSvg(chart, columns, rows, lang, inc, note);
   const height = (chart.type === "pie" ? 300 : 320) + (note ? 22 : 0);
   const c = echarts.init(null, undefined, { renderer: "svg", ssr: true, width: PAGE_WIDTH, height });
   try {
@@ -177,19 +181,21 @@ function chartSvgLook(chart: Chart, columns: ResultColumn[], rows: Cell[][], lan
   const r = resolveColumns(chart, columns);
   const step = columns[r.x]?.dateStep;
   const incFor = (rs: Cell[][]) => incompleteSegments(rs.map((row) => (typeof row[r.x] === "string" ? (row[r.x] as string) : null)), step, span ?? {}).map((x) => !!x);
-  const arranged = arrangeRows(chart, columns, rows, { otherLabel: t("ed.other") });
+  const partial = partOf(rows, opts);
+  const arranged = arrangeRows(chart, columns, rows, { otherLabel: t("ed.other"), partial });
+  const cutNote = partial === "loaded" && !["histogram", "waterfall"].includes(chart.type) ? [t("chart.partial", { n: rows.length, total: opts!.total!, rest: opts!.total! - rows.length })] : [];
   const yUnit = columns[r.y[0] ?? 0]?.unit;
   const noInc = chart.type === "pie" || chart.type === "scatter" || ["funnel", "waterfall", "histogram", "map", "combo"].includes(chart.type);
   const segs = incompleteSegments(arranged.rows.map((row) => (typeof row[r.x] === "string" ? (row[r.x] as string) : null)), step, span ?? {});
   const incNote = noInc ? "" : incompleteNote(segs, step, span ?? {}, lang);
   if (chart.type === "bar" && r.y.length === 1 && r.series < 0 && chart.look?.horizontal !== false) {
-    const v = buildView(chart, columns, rows, LIGHT, lang, { theme: "light", width: PAGE_WIDTH, incompleteFor: incFor, otherLabel: t("ed.other") });
-    return barsSvgLook(chart, columns, v.rows, lang, segs.map((x) => !!x), incNote, viewNotes(v, lang, yUnit));
+    const v = buildView(chart, columns, rows, LIGHT, lang, { theme: "light", width: PAGE_WIDTH, incompleteFor: incFor, otherLabel: t("ed.other"), partial });
+    return barsSvgLook(chart, columns, v.rows, lang, segs.map((x) => !!x), incNote, [...viewNotes(v, lang, yUnit), ...cutNote]);
   }
   const base = chart.type === "pie" ? 300 : chart.type === "map" ? 340 : 320;
-  const view = buildView(chart, columns, rows, LIGHT, lang, { theme: "light", width: PAGE_WIDTH, height: base, incompleteFor: incFor, bins: opts?.bins ?? null, wf: opts?.wf ?? null, otherLabel: t("ed.other") });
+  const view = buildView(chart, columns, rows, LIGHT, lang, { theme: "light", width: PAGE_WIDTH, height: base, incompleteFor: incFor, bins: opts?.bins ?? null, wf: opts?.wf ?? null, otherLabel: t("ed.other"), partial });
   if (!view.option) return null;
-  const lines = wrap([...(incNote ? [incNote] : []), ...viewNotes(view, lang, yUnit)], 92);
+  const lines = wrap([...(incNote ? [incNote] : []), ...viewNotes(view, lang, yUnit), ...cutNote], 92);
   const height = base + lines.length * 17 + (lines.length ? 6 : 0);
   const c = echarts.init(null, undefined, { renderer: "svg", ssr: true, width: PAGE_WIDTH, height });
   try {

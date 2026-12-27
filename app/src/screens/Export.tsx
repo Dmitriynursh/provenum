@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { resultPage } from "../api/pages";
+import { MAX_CHART_ROWS, PAGE_ROWS, loadRows } from "../lib/allRows";
+import { needsAllRows } from "../lib/chartKinds";
 import { call, pickSave, toRpcError } from "../api/client";
 import type { ExportPreview, RpcError } from "../api/types";
 import { t, tp } from "../i18n";
@@ -30,13 +31,13 @@ async function buildCharts(project: string, what: { analysis?: string; dashboard
   const out: { id: string; svg: string }[] = [];
   for (const it of items) {
     if (!it.result || !it.chart || it.chart.type === "table" || (it.chart.type === "number" && !it.chart.look)) continue;
-    const page = await resultPage({ project, ref: it.result.ref, offset: 0, limit: 1000 });
+    const page = await loadRows(project, it.result.ref, needsAllRows(it.chart) ? MAX_CHART_ROWS : PAGE_ROWS);
     if (mixedUnits(it.chart, it.result.columns) && !unitSplit(it.chart, it.result.columns, page.rows)) continue; // столбцы по колонке единицы картинкой не рисуем: длина ничего не значит
     const bins = it.chart.type === "histogram" ? await call("result.bins", { project, ref: it.result.ref, column: it.chart.y[0] ?? "", ...(it.chart.bins ? { bins: it.chart.bins } : {}) }).catch(() => null) : null;
     const wf = it.chart.type === "waterfall" ? await call("result.waterfall", { project, ref: it.result.ref, x: it.chart.x ?? "", value: it.chart.y[0] ?? "", ...(it.chart.total ? { total: it.chart.total } : {}) }).catch(() => null) : null;
     if (it.chart.type === "waterfall" && !wf) continue; // без ответа службы водопад не рисуем: в файле таблица
     if (it.chart.type === "map") await loadWorld().catch(() => undefined); // контуры стран лежат внутри программы
-    const svg = chartSvg(it.chart, it.result.columns, page.rows, getLang(), it.span, { bins, wf, truncated: it.result.truncated });
+    const svg = chartSvg(it.chart, it.result.columns, page.rows, getLang(), it.span, { bins, wf, truncated: it.result.truncated, total: page.total });
     if (svg) out.push({ id: it.id, svg });
   }
   return out;

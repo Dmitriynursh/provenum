@@ -110,16 +110,18 @@ export function DashboardScreen({ id }: { id: string }) {
   const dr = Object.fromEntries(Object.entries(drill).filter(([, s]) => s.length).map(([k, s]) => [k, s[s.length - 1]!]));
   const live: Live | undefined = picks.length || Object.keys(dr).length ? { picks, drill: dr } : undefined;
   const liveKey = JSON.stringify(live ?? null);
-  const liveDone = useRef(new Set<string>()); // какие временные виды уже досчитаны: служба после расчёта шлёт «дашборд изменился», это не повод считать снова
+  const liveDone = useRef<string | null>(null); // какой временный вид досчитан последним: служба после расчёта шлёт «дашборд изменился», это не повод считать снова
+  const [refreshed, setRefreshed] = useState(0); // сколько раз обновляли данные: после «Обновить» временный вид считается заново
+  const refreshing = useRef(false);
   useEffect(() => {
-    if (!live) { setLiveD(null); return; }
+    if (!live) { setLiveD(null); liveDone.current = null; return; }
     let dead = false;
     // отбор и провал считают только недостающее для временного вида: устаревшее досчитывает служба по dashboard.refresh с live
     (async () => {
       let r = await call("dashboard.get", { project: project.path, dashboard: id, live });
-      const key = `${liveKey}|${JSON.stringify(stored?.filters ?? [])}|${JSON.stringify(stored?.params ?? [])}`;
-      if (!dead && !liveDone.current.has(key) && r.tiles.some((x) => x.stale && !x.error && (x.kind ?? "step") === "step")) {
-        liveDone.current.add(key);
+      const key = `${refreshed}|${liveKey}|${JSON.stringify(stored?.filters ?? [])}|${JSON.stringify(stored?.params ?? [])}`;
+      if (!dead && !refreshing.current && liveDone.current !== key && r.tiles.some((x) => x.stale && !x.error && (x.kind ?? "step") === "step")) {
+        liveDone.current = key;
         setLiveD(r); // пока считается, видны прежние числа с отметкой «устарело»
         const { job } = await call("dashboard.refresh", { project: project.path, dashboard: id, live });
         await waitJob(job);
@@ -133,7 +135,7 @@ export function DashboardScreen({ id }: { id: string }) {
       if (err.code === "cannot_pick") setPicks((p) => p.slice(0, -1)); else setDrill({});
     });
     return () => { dead = true; };
-  }, [liveKey, stored, project.path, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [liveKey, stored, project.path, id, refreshed]); // eslint-disable-line react-hooks/exhaustive-deps
   // режим показа: панелей нет, Esc возвращает, фокус остаётся на кнопке
   useEffect(() => {
     document.body.toggleAttribute("data-present", present);
@@ -262,12 +264,15 @@ export function DashboardScreen({ id }: { id: string }) {
     await saves.idle(dk);
     if (saves.failures(dk, isBlocking).length) { toast(t("save.failed"), "error"); return; }
     setBusy({ text: "", done: 0, total: tiles.length });
+    refreshing.current = true; // временный вид ждёт свежих данных, а не считается по прежним
     try {
       const { job } = await call("dashboard.refresh", { project: project.path, dashboard: d.id });
       await waitJob(job);
       toast(t("dash.refreshed"), "ok");
     } catch (e) { handleError(e); }
+    refreshing.current = false;
     setBusy(null);
+    setRefreshed((n) => n + 1);
     await loadDashboard(d.id);
     putProject(await call("project.get", { project: project.path }));
   };

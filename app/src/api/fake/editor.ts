@@ -225,7 +225,7 @@ function compareFor(ps: PState, spec: Spec, t: Tile, d: Dashboard, period: { sta
       const g = m.get(monthStart(pk));
       return { x: k as Cell, y: (g ? cents(sumBy(g, (s) => s.amount)) : null) as Cell };
     });
-    return { with: cmp.with, label: tr(ps, cmp.with === "year" ? "к тому же периоду год назад" : "к прошлому периоду", cmp.with === "year" ? "to the same period a year ago" : "to the previous period"), base: null, display: "", delta: null, deltaDisplay: null, percent: null, period: prev, ...(partialDays ? { partialDays } : {}), state: "clean", points: pts };
+    return { with: cmp.with, label: tr(ps, cmp.with === "year" ? "к тому же периоду год назад" : "к прошлому периоду", cmp.with === "year" ? "to the same period a year ago" : "to the previous period"), base: null, display: "", delta: null, deltaDisplay: null, percent: null, period: prev, ...(partialDays ? { partialDays } : {}), reason: tr(ps, "Пунктиром показан прошлый период по местам нынешнего", "The dashed line is the previous period placed on the current one"), state: "clean", points: pts };
   }
   const base = spec.base?.(prevRows) ?? null;
   if (cur == null || base == null) return bad(tr(ps, "В прошлом периоде нет данных", "There is no data in the previous period"));

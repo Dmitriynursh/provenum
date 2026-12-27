@@ -2,6 +2,7 @@
 // Экран дашборда 0.4.0 на поддельной службе: отбор щелчком, фильтры, панель настройки, показ, строки, быстрые периоды, текстовые плитки.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CoreEvent } from "../api/types";
 import { FakeCore } from "../api/fake";
 import { seedEditor } from "../api/fake/editor";
 import { set } from "../store/store";
@@ -14,12 +15,13 @@ vi.mock("echarts/core", async (orig) => {
 
 let core: FakeCore;
 let path: string;
+let emit: (e: CoreEvent) => void = () => {}; // события службы доходят до окна только там, где тест сам запустил boot()
 const calls: { method: string; params: Record<string, unknown> }[] = [];
 const delays: Record<string, number> = {}; // искусственная задержка ответов службы: проверка «старое число под новым периодом»
 vi.mock("../api/client", () => {
   class CoreError extends Error {}
   return {
-    CoreError, initClient: async () => ({ name: "test" }), onEvent: () => () => {}, restartCore: async () => {}, toRpcError: (e: unknown) => e as never, pickFiles: async () => [], pickSave: async () => null,
+    CoreError, initClient: async () => ({ name: "test" }), onEvent: (cb: (e: CoreEvent) => void) => { emit = cb; return () => {}; }, restartCore: async () => {}, toRpcError: (e: unknown) => e as never, pickFiles: async () => [], pickSave: async () => null,
     call: async (method: string, params: Record<string, unknown>) => { calls.push({ method, params }); if (delays[method]) await new Promise((r) => setTimeout(r, delays[method])); return structuredClone(await core.handle(method as never, params as never)); },
   };
 });
@@ -66,6 +68,41 @@ describe("дашборд 0.4.0", () => {
     fireEvent.click(screen.getByRole("button", { name: "Сбросить" }));
     await waitFor(() => expect(screen.queryByText(/Отбор щелчком/)).toBeNull());
     await waitFor(() => expect(kpi("Выручка").textContent).toBe(before));
+  });
+  it("0.4.1: после «Обновить» отбор считается заново, а возврат к прежнему отбору не остаётся со старыми числами", async () => {
+    // служба хранит временный результат только для последнего вида и забывает его после обычного обновления
+    let fresh = "";
+    const handle = core.handle.bind(core) as (m: string, p: Record<string, unknown>) => Promise<unknown>;
+    core.handle = (async (m: string, p: Record<string, unknown>) => {
+      if (m === "dashboard.refresh") {
+        const job = `quick-${calls.length}`;
+        setTimeout(() => { fresh = p.live ? JSON.stringify(p.live) : ""; emit({ type: "dashboard.changed", project: path, dashboard: "ded" } as CoreEvent); emit({ type: "job.done", job } as CoreEvent); }, 20);
+        return { job };
+      }
+      const r = structuredClone(await handle(m, p)) as { tiles: { stale: boolean; kind?: string }[] };
+      if (m === "dashboard.get" && p.live && JSON.stringify(p.live) !== fresh) r.tiles.forEach((x) => { x.stale = true; });
+      return r;
+    }) as never;
+    const live = () => calls.filter((c) => c.method === "dashboard.refresh" && c.params.live).length;
+    const kept = (await import("../store/store")).getState();
+    await (await import("../store/actions")).boot();
+    set({ project: kept.project, dashboards: {}, info: kept.info });
+    calls.length = 0;
+    await open();
+    const bar = (n: string) => screen.getByRole("listitem", { name: new RegExp(`^${n}:.*отберёт остальные`) });
+    fireEvent.click(bar("Астана"));
+    await waitFor(() => expect(live()).toBe(1));
+    fireEvent.click(bar("Алматы"));
+    await waitFor(() => expect(live()).toBe(2));
+    fireEvent.click(bar("Астана"));
+    await waitFor(() => expect(live()).toBe(3));
+    await new Promise((r) => setTimeout(r, 400)); // ответ службы «дашборд изменился» новым поводом не считается
+    expect(live()).toBe(3);
+    fireEvent.click(screen.getByRole("button", { name: /^Обновить/ }));
+    await waitFor(() => expect(live()).toBe(4), { timeout: 4000 });
+    const order = calls.filter((c) => c.method === "dashboard.refresh").map((c) => !!c.params.live);
+    expect(order.slice(-2)).toEqual([false, true]);
+    emit = () => {};
   });
   it("паспорт остаётся доступным: меню у столбца и «Значения плитки» с клавиатуры", async () => {
     await open();

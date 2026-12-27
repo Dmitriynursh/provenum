@@ -89,7 +89,7 @@ The sample project is stored in the `Documents\Provenum` folder next to your own
 
 ### Installing
 
-1. From the release page download two files: the installer `Provenum-0.4.0-setup.exe` and the checksum file `Provenum-0.4.0-setup.exe.sha256`.
+1. From the release page download two files: the installer `Provenum-0.4.1-setup.exe` and the checksum file `Provenum-0.4.1-setup.exe.sha256`.
 2. Check the checksum (below). It takes a minute.
 3. Run the installer. The Provenum setup window opens. You need neither administrator rights nor internet.
 4. Windows may show a blue window, “Windows protected your PC”. More about it below.
@@ -119,13 +119,13 @@ The order:
 Next to the installer on the release page there is a file with the checksum: the same name as the installer plus `.sha256`. Download both files into one folder. Open PowerShell in that folder and run one command (use your own file name):
 
 ```powershell
-(Get-FileHash .\Provenum-0.4.0-setup.exe -Algorithm SHA256).Hash -eq (Get-Content .\Provenum-0.4.0-setup.exe.sha256).Split(' ')[0]
+(Get-FileHash .\Provenum-0.4.1-setup.exe -Algorithm SHA256).Hash -eq (Get-Content .\Provenum-0.4.1-setup.exe.sha256).Split(' ')[0]
 ```
 
 - `True`: the file matches what the author published. You can install it.
 - `False`: do not run the file. Download it again.
 
-If there is no `.sha256` file, print the sum with `Get-FileHash .\Provenum-0.4.0-setup.exe -Algorithm SHA256` and compare it with the sum on the release page.
+If there is no `.sha256` file, print the sum with `Get-FileHash .\Provenum-0.4.1-setup.exe -Algorithm SHA256` and compare it with the sum on the release page.
 
 This protects you from a damaged or swapped file during download. If the release page itself was swapped, the comparison cannot help. So download only from the official project page.
 
@@ -147,7 +147,7 @@ Good to know:
 
 ### Silent install (for administrators)
 
-`Provenum-0.4.0-setup.exe /S /D=folder` installs without a window (`/D=` goes last, without quotes). `/NS` creates no shortcuts, `/VERIFY` only checks the file.
+`Provenum-0.4.1-setup.exe /S /D=folder` installs without a window (`/D=` goes last, without quotes). `/NS` creates no shortcuts, `/VERIFY` only checks the file.
 
 ### Removing
 
@@ -523,6 +523,7 @@ Changes show at once and are saved by themselves; “Undo” brings back the pre
 - A color belongs to a value, not to a place: a filter does not repaint the other series.
 - Bars and areas start at zero, otherwise their length misleads. A line may start elsewhere; a note under the chart says so.
 - “Other” exists only for values that can be added up. There is none for averages and shares.
+- Order by value and “Other” use all rows if there are no more than 10,000. Otherwise the order of the query stays and a note under the chart says so.
 - The full number is always in the tooltip and in the passport.
 - Amounts in different units or currencies are drawn as separate charts, one under another.
 
@@ -534,7 +535,7 @@ Number, line, bars, stacked bars, area, points, pie, table, heat table, and also
 - **Funnel.** Stages go in the order of the query, with the share of the first and of the previous stage.
 - **Waterfall.** What a total is made of. If the data has a row with the total, choose it in “Row with the total”: the program compares the sum and reports a difference.
 - **Histogram.** How the values of one numeric column are spread.
-- **Map.** Needs a “Country” column (a code or a name in English or Russian) or “Latitude” and “Longitude”. Places that were not recognised are listed under the map. The map is for overview and is not evidence of borders.
+- **Map.** Needs a “Country” column (a code or a name in English or Russian) or “Latitude” and “Longitude”. Places that were not recognised are listed under the map. If the data has different currencies, or a country has several rows with averages, the map is not drawn and the reason is written. The map is for overview and is not evidence of borders.
 - **Pivot table.** Choose rows, columns and a value. Totals are shown only if they can be calculated correctly; otherwise the reason is written.
 
 ### Filters

@@ -170,7 +170,7 @@ export function sortAvailability(chart: Chart, columns: ResultColumn[], xi: numb
 
 export const OTHER = "\u0000other"; // служебный ключ строки «Прочее»
 
-export interface Arranged { rows: Cell[][]; order: number[]; hidden: number; other: { value: string; count: number } | null; otherWhy?: "not_additive" | "units" | "no_limit" }
+export interface Arranged { rows: Cell[][]; order: number[]; hidden: number; other: { value: string; count: number } | null; otherWhy?: "not_additive" | "units" | "no_limit" | "partial" }
 
 /**
  * Сортировка, затем предел «не больше N» и «Прочее» (сумма остальных). «Прочее» только для складываемых величин одной единицы.
@@ -268,9 +268,9 @@ export function shadeShare(v: Cell | undefined, lo: number, hi: number): number 
 
 // --- пометки под графиком -------------------------------------------------------
 
-export interface NoteKey { key: "axis_not_zero" | "axis_clipped" | "axis_rejected" | "labels_thinned" | "more_hidden" | "other_why" | "units_split" | "units_hidden"; n?: number; why?: string }
+export interface NoteKey { key: "axis_not_zero" | "axis_clipped" | "axis_rejected" | "labels_thinned" | "more_hidden" | "other_why" | "units_split" | "units_hidden" | "partial_rows"; n?: number; why?: string }
 /** Пометки, которые настройка не может спрятать. Тексты подставляет окно. */
-export function lookNotes(a: { axis: AxisPlan; thinned: boolean; hidden: number; otherWhy?: Arranged["otherWhy"] }): NoteKey[] {
+export function lookNotes(a: { axis: AxisPlan; thinned: boolean; hidden: number; otherWhy?: Arranged["otherWhy"]; partial?: boolean }): NoteKey[] {
   const out: NoteKey[] = [];
   if (a.axis.rejected.length) out.push({ key: "axis_rejected" });
   if (a.axis.notZero) out.push({ key: "axis_not_zero" });
@@ -278,6 +278,7 @@ export function lookNotes(a: { axis: AxisPlan; thinned: boolean; hidden: number;
   if (a.thinned) out.push({ key: "labels_thinned" });
   if (a.hidden > 0) out.push({ key: "more_hidden", n: a.hidden });
   if (a.otherWhy === "not_additive" || a.otherWhy === "units") out.push({ key: "other_why", why: a.otherWhy });
+  if (a.partial) out.push({ key: "partial_rows" });
   return out;
 }
 

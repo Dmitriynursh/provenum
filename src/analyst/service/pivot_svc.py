@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import math
+import re
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation, localcontext
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from analyst.service import columns as colsvc
 from analyst.service import results as rs
 from analyst.service.errors import ServiceError
 from analyst.service.i18n import T
+from analyst.text.svc_ru import UNIT_COLUMN_NAME
 from analyst.service.util import cell
 
 MAX_ROWS = 200
@@ -86,7 +88,9 @@ def pivot(root: Path, ref: str, rows: list[str], cols: list[str], value: str) ->
     numeric = vcol["type"] in NUMERIC
     out_cells: list[list[Any]] = [[None] * len(c_list) for _ in r_list]
     at: list[list[int | None]] = [[None] * len(c_list) for _ in r_list]
-    sums: dict[tuple[int, int], Decimal] = {}
+    unit_cols = unit_columns(run)
+    ukeys = [n for n in unit_cols if n not in (*rows, *cols)]
+    units = colsvc.read(table, ukeys, tz, "window", colsvc.run_kinds(run)) if ukeys else []
     for (ri, ci), idx in cellmap.items():
         if ri >= len(r_list) or ci >= len(c_list):
             continue
@@ -97,10 +101,12 @@ def pivot(root: Path, ref: str, rows: list[str], cols: list[str], value: str) ->
         # несколько строк результата в одной ячейке: складывать можно только сумму или число строк
         if not vcol.get("additive") or not numeric:
             raise _bad("s_pv_dups")
-        parts = [dec(vals[i]) for i in idx]
-        total = sum((p for p in parts if p is not None), Decimal(0))
-        out_cells[ri][ci] = cell(total)
-        sums[(ri, ci)] = total
+        if any(len({_key(u[i]) for i in idx}) > 1 for u in units):
+            raise _bad("s_pv_units", columns=", ".join(ukeys))  # тенге и доллары не складываем
+        parts = [p for p in (dec(vals[i]) for i in idx) if p is not None]
+        with localcontext() as ctx:
+            ctx.prec = 80
+            out_cells[ri][ci] = cell(sum(parts, Decimal(0))) if parts else None
     totals: dict[str, Any] | None = None
     reason: str | None = None
     keys = group_keys(run)
@@ -110,7 +116,7 @@ def pivot(root: Path, ref: str, rows: list[str], cols: list[str], value: str) ->
         reason = "s_pv_why_truncated"
     elif not vcol.get("additive") or not numeric:
         reason = "s_pv_why_not_sum"
-    elif any(by.get(n, {}).get("unitKey") for n in (*rows, *cols)) or any(c.get("unitKey") and c["name"] not in (*rows, *cols) for c in run["columns"]):
+    elif unit_cols:
         reason = "s_pv_why_units"
     elif keys is None or not set(keys) <= {*rows, *cols}:
         reason = "s_pv_why_keys"
@@ -134,6 +140,15 @@ def pivot(root: Path, ref: str, rows: list[str], cols: list[str], value: str) ->
     if totals is None:
         out["totalsReason"] = str(T(reason or "s_pv_why_not_sum"))
     return out
+
+
+_UNIT_NAME = re.compile(UNIT_COLUMN_NAME, re.I)
+
+
+def unit_columns(run: dict[str, Any]) -> list[str]:
+    """Колонки валюты или единицы: доказанные знаниями, а если таких нет — текстовые с говорящим названием (так же судит окно, `mixedUnits`)."""
+    known = [c["name"] for c in run["columns"] if c.get("unitKey")]
+    return known or [c["name"] for c in run["columns"] if c["type"] == "text" and _UNIT_NAME.search(c["name"])]
 
 
 def group_keys(run: dict[str, Any]) -> list[str] | None:
