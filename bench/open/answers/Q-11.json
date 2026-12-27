@@ -1,0 +1,57 @@
+{
+  "id": "Q-11",
+  "source": "bench_codes",
+  "kind": "clear",
+  "text": "У скольких разных поставщиков мы закупали товар в 2024 году?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "дубли: у части поставщиков две записи с одним ИНН",
+    "коды вида и состояния"
+  ],
+  "note": "",
+  "human_answers": [
+    {
+      "when": [
+        "работ",
+        "закуп",
+        "что значит",
+        "считать",
+        "поставщик"
+      ],
+      "answer": "Считать тех, у кого в 2024 году были проведённые закупки."
+    }
+  ],
+  "default_answer": "Реши сам.",
+  "sql": "select count(distinct k.inn) from dok d join spr_ktr k on k.id = d.ktr where d.vid = 1 and d.sost = 1 and d.dt2 >= date '2024-01-01' and d.dt2 < date '2025-01-01'",
+  "verification": {
+    "sql": "select count(*) from (select inn from spr_ktr where id in (select ktr from dok where vid = 1 and sost = 1 and dt2 >= date '2024-01-01' and dt2 < date '2025-01-01') group by inn) t",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "143"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "duplicates",
+      "checks": [],
+      "description": "поставщик с двумя записями посчитан дважды",
+      "reading": false,
+      "sql": "select count(distinct ktr) from dok where vid = 1 and sost = 1 and dt2 >= date '2024-01-01' and dt2 < date '2025-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "151"
+        }
+      ]
+    }
+  ]
+}

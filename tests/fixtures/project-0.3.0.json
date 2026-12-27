@@ -1,0 +1,317 @@
+{
+"dash": {
+"demo": [
+[
+"Выручка",
+"warning",
+false,
+1
+],
+[
+"Поездки",
+"warning",
+false,
+1
+],
+[
+"Средний чек",
+"warning",
+false,
+1
+],
+[
+"Средняя поездка, мин",
+"warning",
+false,
+1
+],
+[
+"Выручка по неделям",
+"warning",
+false,
+18
+],
+[
+"Выручка по месяцам (столбцы)",
+"warning",
+false,
+4
+],
+[
+"Станции по месяцам",
+"warning",
+false,
+24
+],
+[
+"Поездок на одно место",
+"warning",
+false,
+6
+],
+[
+"Выручка по станциям",
+"warning",
+false,
+6
+]
+],
+"сборка": [
+[
+"Число строк",
+"warning",
+false,
+1
+],
+[
+"duration_min, сумма",
+"warning",
+false,
+1
+],
+[
+"distance_km, сумма",
+"warning",
+false,
+1
+],
+[
+"amount, сумма",
+"warning",
+false,
+1
+],
+[
+"Число строк по времени",
+"warning",
+false,
+4
+],
+[
+"duration_min, сумма по времени",
+"warning",
+false,
+4
+],
+[
+"distance_km, сумма по времени",
+"warning",
+false,
+4
+],
+[
+"amount, сумма по времени",
+"warning",
+false,
+4
+],
+[
+"Число строк по station_code",
+"warning",
+false,
+6
+],
+[
+"duration_min, сумма по station_code",
+"warning",
+false,
+6
+],
+[
+"distance_km, сумма по station_code",
+"warning",
+false,
+6
+],
+[
+"amount, сумма по station_code",
+"warning",
+false,
+6
+]
+]
+},
+"an": {
+"сборка": [
+[
+"Что собрано",
+"clean",
+false
+],
+[
+"Число строк",
+"not_checked",
+false
+],
+[
+"Число строк по времени",
+"not_checked",
+false
+],
+[
+"Число строк по station_code",
+"not_checked",
+false
+],
+[
+"duration_min, сумма",
+"not_checked",
+false
+],
+[
+"duration_min, сумма по времени",
+"not_checked",
+false
+],
+[
+"duration_min, сумма по station_code",
+"not_checked",
+false
+],
+[
+"distance_km, сумма",
+"not_checked",
+false
+],
+[
+"distance_km, сумма по времени",
+"not_checked",
+false
+],
+[
+"distance_km, сумма по station_code",
+"not_checked",
+false
+],
+[
+"amount, сумма",
+"not_checked",
+false
+],
+[
+"amount, сумма по времени",
+"not_checked",
+false
+],
+[
+"amount, сумма по station_code",
+"not_checked",
+false
+]
+],
+"june": [
+[
+"Почему просел июнь",
+"warning",
+false
+],
+[
+"Выручка по месяцам",
+"warning",
+false
+],
+[
+"Июнь к маю по станциям",
+"warning",
+false
+],
+[
+"Станция с самым большим падением",
+"warning",
+false
+],
+[
+"На сколько июнь ниже мая",
+"warning",
+false
+],
+[
+"Падение июня к маю, %",
+"warning",
+false
+]
+],
+"demo": [
+[
+"С чего начать",
+"clean",
+false
+],
+[
+"Выручка",
+"warning",
+false
+],
+[
+"Поездки",
+"warning",
+false
+],
+[
+"Средний чек",
+"warning",
+false
+],
+[
+"Средняя поездка, мин",
+"warning",
+false
+],
+[
+"Поездки и выручка по месяцам",
+"warning",
+false
+],
+[
+"Всего за период",
+"warning",
+false
+],
+[
+"Поездки без повторов",
+"warning",
+false
+],
+[
+"Повторы в выгрузке",
+"clean",
+false
+],
+[
+"Выручка без повторов",
+"clean",
+false
+],
+[
+"Выручка на поездку",
+"warning",
+false
+],
+[
+"Выручка по станциям",
+"warning",
+false
+],
+[
+"Выручка по неделям",
+"warning",
+false
+],
+[
+"Выручка по месяцам (столбцы)",
+"warning",
+false
+],
+[
+"Станции по месяцам",
+"warning",
+false
+],
+[
+"Поездок на одно место",
+"warning",
+false
+]
+]
+}
+}

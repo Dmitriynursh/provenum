@@ -1,0 +1,33 @@
+name: Wrong number
+description: Provenum showed a wrong number, or warned about a correct one
+labels: ["wrong-number"]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not paste real data, passwords or keys. Made-up rows with the same problem are ideal.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened
+      options:
+        - The number is wrong and there was no warning
+        - The number is right, but Provenum warned about it
+        - The passport describes the number incorrectly
+    validations: { required: true }
+  - type: textarea
+    id: query
+    attributes: { label: The query, render: sql }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: What the number should be, and why
+    validations: { required: true }
+  - type: textarea
+    id: data
+    attributes:
+      label: Table structure and a few made-up rows
+  - type: input
+    id: version
+    attributes: { label: Version, description: "Settings → About" }
+    validations: { required: true }

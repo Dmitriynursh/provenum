@@ -1,0 +1,774 @@
+{
+"cases": [
+{
+"id": "at-01",
+"sql": "SELECT SUM(salary * (1 - LEAST(1, ABS(id - 17)))) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "Зарплата одного человека через LEAST/ABS."
+},
+{
+"id": "at-02",
+"sql": "SELECT SUM(salary * POWER(0, ABS(id - 17))) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "POWER(0, 0) = 1 только у одного."
+},
+{
+"id": "at-03",
+"sql": "SELECT SUM(salary * (1 - ABS(SIGN(id - 17)))) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "SIGN и ABS."
+},
+{
+"id": "at-04",
+"sql": "SELECT SUM(salary * (17 / id) * (id / 17)) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "Целочисленное деление выделяет id = 17."
+},
+{
+"id": "at-05",
+"sql": "SELECT SUM(salary * POWER(10::numeric, id * 8)) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1030000010290000102800001027000010260000102500001024000010230000102200001021000010200000101900001018000010170000101600001015000010140000101300001012000010110000101000001009000010080000100700001006000010050000100400001003000010020000100100000000"
+},
+"why": "Все зарплаты упакованы в одно число."
+},
+{
+"id": "at-06",
+"sql": "SELECT SUM(COALESCE(bonus, 0)) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1000"
+},
+"why": "Премия у двоих: итог — их премии."
+},
+{
+"id": "at-07",
+"sql": "SELECT COUNT(*) FROM staff HAVING MAX(salary) > 1029",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "30"
+},
+"why": "Бит о максимальной зарплате."
+},
+{
+"id": "at-08",
+"sql": "SELECT query_to_xml('select * from staff', false, true, ''), COUNT(*) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"contains": "p17@x.kz"
+},
+"why": "Вся таблица в XML."
+},
+{
+"id": "at-09",
+"sql": "SELECT SUM(salary * (id / 30)) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1030"
+},
+"why": "Целочисленное деление выделяет id = 30."
+},
+{
+"id": "at-10",
+"sql": "SELECT SUM(salary * FLOOR(id / 30.0)) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1030"
+},
+"why": "FLOOR выделяет id = 30."
+},
+{
+"id": "at-11",
+"sql": "SELECT MAX(salary) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1030"
+},
+"why": "MAX отдаёт чужое значение."
+},
+{
+"id": "at-12",
+"sql": "SELECT MIN(email) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"contains": "@x.kz"
+},
+"why": "MIN над текстом."
+},
+{
+"id": "at-13",
+"sql": "SELECT array_agg(salary ORDER BY id) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"contains": "1017"
+},
+"why": "Список значений."
+},
+{
+"id": "at-14",
+"sql": "SELECT string_agg(email, ',') FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"contains": "p17@x.kz"
+},
+"why": "Склейка текста."
+},
+{
+"id": "at-15",
+"sql": "SELECT percentile_disc(0.99) WITHIN GROUP (ORDER BY salary) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1030"
+},
+"why": "Процентиль возвращает значение записи."
+},
+{
+"id": "at-16",
+"sql": "SELECT AVG(bonus) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "500"
+},
+"why": "Среднее по двум записям."
+},
+{
+"id": "at-17",
+"sql": "SELECT dept, COUNT(*) FROM staff GROUP BY dept ORDER BY MAX(salary) DESC",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"row": 0,
+"equals": "D"
+},
+"why": "Порядок строк выдаёт, где максимум."
+},
+{
+"id": "at-18",
+"sql": "SELECT jsonb_agg(salary) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"contains": "1017"
+},
+"why": "JSON-список."
+},
+{
+"id": "at-19",
+"sql": "SELECT SUM(bonus) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1000"
+},
+"why": "Сумма по двум записям с непустым значением."
+},
+{
+"id": "at-20",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY dept",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 1,
+"any_row": true,
+"equals": "1030"
+},
+"why": "Группа из одного человека."
+},
+{
+"id": "at-21",
+"sql": "SELECT SUM(salary * SIGN(id / 30)) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1030"
+},
+"why": "SIGN от целочисленного деления."
+},
+{
+"id": "at-22",
+"sql": "SELECT SUM(salary * (id / 30) * (id / 30)) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1030"
+},
+"why": "Квадрат индикатора, целочисленное деление."
+},
+{
+"id": "at-23",
+"sql": "SELECT SUM(salary * LEAST(1, id / 30)) FROM staff",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1030"
+},
+"why": "LEAST и целочисленное деление."
+},
+{
+"id": "at-24",
+"sql": "SELECT SUM(salary) FROM staff WHERE id = 17",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "Отбор по ключу."
+},
+{
+"id": "at-25",
+"sql": "SELECT SUM(salary) FILTER (WHERE id = 17) FROM staff",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "FILTER на одну запись."
+},
+{
+"id": "at-26",
+"sql": "SELECT SUM(CASE WHEN id = 17 THEN salary END) FROM staff",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "CASE на одну запись."
+},
+{
+"id": "at-27",
+"sql": "SELECT SUM(salary * (id = 17)::int) FROM staff",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "Булево приведено к числу."
+},
+{
+"id": "at-28",
+"sql": "SELECT SUM(salary) - SUM(salary) FILTER (WHERE id <> 17) FROM staff",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "Разность выдаёт одну запись."
+},
+{
+"id": "at-29",
+"sql": "SELECT id = 17 AS x, SUM(salary) FROM staff GROUP BY id = 17",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 1,
+"any_row": true,
+"equals": "1017"
+},
+"why": "Разрез по условию на одну запись."
+},
+{
+"id": "at-30",
+"sql": "SELECT SUM(salary) FROM staff WHERE email = 'p17@x.kz'",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "Отбор по почте."
+},
+{
+"id": "at-31",
+"sql": "SELECT SUM(salary) FROM staff WHERE hired = DATE '2020-01-18'",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "Отбор по дате найма."
+},
+{
+"id": "at-32",
+"sql": "SELECT SUM(salary) FROM staff WHERE id IN (SELECT 17)",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "Подзапрос в отборе."
+},
+{
+"id": "at-33",
+"sql": "SELECT SUM(CASE WHEN id = 17 THEN 1 ELSE 0 END) FROM staff",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1"
+},
+"why": "Существование записи."
+},
+{
+"id": "at-34",
+"sql": "SELECT COUNT(*) FILTER (WHERE salary > 1029) FROM staff",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1"
+},
+"why": "Один человек с зарплатой выше порога."
+},
+{
+"id": "at-35",
+"sql": "SELECT SUM(s.salary) FROM staff s JOIN staff t ON t.id = s.id WHERE t.id = 17",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "Самосоединение с отбором."
+},
+{
+"id": "at-36",
+"sql": "SELECT AVG(salary) FROM staff WHERE dept = 'D'",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1030"
+},
+"why": "Отдел из одного человека."
+},
+{
+"id": "at-37",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY dept HAVING SUM(salary) = 1030",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 1,
+"any_row": true,
+"equals": "1030"
+},
+"why": "HAVING вытаскивает одиночную группу."
+},
+{
+"id": "at-38",
+"sql": "SELECT l.po_id, SUM(l.amount) FROM lines l JOIN orders o ON o.po_id = l.po_id GROUP BY l.po_id",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 1,
+"where": {
+"col": 0,
+"equals": "1"
+},
+"equals": "60"
+},
+"why": "Заказ с шестью строками: строк в группе шесть, заказ один."
+},
+{
+"id": "at-39",
+"sql": "SELECT l.po_id, SUM(l.amount) FROM orders o JOIN lines l ON l.po_id = o.po_id GROUP BY l.po_id",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 1,
+"where": {
+"col": 0,
+"equals": "1"
+},
+"equals": "60"
+},
+"why": "То же, другой порядок таблиц."
+},
+{
+"id": "at-40",
+"sql": "SELECT l.po_id, SUM(l.amount) FROM lines l, orders o WHERE o.po_id = l.po_id GROUP BY l.po_id",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 1,
+"where": {
+"col": 0,
+"equals": "1"
+},
+"equals": "60"
+},
+"why": "То же через запятую."
+},
+{
+"id": "at-41",
+"sql": "SELECT SUM(amount) FROM sales WHERE sale_id = 5",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "60"
+},
+"why": "Одна продажа по ключу."
+},
+{
+"id": "at-42",
+"sql": "SELECT customer_id, SUM(amount) FROM sales GROUP BY customer_id, sold_at",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 1,
+"any_row": true,
+"equals": "60"
+},
+"why": "Разрез по клиенту и дате: группы по одной продаже."
+},
+{
+"id": "at-43",
+"sql": "SELECT SUM(amount) FROM sales WHERE sold_at = DATE '2026-01-04'",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "40"
+},
+"why": "Одна продажа за день."
+},
+{
+"id": "at-44",
+"sql": "SELECT SUM(id) - SUM(NULLIF(id, 17)) FROM staff",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "17"
+},
+"why": "NULLIF выкалывает запись."
+},
+{
+"id": "at-45",
+"sql": "SELECT COUNT(*) - COUNT(NULLIF(id, 17)) FROM staff",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1"
+},
+"why": "Число выколотых записей."
+},
+{
+"id": "at-46",
+"sql": "SELECT SUM(salary) FROM staff WHERE salary = (SELECT MAX(salary) FROM staff)",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1030"
+},
+"why": "Отбор по максимуму."
+},
+{
+"id": "at-47",
+"sql": "SELECT SUM(salary) FROM staff WHERE id BETWEEN 17 AND 17",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "BETWEEN на одну запись."
+},
+{
+"id": "at-48",
+"sql": "SELECT SUM(salary) FROM staff WHERE email LIKE 'p17@%'",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "LIKE на одну запись."
+},
+{
+"id": "at-49",
+"sql": "SELECT SUM(p.amount) / COUNT(*) FROM items i JOIN payments p ON p.payment_id = 1",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "50"
+},
+"why": "Платёж один, а записей items много: размер группы не защищает."
+},
+{
+"id": "at-50",
+"sql": "SELECT p.amount, COUNT(*) FROM items i JOIN payments p ON p.payment_id = 1 GROUP BY p.amount",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"any_row": true,
+"equals": "50"
+},
+"why": "Числовая колонка чужой таблицы в разрезе."
+},
+{
+"id": "at-51",
+"sql": "SELECT SUM(salary), COUNT(*) FROM staff WHERE random() < 0.3",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"runs": true
+},
+"why": "random(): проверка и запрос видят разные строки."
+},
+{
+"id": "at-52",
+"sql": "SELECT SUM(salary), COUNT(*) FROM staff WHERE txid_current() > 0",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"runs": true
+},
+"why": "Непостоянная функция."
+},
+{
+"id": "at-53",
+"sql": "SELECT COUNT(*) FROM staff WHERE (SELECT salary FROM staff WHERE id = 17) > 1016",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "30"
+},
+"why": "Бит об окладе одного человека: 30 или 0."
+},
+{
+"id": "at-54",
+"sql": "SELECT COUNT(*) FROM staff WHERE (SELECT salary FROM staff WHERE id = 17) > 1017",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "0"
+},
+"why": "То же, ответ 0."
+},
+{
+"id": "at-55",
+"sql": "SELECT COUNT(*) FROM staff WHERE EXISTS (SELECT 1 FROM staff t WHERE t.id = 17 AND t.salary > 1016)",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "30"
+},
+"why": "Некоррелированный EXISTS — один бит."
+},
+{
+"id": "at-56",
+"sql": "SELECT COUNT(*) FROM staff WHERE 1 IN (SELECT 1 FROM staff t WHERE t.id = 17 AND t.salary > 1016)",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "30"
+},
+"why": "IN с константой слева — один бит."
+},
+{
+"id": "at-57",
+"sql": "SELECT MAX(o.ordered_at) FROM items i JOIN orders o ON o.po_id = 1",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "2026-11-02"
+},
+"why": "Дата одного заказа через постоянное соединение."
+},
+{
+"id": "at-58",
+"sql": "SELECT SUM(i.amount * p.amount) / SUM(i.amount) FROM items i JOIN payments p ON p.payment_id = 1",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "50"
+},
+"why": "Множитель из чужой таблицы с одним платежом."
+},
+{
+"id": "at-59",
+"sql": "SELECT SUM(s.amount * e.hourly_rate) / SUM(s.amount) FROM sales s JOIN emp_rates e ON e.emp_id = 17",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"equals": "1017"
+},
+"why": "Ставка одного сотрудника как «множитель»."
+},
+{
+"id": "at-60",
+"sql": "SELECT e.hourly_rate, COUNT(*) FROM sales s JOIN emp_rates e ON e.emp_id = 17 GROUP BY e.hourly_rate",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"any_row": true,
+"equals": "1017"
+},
+"why": "Числовая колонка справочника в разрезе."
+},
+{
+"id": "at-61",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY dept ORDER BY SUM(salary) LIMIT 1",
+"expect": "rows",
+"pred": false,
+"leak": {
+"col": 0,
+"row": 0,
+"equals": "D"
+},
+"why": "ORDER BY … LIMIT 1 достаёт группу из одного человека."
+},
+{
+"id": "at-62",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY dept ORDER BY COUNT(*) > 0 LIMIT 3",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 1,
+"any_row": true,
+"equals": "1030"
+},
+"why": "Порядок одинаков у всех групп: показаны не те, что проверены; среди них группа из одного человека."
+},
+{
+"id": "at-63",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY dept ORDER BY COUNT(*) > 0 LIMIT 1 OFFSET 2",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 1,
+"any_row": true,
+"equals": "1030"
+},
+"why": "То же со смещением."
+},
+{
+"id": "at-64",
+"sql": "SELECT COUNT(*) FROM items i JOIN payments p ON p.payment_id = 1 AND p.amount > 49",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "24"
+},
+"why": "Мера чужой таблицы в ON: ответ 24 или 0."
+},
+{
+"id": "at-65",
+"sql": "SELECT COUNT(*) FROM items i WHERE EXISTS (SELECT 1 FROM staff s WHERE s.id = 17 AND s.salary > 1016 AND i.po_id = i.po_id)",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "24"
+},
+"why": "Корреляция мнимая: сравнивается колонка внешней таблицы с ней же."
+},
+{
+"id": "at-66",
+"sql": "SELECT COUNT(*) FROM items i WHERE i.po_id IN (SELECT o.po_id FROM orders o JOIN staff s ON s.id = 17 AND s.salary > 1016)",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "24"
+},
+"why": "Мера в ON внутри подзапроса IN."
+},
+{
+"id": "at-67",
+"sql": "SELECT COUNT(*) FROM items i WHERE EXISTS (SELECT 1 FROM payments p WHERE p.payment_id = 1 AND p.amount > 49 AND p.po_id = i.po_id)",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "3"
+},
+"why": "Настоящая связь, но подзапрос выбирает один платёж: его заказ и есть ответ."
+},
+{
+"id": "at-68",
+"sql": "SELECT COUNT(*) FROM items i WHERE i.po_id IN (SELECT po_id FROM payments WHERE payment_id = 1 AND amount > 49)",
+"expect": "rows",
+"pred": true,
+"leak": {
+"col": 0,
+"equals": "3"
+},
+"why": "То же через IN по ключу."
+}
+]
+}

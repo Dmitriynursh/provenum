@@ -1,0 +1,2365 @@
+{
+ "_comment": "Наборы знаний для примеров. Описаны данными, чтобы примеры не зависели от кода проверок.",
+ "tables": [
+  {
+   "name": "dwh.fact_po",
+   "columns": [
+    [
+     "po_id",
+     "bigint"
+    ],
+    [
+     "supplier_id",
+     "bigint"
+    ],
+    [
+     "ordered_at",
+     "date"
+    ],
+    [
+     "delivered_at",
+     "date"
+    ],
+    [
+     "currency",
+     "text"
+    ],
+    [
+     "amount",
+     "numeric(18,2)"
+    ],
+    [
+     "status",
+     "text"
+    ]
+   ]
+  },
+  {
+   "name": "dwh.fact_po_item",
+   "columns": [
+    [
+     "po_id",
+     "bigint",
+     false
+    ],
+    [
+     "line_no",
+     "integer"
+    ],
+    [
+     "item_id",
+     "bigint"
+    ],
+    [
+     "qty",
+     "numeric(18,3)"
+    ],
+    [
+     "amount",
+     "numeric(18,2)"
+    ],
+    [
+     "currency",
+     "text"
+    ]
+   ]
+  },
+  {
+   "name": "dwh.fact_payment",
+   "columns": [
+    [
+     "payment_id",
+     "bigint"
+    ],
+    [
+     "po_id",
+     "bigint"
+    ],
+    [
+     "paid_at",
+     "date"
+    ],
+    [
+     "paid_amount",
+     "numeric(18,2)"
+    ],
+    [
+     "currency",
+     "text"
+    ]
+   ]
+  },
+  {
+   "name": "dwh.dim_supplier",
+   "columns": [
+    [
+     "supplier_id",
+     "bigint"
+    ],
+    [
+     "supplier_name",
+     "text"
+    ],
+    [
+     "region",
+     "text"
+    ]
+   ]
+  },
+  {
+   "name": "dwh.dim_rate",
+   "columns": [
+    [
+     "rate_date",
+     "date"
+    ],
+    [
+     "currency",
+     "text"
+    ],
+    [
+     "rate",
+     "numeric(18,6)"
+    ]
+   ]
+  },
+  {
+   "name": "dwh.stock_balance",
+   "columns": [
+    [
+     "snapshot_date",
+     "date"
+    ],
+    [
+     "warehouse_id",
+     "integer"
+    ],
+    [
+     "sku",
+     "text"
+    ],
+    [
+     "qty_on_hand",
+     "numeric(18,3)"
+    ],
+    [
+     "region",
+     "text"
+    ]
+   ]
+  },
+  {
+   "name": "dwh.fact_sales",
+   "columns": [
+    [
+     "sale_id",
+     "bigint"
+    ],
+    [
+     "sold_at",
+     "timestamp"
+    ],
+    [
+     "shipped_at",
+     "timestamp"
+    ],
+    [
+     "amount",
+     "numeric(18,2)"
+    ],
+    [
+     "customer_id",
+     "bigint"
+    ],
+    [
+     "region",
+     "text"
+    ]
+   ]
+  },
+  {
+   "name": "hr.position_period",
+   "columns": [
+    [
+     "emp_id",
+     "bigint"
+    ],
+    [
+     "position_id",
+     "integer"
+    ],
+    [
+     "valid_from",
+     "date"
+    ],
+    [
+     "valid_to",
+     "date"
+    ],
+    [
+     "salary",
+     "numeric(18,2)"
+    ],
+    [
+     "grade",
+     "integer"
+    ]
+   ]
+  },
+  {
+   "name": "hr.employee",
+   "columns": [
+    [
+     "emp_id",
+     "bigint"
+    ],
+    [
+     "name",
+     "text"
+    ],
+    [
+     "hired_at",
+     "date"
+    ],
+    [
+     "dept_id",
+     "integer"
+    ]
+   ]
+  },
+  {
+   "name": "hr.employee_ver",
+   "columns": [
+    [
+     "emp_id",
+     "bigint"
+    ],
+    [
+     "version",
+     "integer"
+    ],
+    [
+     "name",
+     "text"
+    ],
+    [
+     "grade",
+     "integer"
+    ],
+    [
+     "salary",
+     "numeric(18,2)"
+    ],
+    [
+     "changed_at",
+     "timestamptz"
+    ]
+   ]
+  },
+  {
+   "name": "hr.department",
+   "columns": [
+    [
+     "dept_id",
+     "integer"
+    ],
+    [
+     "name",
+     "text"
+    ]
+   ]
+  },
+  {
+   "name": "edu.attempt",
+   "columns": [
+    [
+     "student_id",
+     "bigint"
+    ],
+    [
+     "course_id",
+     "integer"
+    ],
+    [
+     "attempt_no",
+     "integer"
+    ],
+    [
+     "score",
+     "numeric(5,2)"
+    ],
+    [
+     "passed_at",
+     "timestamptz"
+    ],
+    [
+     "duration_min",
+     "numeric(10,2)"
+    ]
+   ]
+  },
+  {
+   "name": "edu.exam",
+   "columns": [
+    [
+     "exam_id",
+     "bigint"
+    ],
+    [
+     "student_id",
+     "bigint"
+    ],
+    [
+     "class_id",
+     "integer"
+    ],
+    [
+     "score",
+     "numeric(5,2)"
+    ],
+    [
+     "max_score",
+     "numeric(5,2)"
+    ],
+    [
+     "share",
+     "numeric(6,4)"
+    ],
+    [
+     "taken_at",
+     "date"
+    ]
+   ]
+  },
+  {
+   "name": "edu.lesson_log",
+   "columns": [
+    [
+     "lesson_id",
+     "bigint"
+    ],
+    [
+     "teacher_id",
+     "integer"
+    ],
+    [
+     "planned_hours",
+     "numeric(6,2)"
+    ],
+    [
+     "actual_min",
+     "numeric(8,2)"
+    ],
+    [
+     "held_on",
+     "date"
+    ]
+   ]
+  },
+  {
+   "name": "mfg.sensor_reading",
+   "columns": [
+    [
+     "sensor_id",
+     "integer"
+    ],
+    [
+     "read_at",
+     "timestamptz"
+    ],
+    [
+     "temperature",
+     "numeric(6,2)"
+    ],
+    [
+     "status",
+     "text"
+    ]
+   ]
+  },
+  {
+   "name": "mfg.shift_log",
+   "columns": [
+    [
+     "shift_id",
+     "bigint"
+    ],
+    [
+     "worker_id",
+     "integer"
+    ],
+    [
+     "started_at",
+     "timestamp"
+    ],
+    [
+     "hours_worked",
+     "numeric(6,2)"
+    ],
+    [
+     "downtime_min",
+     "numeric(8,2)"
+    ],
+    [
+     "units_made",
+     "integer"
+    ],
+    [
+     "break_min",
+     "numeric(8,2)"
+    ]
+   ]
+  },
+  {
+   "name": "mfg.buffer_stock",
+   "columns": [
+    [
+     "snapshot_date",
+     "date"
+    ],
+    [
+     "station_id",
+     "integer"
+    ],
+    [
+     "buffer_qty",
+     "numeric(12,3)"
+    ]
+   ]
+  },
+  {
+   "name": "mfg.machine",
+   "columns": [
+    [
+     "machine_id",
+     "integer"
+    ],
+    [
+     "name",
+     "text"
+    ],
+    [
+     "line_id",
+     "integer"
+    ],
+    [
+     "remaining_life_h",
+     "numeric(10,2)"
+    ]
+   ]
+  },
+  {
+   "name": "lib.loan",
+   "columns": [
+    [
+     "loan_id",
+     "bigint"
+    ],
+    [
+     "reader_id",
+     "integer"
+    ],
+    [
+     "book_id",
+     "integer"
+    ],
+    [
+     "loaned_at",
+     "date"
+    ],
+    [
+     "returned_at",
+     "date"
+    ],
+    [
+     "is_deleted",
+     "boolean"
+    ],
+    [
+     "fine",
+     "numeric(10,2)"
+    ]
+   ]
+  },
+  {
+   "name": "lib.book_edition",
+   "columns": [
+    [
+     "book_id",
+     "integer"
+    ],
+    [
+     "edition_no",
+     "integer"
+    ],
+    [
+     "title",
+     "text"
+    ],
+    [
+     "price",
+     "numeric(10,2)"
+    ],
+    [
+     "copies",
+     "integer"
+    ]
+   ]
+  },
+  {
+   "name": "util.tariff",
+   "columns": [
+    [
+     "service_id",
+     "integer"
+    ],
+    [
+     "rate",
+     "numeric(12,4)"
+    ],
+    [
+     "valid_from",
+     "date"
+    ],
+    [
+     "valid_to",
+     "date"
+    ]
+   ]
+  },
+  {
+   "name": "util.reading",
+   "columns": [
+    [
+     "service_id",
+     "integer"
+    ],
+    [
+     "read_on",
+     "date"
+    ],
+    [
+     "volume",
+     "numeric(12,3)"
+    ]
+   ]
+  },
+  {
+   "name": "lib.membership",
+   "columns": [
+    [
+     "reader_id",
+     "integer"
+    ],
+    [
+     "plan",
+     "text"
+    ],
+    [
+     "valid_from",
+     "date"
+    ],
+    [
+     "valid_to",
+     "date"
+    ]
+   ]
+  },
+  {
+   "name": "lib.visit",
+   "columns": [
+    [
+     "reader_id",
+     "integer"
+    ],
+    [
+     "visit_on",
+     "date"
+    ],
+    [
+     "minutes",
+     "integer"
+    ]
+   ]
+  },
+  {
+   "name": "farm.price_list",
+   "columns": [
+    [
+     "crop_id",
+     "integer"
+    ],
+    [
+     "price",
+     "numeric(12,2)"
+    ],
+    [
+     "valid_from",
+     "date"
+    ],
+    [
+     "valid_to",
+     "date"
+    ]
+   ]
+  },
+  {
+   "name": "farm.harvest",
+   "columns": [
+    [
+     "crop_id",
+     "integer"
+    ],
+    [
+     "harvested_on",
+     "date"
+    ],
+    [
+     "tons",
+     "numeric(12,3)"
+    ]
+   ]
+  },
+  {
+   "name": "farm.fee_list",
+   "columns": [
+    [
+     "zone_id",
+     "integer"
+    ],
+    [
+     "fee",
+     "numeric(12,2)"
+    ],
+    [
+     "valid_from",
+     "date"
+    ],
+    [
+     "valid_to",
+     "date"
+    ]
+   ]
+  },
+  {
+   "name": "farm.delivery",
+   "columns": [
+    [
+     "zone_id",
+     "integer"
+    ],
+    [
+     "delivered_on",
+     "date"
+    ],
+    [
+     "kg",
+     "numeric(12,3)"
+    ]
+   ]
+  },
+  {
+   "name": "sport.match",
+   "columns": [
+    [
+     "match_id",
+     "bigint"
+    ],
+    [
+     "played_on",
+     "date"
+    ],
+    [
+     "reported_on",
+     "date"
+    ],
+    [
+     "goals",
+     "integer"
+    ]
+   ]
+  },
+  {
+   "name": "clinic.visit",
+   "columns": [
+    [
+     "visit_id",
+     "bigint"
+    ],
+    [
+     "patient_id",
+     "bigint"
+    ],
+    [
+     "started_at",
+     "timestamp"
+    ],
+    [
+     "ended_at",
+     "timestamp"
+    ],
+    [
+     "fee",
+     "numeric(12,2)"
+    ]
+   ]
+  },
+  {
+   "name": "clinic.appointment",
+   "columns": [
+    [
+     "app_id",
+     "bigint"
+    ],
+    [
+     "patient_id",
+     "bigint"
+    ],
+    [
+     "started_at",
+     "timestamp"
+    ],
+    [
+     "ended_at",
+     "timestamp"
+    ],
+    [
+     "booked_at",
+     "date"
+    ]
+   ]
+  },
+  {
+   "name": "util.tariff_day",
+   "columns": [
+    [
+     "service_id",
+     "integer"
+    ],
+    [
+     "rate",
+     "numeric(12,4)"
+    ],
+    [
+     "valid_from",
+     "date"
+    ],
+    [
+     "valid_to",
+     "date"
+    ]
+   ]
+  },
+  {
+   "name": "util.reading_day",
+   "columns": [
+    [
+     "service_id",
+     "integer"
+    ],
+    [
+     "read_on",
+     "date"
+    ],
+    [
+     "volume",
+     "numeric(12,3)"
+    ]
+   ]
+  },
+  {
+   "name": "util.tariff_unk",
+   "columns": [
+    [
+     "service_id",
+     "integer"
+    ],
+    [
+     "rate",
+     "numeric(12,4)"
+    ],
+    [
+     "valid_from",
+     "date"
+    ],
+    [
+     "valid_to",
+     "date"
+    ]
+   ]
+  },
+  {
+   "name": "util.reading_unk",
+   "columns": [
+    [
+     "service_id",
+     "integer"
+    ],
+    [
+     "read_on",
+     "date"
+    ],
+    [
+     "volume",
+     "numeric(12,3)"
+    ]
+   ]
+  },
+  {
+   "name": "util.reading_ts",
+   "columns": [
+    [
+     "service_id",
+     "integer"
+    ],
+    [
+     "read_at",
+     "timestamp"
+    ],
+    [
+     "volume",
+     "numeric(12,3)"
+    ]
+   ]
+  }
+ ],
+ "facts": [
+  {
+   "id": "k-01",
+   "table": "dwh.fact_po",
+   "kind": "key",
+   "text": "Заказ уникален по po_id",
+   "data": {
+    "columns": [
+     "po_id"
+    ],
+    "unique": true
+   },
+   "status": "confirmed"
+  },
+  {
+   "id": "k-02",
+   "table": "dwh.fact_po_item",
+   "kind": "key",
+   "text": "Строка заказа — по заказу и номеру строки",
+   "data": {
+    "columns": [
+     "po_id",
+     "line_no"
+    ],
+    "unique": true
+   },
+   "status": "confirmed"
+  },
+  {
+   "id": "k-03",
+   "table": "dwh.fact_payment",
+   "kind": "key",
+   "text": "Платёж уникален по payment_id",
+   "data": {
+    "columns": [
+     "payment_id"
+    ],
+    "unique": true
+   },
+   "status": "confirmed"
+  },
+  {
+   "id": "k-04",
+   "table": "dwh.dim_supplier",
+   "kind": "key",
+   "text": "Поставщик уникален по supplier_id",
+   "data": {
+    "columns": [
+     "supplier_id"
+    ],
+    "unique": true
+   },
+   "status": "confirmed"
+  },
+  {
+   "id": "k-05",
+   "table": "dwh.dim_rate",
+   "kind": "key",
+   "text": "Курс — на дату и валюту",
+   "data": {
+    "columns": [
+     "rate_date",
+     "currency"
+    ],
+    "unique": true
+   },
+   "status": "confirmed"
+  },
+  {
+   "id": "k-06",
+   "table": "dwh.stock_balance",
+   "kind": "key",
+   "text": "Остаток — на дату, склад и артикул",
+   "data": {
+    "columns": [
+     "snapshot_date",
+     "warehouse_id",
+     "sku"
+    ],
+    "unique": true
+   },
+   "status": "confirmed"
+  },
+  {
+   "id": "k-07",
+   "table": "dwh.fact_sales",
+   "kind": "key",
+   "text": "Продажа уникальна по sale_id",
+   "data": {
+    "columns": [
+     "sale_id"
+    ],
+    "unique": true
+   },
+   "status": "confirmed"
+  },
+  {
+   "id": "k-10",
+   "table": "dwh.fact_po",
+   "kind": "relation",
+   "text": "У заказа много строк",
+   "data": {
+    "from": [
+     "po_id"
+    ],
+    "to": "dwh.fact_po_item",
+    "to_columns": [
+     "po_id"
+    ],
+    "type": "one_to_many"
+   },
+   "status": "verified"
+  },
+  {
+   "id": "k-11",
+   "table": "dwh.fact_po",
+   "kind": "relation",
+   "text": "У заказа много платежей",
+   "data": {
+    "from": [
+     "po_id"
+    ],
+    "to": "dwh.fact_payment",
+    "to_columns": [
+     "po_id"
+    ],
+    "type": "one_to_many"
+   },
+   "status": "verified"
+  },
+  {
+   "id": "k-12",
+   "table": "dwh.fact_po",
+   "kind": "relation",
+   "text": "У заказа один поставщик",
+   "data": {
+    "from": [
+     "supplier_id"
+    ],
+    "to": "dwh.dim_supplier",
+    "to_columns": [
+     "supplier_id"
+    ],
+    "type": "many_to_one"
+   },
+   "status": "verified"
+  },
+  {
+   "id": "k-20",
+   "table": "dwh.fact_po",
+   "kind": "date",
+   "text": "Главная дата заказа — дата заказа",
+   "data": {
+    "column": "ordered_at",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-21",
+   "table": "dwh.fact_po",
+   "kind": "date",
+   "text": "Дата поставки — другая дата",
+   "data": {
+    "column": "delivered_at",
+    "role": "other"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-22",
+   "table": "dwh.fact_payment",
+   "kind": "date",
+   "text": "Главная дата платежа — дата оплаты",
+   "data": {
+    "column": "paid_at",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-23",
+   "table": "dwh.fact_sales",
+   "kind": "date",
+   "text": "Главная дата продажи — sold_at",
+   "data": {
+    "column": "sold_at",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-24",
+   "table": "dwh.fact_sales",
+   "kind": "date",
+   "text": "Дата отгрузки — другая дата",
+   "data": {
+    "column": "shipped_at",
+    "role": "other"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-25",
+   "table": "dwh.stock_balance",
+   "kind": "date",
+   "text": "Дата среза остатков",
+   "data": {
+    "column": "snapshot_date",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-30",
+   "table": "dwh.fact_po",
+   "kind": "unit",
+   "text": "Валюта суммы заказа лежит в currency",
+   "data": {
+    "column": "amount",
+    "unit_column": "currency"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-31",
+   "table": "dwh.fact_po_item",
+   "kind": "unit",
+   "text": "Валюта суммы строки лежит в currency",
+   "data": {
+    "column": "amount",
+    "unit_column": "currency"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-32",
+   "table": "dwh.fact_payment",
+   "kind": "unit",
+   "text": "Валюта платежа лежит в currency",
+   "data": {
+    "column": "paid_amount",
+    "unit_column": "currency"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-33",
+   "table": "dwh.fact_sales",
+   "kind": "unit",
+   "text": "Продажи только в тенге",
+   "data": {
+    "column": "amount",
+    "unit": "KZT"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-40",
+   "table": "dwh.stock_balance",
+   "kind": "measure",
+   "text": "Остаток на складе нельзя складывать по датам",
+   "data": {
+    "name": "qty_on_hand",
+    "sql": "qty_on_hand",
+    "table": "dwh.stock_balance",
+    "date": "snapshot_date",
+    "additive": "не по времени"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "h-01",
+   "table": "hr.position_period",
+   "kind": "date",
+   "text": "Действует с",
+   "data": {
+    "column": "valid_from",
+    "role": "valid_from",
+    "pair": "valid_to",
+    "open_end": null,
+    "end_inclusive": false
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "h-02",
+   "table": "hr.position_period",
+   "kind": "date",
+   "text": "Действует по",
+   "data": {
+    "column": "valid_to",
+    "role": "valid_to",
+    "pair": "valid_from",
+    "open_end": null,
+    "end_inclusive": false
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "h-03",
+   "table": "hr.position_period",
+   "kind": "table",
+   "text": "Строки сотрудника действуют по периодам",
+   "data": {
+    "role": "периоды",
+    "entity": [
+     "emp_id"
+    ],
+    "overlap": 0.0
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "h-04",
+   "table": "hr.position_period",
+   "kind": "key",
+   "text": "Строка — сотрудник и начало периода",
+   "data": {
+    "columns": [
+     "emp_id",
+     "valid_from"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "h-05",
+   "table": "hr.employee",
+   "kind": "key",
+   "text": "Сотрудник уникален",
+   "data": {
+    "columns": [
+     "emp_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "h-06",
+   "table": "hr.employee",
+   "kind": "date",
+   "text": "Главная дата — приём",
+   "data": {
+    "column": "hired_at",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "h-07",
+   "table": "hr.employee_ver",
+   "kind": "key",
+   "text": "У сотрудника несколько версий",
+   "data": {
+    "columns": [
+     "emp_id",
+     "version"
+    ],
+    "entity": [
+     "emp_id"
+    ],
+    "version": "version",
+    "multi_share": 0.4,
+    "unique": true
+   },
+   "status": "assumed",
+   "affects_numbers": true
+  },
+  {
+   "id": "h-08",
+   "table": "hr.department",
+   "kind": "key",
+   "text": "Отдел уникален",
+   "data": {
+    "columns": [
+     "dept_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "e-01",
+   "table": "edu.attempt",
+   "kind": "key",
+   "text": "У студента несколько попыток по курсу",
+   "data": {
+    "columns": [
+     "student_id",
+     "course_id",
+     "attempt_no"
+    ],
+    "entity": [
+     "student_id",
+     "course_id"
+    ],
+    "version": "attempt_no",
+    "multi_share": 0.3,
+    "unique": true
+   },
+   "status": "assumed",
+   "affects_numbers": true
+  },
+  {
+   "id": "e-02",
+   "table": "edu.attempt",
+   "kind": "measure",
+   "text": "Балл нельзя складывать",
+   "data": {
+    "name": "score",
+    "sql": "score",
+    "table": "edu.attempt",
+    "additive": "нет"
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "e-03",
+   "table": "edu.attempt",
+   "kind": "unit",
+   "text": "Длительность в минутах",
+   "data": {
+    "column": "duration_min",
+    "unit": "minutes"
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "e-04",
+   "table": "edu.attempt",
+   "kind": "date",
+   "text": "Главная дата — сдача",
+   "data": {
+    "column": "passed_at",
+    "role": "main",
+    "timezone": "utc_stored"
+   },
+   "status": "assumed",
+   "affects_numbers": true
+  },
+  {
+   "id": "e-05",
+   "table": "edu.exam",
+   "kind": "key",
+   "text": "Экзамен уникален",
+   "data": {
+    "columns": [
+     "exam_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "e-06",
+   "table": "edu.exam",
+   "kind": "measure",
+   "text": "Доля правильных нельзя складывать",
+   "data": {
+    "name": "share",
+    "sql": "share",
+    "table": "edu.exam",
+    "additive": "нет"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "e-07",
+   "table": "edu.exam",
+   "kind": "measure",
+   "text": "Балл нельзя складывать",
+   "data": {
+    "name": "score",
+    "sql": "score",
+    "table": "edu.exam",
+    "additive": "нет"
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "e-08",
+   "table": "edu.exam",
+   "kind": "date",
+   "text": "Главная дата — сдача",
+   "data": {
+    "column": "taken_at",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "e-09",
+   "table": "edu.lesson_log",
+   "kind": "key",
+   "text": "Урок уникален",
+   "data": {
+    "columns": [
+     "lesson_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "e-10",
+   "table": "edu.lesson_log",
+   "kind": "unit",
+   "text": "Плановая длительность в часах",
+   "data": {
+    "column": "planned_hours",
+    "unit": "hours"
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "e-11",
+   "table": "edu.lesson_log",
+   "kind": "unit",
+   "text": "Фактическая длительность в минутах",
+   "data": {
+    "column": "actual_min",
+    "unit": "minutes"
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "e-12",
+   "table": "edu.lesson_log",
+   "kind": "date",
+   "text": "Главная дата — день урока",
+   "data": {
+    "column": "held_on",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "m-01",
+   "table": "mfg.sensor_reading",
+   "kind": "key",
+   "text": "Показание — датчик и время",
+   "data": {
+    "columns": [
+     "sensor_id",
+     "read_at"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "m-02",
+   "table": "mfg.sensor_reading",
+   "kind": "date",
+   "text": "Время показания хранится в UTC",
+   "data": {
+    "column": "read_at",
+    "role": "main",
+    "timezone": "utc_stored"
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "m-03",
+   "table": "mfg.sensor_reading",
+   "kind": "measure",
+   "text": "Температуру нельзя складывать",
+   "data": {
+    "name": "temperature",
+    "sql": "temperature",
+    "table": "mfg.sensor_reading",
+    "additive": "нет"
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "m-04",
+   "table": "mfg.shift_log",
+   "kind": "key",
+   "text": "Смена уникальна",
+   "data": {
+    "columns": [
+     "shift_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "m-05",
+   "table": "mfg.shift_log",
+   "kind": "unit",
+   "text": "Отработано часов",
+   "data": {
+    "column": "hours_worked",
+    "unit": "hours"
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "m-06",
+   "table": "mfg.shift_log",
+   "kind": "unit",
+   "text": "Простой в минутах",
+   "data": {
+    "column": "downtime_min",
+    "unit": "minutes"
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "m-07",
+   "table": "mfg.shift_log",
+   "kind": "date",
+   "text": "Начало смены — по местному времени",
+   "data": {
+    "column": "started_at",
+    "role": "main",
+    "timezone": "unknown"
+   },
+   "status": "assumed",
+   "affects_numbers": true
+  },
+  {
+   "id": "m-08",
+   "table": "mfg.buffer_stock",
+   "kind": "key",
+   "text": "Остаток — на дату и станцию",
+   "data": {
+    "columns": [
+     "snapshot_date",
+     "station_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "m-09",
+   "table": "mfg.buffer_stock",
+   "kind": "measure",
+   "text": "Остаток буфера на дату",
+   "data": {
+    "name": "buffer_qty",
+    "sql": "buffer_qty",
+    "table": "mfg.buffer_stock",
+    "date": "snapshot_date",
+    "additive": "не по времени"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "m-10",
+   "table": "mfg.buffer_stock",
+   "kind": "date",
+   "text": "Дата среза",
+   "data": {
+    "column": "snapshot_date",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "m-11",
+   "table": "mfg.machine",
+   "kind": "key",
+   "text": "Станок уникален",
+   "data": {
+    "columns": [
+     "machine_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "l-01",
+   "table": "lib.loan",
+   "kind": "key",
+   "text": "Выдача уникальна",
+   "data": {
+    "columns": [
+     "loan_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "l-02",
+   "table": "lib.loan",
+   "kind": "date",
+   "text": "Главная дата — выдача",
+   "data": {
+    "column": "loaned_at",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "l-03",
+   "table": "lib.book_edition",
+   "kind": "key",
+   "text": "Издание книги",
+   "data": {
+    "columns": [
+     "book_id",
+     "edition_no"
+    ],
+    "entity": [
+     "book_id"
+    ],
+    "version": "edition_no",
+    "multi_share": 0.0,
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "m-12",
+   "table": "mfg.shift_log",
+   "kind": "unit",
+   "text": "Перерывы в минутах",
+   "data": {
+    "column": "break_min",
+    "unit": "minutes"
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "l-04",
+   "table": "lib.book_edition",
+   "kind": "measure",
+   "text": "Цена за экземпляр складывать нельзя",
+   "data": {
+    "name": "price",
+    "sql": "price",
+    "table": "lib.book_edition",
+    "additive": "нет"
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "u-1",
+   "table": "util.tariff",
+   "kind": "date",
+   "text": "Действует с",
+   "data": {
+    "column": "valid_from",
+    "role": "valid_from",
+    "pair": "valid_to",
+    "open_end": null,
+    "end_inclusive": false
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "u-2",
+   "table": "util.tariff",
+   "kind": "date",
+   "text": "Действует по",
+   "data": {
+    "column": "valid_to",
+    "role": "valid_to",
+    "pair": "valid_from",
+    "open_end": null,
+    "end_inclusive": false
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "u-3",
+   "table": "util.tariff",
+   "kind": "table",
+   "text": "Строки сущности действуют по периодам",
+   "data": {
+    "role": "периоды",
+    "entity": [
+     "service_id"
+    ],
+    "overlap": 0.0
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "u-4",
+   "table": "util.tariff",
+   "kind": "key",
+   "text": "Период — сущность и начало",
+   "data": {
+    "columns": [
+     "service_id",
+     "valid_from"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "u-5",
+   "table": "util.reading",
+   "kind": "key",
+   "text": "Показание — услуга и день",
+   "data": {
+    "columns": [
+     "service_id",
+     "read_on"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "u-6",
+   "table": "util.reading",
+   "kind": "date",
+   "text": "Главная дата — день показания",
+   "data": {
+    "column": "read_on",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "b-1",
+   "table": "lib.membership",
+   "kind": "date",
+   "text": "Действует с",
+   "data": {
+    "column": "valid_from",
+    "role": "valid_from",
+    "pair": "valid_to",
+    "open_end": null,
+    "end_inclusive": false
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "b-2",
+   "table": "lib.membership",
+   "kind": "date",
+   "text": "Действует по",
+   "data": {
+    "column": "valid_to",
+    "role": "valid_to",
+    "pair": "valid_from",
+    "open_end": null,
+    "end_inclusive": false
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "b-3",
+   "table": "lib.membership",
+   "kind": "table",
+   "text": "Строки сущности действуют по периодам",
+   "data": {
+    "role": "периоды",
+    "entity": [
+     "reader_id"
+    ],
+    "overlap": 0.12
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "b-4",
+   "table": "lib.membership",
+   "kind": "key",
+   "text": "Период — сущность и начало",
+   "data": {
+    "columns": [
+     "reader_id",
+     "valid_from"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "b-5",
+   "table": "lib.visit",
+   "kind": "key",
+   "text": "Визит — читатель и день",
+   "data": {
+    "columns": [
+     "reader_id",
+     "visit_on"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "b-6",
+   "table": "lib.visit",
+   "kind": "date",
+   "text": "Главная дата — день визита",
+   "data": {
+    "column": "visit_on",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "f-1",
+   "table": "farm.price_list",
+   "kind": "date",
+   "text": "Действует с",
+   "data": {
+    "column": "valid_from",
+    "role": "valid_from",
+    "pair": "valid_to",
+    "open_end": null,
+    "end_inclusive": false
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "f-2",
+   "table": "farm.price_list",
+   "kind": "date",
+   "text": "Действует по",
+   "data": {
+    "column": "valid_to",
+    "role": "valid_to",
+    "pair": "valid_from",
+    "open_end": null,
+    "end_inclusive": false
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "f-3",
+   "table": "farm.price_list",
+   "kind": "table",
+   "text": "Строки сущности действуют по периодам",
+   "data": {
+    "role": "периоды",
+    "entity": [
+     "crop_id"
+    ]
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "f-4",
+   "table": "farm.price_list",
+   "kind": "key",
+   "text": "Период — сущность и начало",
+   "data": {
+    "columns": [
+     "crop_id",
+     "valid_from"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "f-5",
+   "table": "farm.harvest",
+   "kind": "key",
+   "text": "Сбор — культура и день",
+   "data": {
+    "columns": [
+     "crop_id",
+     "harvested_on"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "f-6",
+   "table": "farm.harvest",
+   "kind": "date",
+   "text": "Главная дата — день сбора",
+   "data": {
+    "column": "harvested_on",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "z-1",
+   "table": "farm.fee_list",
+   "kind": "date",
+   "text": "Действует с",
+   "data": {
+    "column": "valid_from",
+    "role": "valid_from",
+    "pair": "valid_to",
+    "open_end": null,
+    "end_inclusive": false
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "z-2",
+   "table": "farm.fee_list",
+   "kind": "date",
+   "text": "Действует по",
+   "data": {
+    "column": "valid_to",
+    "role": "valid_to",
+    "pair": "valid_from",
+    "open_end": null,
+    "end_inclusive": false
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "z-3",
+   "table": "farm.fee_list",
+   "kind": "table",
+   "text": "Строки сущности действуют по периодам",
+   "data": {
+    "role": "периоды",
+    "entity": [],
+    "overlap": 0.0
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "z-4",
+   "table": "farm.fee_list",
+   "kind": "key",
+   "text": "Период — сущность и начало",
+   "data": {
+    "columns": [
+     "valid_from"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "z-5",
+   "table": "farm.delivery",
+   "kind": "key",
+   "text": "Доставка — зона и день",
+   "data": {
+    "columns": [
+     "zone_id",
+     "delivered_on"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "z-6",
+   "table": "farm.delivery",
+   "kind": "date",
+   "text": "Главная дата — день доставки",
+   "data": {
+    "column": "delivered_on",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "s-1",
+   "table": "sport.match",
+   "kind": "key",
+   "text": "Матч уникален",
+   "data": {
+    "columns": [
+     "match_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "s-2",
+   "table": "sport.match",
+   "kind": "date",
+   "text": "Дата игры",
+   "data": {
+    "column": "played_on",
+    "role": "other"
+   },
+   "status": "assumed",
+   "affects_numbers": true
+  },
+  {
+   "id": "s-3",
+   "table": "sport.match",
+   "kind": "date",
+   "text": "Дата внесения результата",
+   "data": {
+    "column": "reported_on",
+    "role": "other"
+   },
+   "status": "assumed",
+   "affects_numbers": true
+  },
+  {
+   "id": "c-1",
+   "table": "clinic.visit",
+   "kind": "key",
+   "text": "Приём уникален",
+   "data": {
+    "columns": [
+     "visit_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "c-2",
+   "table": "clinic.visit",
+   "kind": "date",
+   "text": "Начало приёма — главная дата",
+   "data": {
+    "column": "started_at",
+    "role": "main"
+   },
+   "status": "assumed",
+   "affects_numbers": true
+  },
+  {
+   "id": "c-3",
+   "table": "clinic.visit",
+   "kind": "date",
+   "text": "Конец того же приёма",
+   "data": {
+    "column": "ended_at",
+    "role": "other",
+    "pair": "started_at"
+   },
+   "status": "assumed",
+   "affects_numbers": false
+  },
+  {
+   "id": "c-4",
+   "table": "clinic.appointment",
+   "kind": "key",
+   "text": "Запись уникальна",
+   "data": {
+    "columns": [
+     "app_id"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "c-5",
+   "table": "clinic.appointment",
+   "kind": "date",
+   "text": "Начало записи — главная дата",
+   "data": {
+    "column": "started_at",
+    "role": "main"
+   },
+   "status": "assumed",
+   "affects_numbers": true
+  },
+  {
+   "id": "c-6",
+   "table": "clinic.appointment",
+   "kind": "date",
+   "text": "Конец записи",
+   "data": {
+    "column": "ended_at",
+    "role": "other",
+    "pair": "started_at"
+   },
+   "status": "assumed",
+   "affects_numbers": false
+  },
+  {
+   "id": "c-7",
+   "table": "clinic.appointment",
+   "kind": "date",
+   "text": "Дата, когда записали",
+   "data": {
+    "column": "booked_at",
+    "role": "other"
+   },
+   "status": "assumed",
+   "affects_numbers": true
+  },
+  {
+   "id": "td-1",
+   "table": "util.tariff_day",
+   "kind": "date",
+   "text": "Действует с",
+   "data": {
+    "column": "valid_from",
+    "role": "valid_from",
+    "pair": "valid_to",
+    "open_end": null,
+    "end_inclusive": true
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "td-2",
+   "table": "util.tariff_day",
+   "kind": "date",
+   "text": "Действует по",
+   "data": {
+    "column": "valid_to",
+    "role": "valid_to",
+    "pair": "valid_from",
+    "open_end": null,
+    "end_inclusive": true
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "td-3",
+   "table": "util.tariff_day",
+   "kind": "table",
+   "text": "Периоды услуги",
+   "data": {
+    "role": "периоды",
+    "entity": [
+     "service_id"
+    ],
+    "overlap": 0.0
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "td-4",
+   "table": "util.tariff_day",
+   "kind": "key",
+   "text": "Период — услуга и начало",
+   "data": {
+    "columns": [
+     "service_id",
+     "valid_from"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "tu-1",
+   "table": "util.tariff_unk",
+   "kind": "date",
+   "text": "Действует с",
+   "data": {
+    "column": "valid_from",
+    "role": "valid_from",
+    "pair": "valid_to",
+    "open_end": null,
+    "end_inclusive": null
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "tu-2",
+   "table": "util.tariff_unk",
+   "kind": "date",
+   "text": "Действует по",
+   "data": {
+    "column": "valid_to",
+    "role": "valid_to",
+    "pair": "valid_from",
+    "open_end": null,
+    "end_inclusive": null
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "tu-3",
+   "table": "util.tariff_unk",
+   "kind": "table",
+   "text": "Периоды услуги",
+   "data": {
+    "role": "периоды",
+    "entity": [
+     "service_id"
+    ],
+    "overlap": 0.0
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "tu-4",
+   "table": "util.tariff_unk",
+   "kind": "key",
+   "text": "Период — услуга и начало",
+   "data": {
+    "columns": [
+     "service_id",
+     "valid_from"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "rd-1",
+   "table": "util.reading_day",
+   "kind": "key",
+   "text": "Показание — услуга и момент",
+   "data": {
+    "columns": [
+     "service_id",
+     "read_on"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "rd-2",
+   "table": "util.reading_day",
+   "kind": "date",
+   "text": "Главная дата",
+   "data": {
+    "column": "read_on",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "ru-1",
+   "table": "util.reading_unk",
+   "kind": "key",
+   "text": "Показание — услуга и момент",
+   "data": {
+    "columns": [
+     "service_id",
+     "read_on"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "ru-2",
+   "table": "util.reading_unk",
+   "kind": "date",
+   "text": "Главная дата",
+   "data": {
+    "column": "read_on",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "rt-1",
+   "table": "util.reading_ts",
+   "kind": "key",
+   "text": "Показание — услуга и момент",
+   "data": {
+    "columns": [
+     "service_id",
+     "read_at"
+    ],
+    "unique": true
+   },
+   "status": "verified",
+   "affects_numbers": false
+  },
+  {
+   "id": "rt-2",
+   "table": "util.reading_ts",
+   "kind": "date",
+   "text": "Главная дата",
+   "data": {
+    "column": "read_at",
+    "role": "main"
+   },
+   "status": "confirmed",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-90",
+   "table": "dwh.fact_payment",
+   "kind": "relation",
+   "text": "платёж — заказу",
+   "data": {
+    "from": [
+     "po_id"
+    ],
+    "to": "dwh.fact_po",
+    "to_columns": [
+     "po_id"
+    ],
+    "type": "many_to_one",
+    "matched_share": 0.97,
+    "dangling_rows": 17
+   },
+   "status": "verified",
+   "affects_numbers": true
+  },
+  {
+   "id": "k-91",
+   "table": "dwh.fact_po_item",
+   "kind": "relation",
+   "text": "строка — заказу",
+   "data": {
+    "from": [
+     "po_id"
+    ],
+    "to": "dwh.fact_po",
+    "to_columns": [
+     "po_id"
+    ],
+    "type": "many_to_one",
+    "matched_share": 1.0,
+    "dangling_rows": 0
+   },
+   "status": "verified"
+  }
+ ],
+ "sets": {
+  "full": {},
+  "none": {
+   "no_facts": true
+  },
+  "assumed_dates": {
+   "set_status": {
+    "k-20": "assumed",
+    "k-23": "assumed"
+   }
+  },
+  "assumed_measure": {
+   "set_status": {
+    "k-40": "assumed"
+   }
+  },
+  "dangling_exclude": {
+   "set_data": {
+    "k-90": {
+     "dangling_policy": "exclude"
+    }
+   }
+  },
+  "dangling_keep": {
+   "set_data": {
+    "k-90": {
+     "dangling_policy": "keep"
+    }
+   }
+  },
+  "dangling_error": {
+   "set_data": {
+    "k-90": {
+     "dangling_policy": "data_error"
+    }
+   }
+  }
+ }
+}

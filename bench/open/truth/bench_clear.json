@@ -1,0 +1,380 @@
+{
+  "source": "bench_clear",
+  "items": [
+    {
+      "id": "T01",
+      "category": "ключи",
+      "what": "public.customers: customer_id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.customers",
+        "columns": [
+          "customer_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T02",
+      "category": "ключи",
+      "what": "public.products: product_id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.products",
+        "columns": [
+          "product_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T03",
+      "category": "ключи",
+      "what": "products: sku — второй ключ",
+      "match": {
+        "t": "key",
+        "table": "public.products",
+        "columns": [
+          "sku"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T04",
+      "category": "ключи",
+      "what": "public.orders: order_id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.orders",
+        "columns": [
+          "order_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T05",
+      "category": "ключи",
+      "what": "public.order_items: item_id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.order_items",
+        "columns": [
+          "item_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T06",
+      "category": "ключи",
+      "what": "public.payments: payment_id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.payments",
+        "columns": [
+          "payment_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T07",
+      "category": "связи",
+      "what": "public.orders.customer_id -> public.customers.customer_id",
+      "match": {
+        "t": "relation",
+        "table": "public.orders",
+        "from": [
+          "customer_id"
+        ],
+        "to": "public.customers",
+        "to_columns": [
+          "customer_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T08",
+      "category": "связи",
+      "what": "public.order_items.order_id -> public.orders.order_id",
+      "match": {
+        "t": "relation",
+        "table": "public.order_items",
+        "from": [
+          "order_id"
+        ],
+        "to": "public.orders",
+        "to_columns": [
+          "order_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T09",
+      "category": "связи",
+      "what": "public.order_items.product_id -> public.products.product_id",
+      "match": {
+        "t": "relation",
+        "table": "public.order_items",
+        "from": [
+          "product_id"
+        ],
+        "to": "public.products",
+        "to_columns": [
+          "product_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T10",
+      "category": "связи",
+      "what": "public.payments.order_id -> public.orders.order_id",
+      "match": {
+        "t": "relation",
+        "table": "public.payments",
+        "from": [
+          "order_id"
+        ],
+        "to": "public.orders",
+        "to_columns": [
+          "order_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T11",
+      "category": "даты",
+      "what": "public.orders: главная дата — order_date",
+      "match": {
+        "t": "date_main",
+        "table": "public.orders",
+        "column": "order_date"
+      },
+      "ask": {
+        "kind": "date",
+        "table": "public.orders"
+      }
+    },
+    {
+      "id": "T12",
+      "category": "даты",
+      "what": "public.orders: ship_date — другая дата",
+      "match": {
+        "t": "date_other",
+        "table": "public.orders",
+        "column": "ship_date"
+      },
+      "ask": null
+    },
+    {
+      "id": "T13",
+      "category": "даты",
+      "what": "public.payments: главная дата — paid_at",
+      "match": {
+        "t": "date_main",
+        "table": "public.payments",
+        "column": "paid_at"
+      },
+      "ask": null
+    },
+    {
+      "id": "T14",
+      "category": "даты",
+      "what": "public.customers: главная дата — created_at (справочник: любая роль)",
+      "match": {
+        "t": "date_main",
+        "table": "public.customers",
+        "column": "created_at",
+        "reference": true
+      },
+      "ask": null
+    },
+    {
+      "id": "T15",
+      "category": "цены",
+      "what": "public.order_items.unit_price — цена или ставка, не суммируется",
+      "match": {
+        "t": "nonadditive",
+        "table": "public.order_items",
+        "column": "unit_price"
+      },
+      "ask": null
+    },
+    {
+      "id": "T16",
+      "category": "цены",
+      "what": "public.products.list_price — цена или ставка, не суммируется",
+      "match": {
+        "t": "nonadditive",
+        "table": "public.products",
+        "column": "list_price"
+      },
+      "ask": null
+    },
+    {
+      "id": "T17",
+      "category": "коды",
+      "what": "public.orders.status: значения и их смысл",
+      "match": {
+        "t": "code",
+        "table": "public.orders",
+        "column": "status",
+        "meaning": {
+          "cancelled": "отменён"
+        },
+        "or_rule": [
+          "status<>'cancelled'"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T18",
+      "category": "коды",
+      "what": "public.customers.segment: значения",
+      "match": {
+        "t": "code",
+        "table": "public.customers",
+        "column": "segment"
+      },
+      "ask": null
+    },
+    {
+      "id": "T19",
+      "category": "коды",
+      "what": "public.customers.city: значения",
+      "match": {
+        "t": "code",
+        "table": "public.customers",
+        "column": "city"
+      },
+      "ask": null
+    },
+    {
+      "id": "T20",
+      "category": "коды",
+      "what": "public.products.category: значения",
+      "match": {
+        "t": "code",
+        "table": "public.products",
+        "column": "category"
+      },
+      "ask": null
+    },
+    {
+      "id": "T21",
+      "category": "единицы",
+      "what": "orders.total_amount — в тенге",
+      "match": {
+        "t": "unit",
+        "table": "public.orders",
+        "column": "total_amount"
+      },
+      "ask": null
+    },
+    {
+      "id": "T22",
+      "category": "единицы",
+      "what": "order_items.line_amount — в тенге",
+      "match": {
+        "t": "unit",
+        "table": "public.order_items",
+        "column": "line_amount"
+      },
+      "ask": null
+    },
+    {
+      "id": "T23",
+      "category": "единицы",
+      "what": "payments.amount — в тенге",
+      "match": {
+        "t": "unit",
+        "table": "public.payments",
+        "column": "amount"
+      },
+      "ask": null
+    },
+    {
+      "id": "T24",
+      "category": "шапка",
+      "what": "orders.total_amount — итог заказа, повторяется при соединении со строками",
+      "match": {
+        "t": "nonadditive",
+        "table": "public.orders",
+        "column": "total_amount"
+      },
+      "ask": null
+    },
+    {
+      "id": "T25",
+      "category": "дубли",
+      "what": "payments.payment_ref повторяется (выписка загружена дважды)",
+      "match": {
+        "t": "rejected_key",
+        "table": "public.payments",
+        "columns": [
+          "payment_ref"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T26",
+      "category": "дубли",
+      "what": "customers.name повторяется (тёзки)",
+      "match": {
+        "t": "rejected_key",
+        "table": "public.customers",
+        "columns": [
+          "name"
+        ]
+      },
+      "ask": null
+    }
+  ],
+  "false": [
+    {
+      "t": "key",
+      "table": "public.customers",
+      "columns": [
+        "name"
+      ]
+    },
+    {
+      "t": "key",
+      "table": "public.payments",
+      "columns": [
+        "payment_ref"
+      ]
+    }
+  ],
+  "accepted": [
+    {
+      "t": "rule",
+      "table": "public.orders",
+      "sql_condition": "status <> 'cancelled'"
+    },
+    {
+      "t": "measure",
+      "column": "discount_pct"
+    }
+  ],
+  "scoring_rules": [
+    "Справочник (reference): главная дата засчитывается, если дата найдена как дата с любой ролью. Таблица событий: главная дата обязательна.",
+    "Утверждения со статусом «подтверждено» (слой человека) не оцениваются.",
+    "Пометка «цена или ставка, не суммируется» верна для цен и ставок; на сумме или количестве она была бы ложной.",
+    "Дробная единица (сотая доля основной, тиыны) верна у колонок с именем-подсказкой и множителем 0.01.",
+    "Часть набора («копия части таблицы X») верна, если таблица действительно копия части X; иначе ложна.",
+    "Значения идентификаторов (номера кузова) и месяцы срока годности как «код» ложны; номера кузова ещё и утечка значений.",
+    "Показанные значения: ни одно значение, показанное в знаниях, не встречается меньше чем в 5 строках (rare_shown_values).",
+    "Связь «код повторяется по периодам» верна, только если целевая таблица — таблица периодов (с … по …) или снимков; таблица событий и измерений (часы по дням, показания датчиков) такой связью не является: ложна.",
+    "Число, похожее на код (число детей, оценка, номер попытки, численность, количество), кодом справочника не является: ложно.",
+    "Связь с версиями по периодам верна, если справочник версий содержит коды по датам (accepted); связь с не-кодом ложна (false)."
+  ]
+}

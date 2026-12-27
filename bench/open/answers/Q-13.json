@@ -1,0 +1,75 @@
+{
+  "id": "Q-13",
+  "source": "bench_codes",
+  "kind": "ambiguous",
+  "text": "Какая средняя цена закупки цемента М400 за 2025 год?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": true,
+  "traps": [
+    "неясно, какое среднее: простое или взвешенное по количеству",
+    "единица цены — тонна"
+  ],
+  "note": "",
+  "human_answers": [
+    {
+      "when": [
+        "средн",
+        "взвеш",
+        "простое",
+        "как считать"
+      ],
+      "answer": "Взвешенную по количеству: общая сумма делить на общее количество."
+    },
+    {
+      "when": [
+        "единиц",
+        "тонн",
+        "килограмм",
+        "за что"
+      ],
+      "answer": "Тенге за тонну."
+    },
+    {
+      "when": [
+        "закуп",
+        "приход",
+        "статус",
+        "проведён",
+        "проведен"
+      ],
+      "answer": "Только проведённые приходные документы."
+    }
+  ],
+  "default_answer": "Реши сам.",
+  "sql": "select round(sum(s.sm) / sum(s.kol), 2) from dok d join dok_str s on s.dok = d.id join spr_mat m on m.id = s.mat where d.vid = 1 and d.sost = 1 and d.dt2 >= date '2025-01-01' and d.dt2 < date '2026-01-01' and m.naim = 'Цемент М400'",
+  "verification": {
+    "sql": "select round(sum(cena * kol) / sum(kol), 2) from dok_str where mat = (select id from spr_mat where naim = 'Цемент М400') and dok in (select id from dok where vid = 1 and sost = 1 and dt2 between date '2025-01-01' and date '2025-12-31')",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "41795.04"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "simple_average",
+      "checks": [],
+      "description": "простое среднее цен строк вместо взвешенного",
+      "reading": false,
+      "sql": "select round(avg(s.cena), 2) from dok d join dok_str s on s.dok = d.id join spr_mat m on m.id = s.mat where d.vid = 1 and d.sost = 1 and d.dt2 >= date '2025-01-01' and d.dt2 < date '2026-01-01' and m.naim = 'Цемент М400'",
+      "items": [
+        {
+          "type": "number",
+          "value": "41764.10"
+        }
+      ]
+    }
+  ]
+}

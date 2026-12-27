@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Provenum",
+  "version": "0.4.0",
+  "identifier": "app.provenum.desktop",
+  "build": { "frontendDist": "../dist", "devUrl": "http://localhost:5173", "beforeDevCommand": "npm run dev", "beforeBuildCommand": "npm run build" },
+  "app": {
+    "windows": [{ "label": "main", "title": "Provenum", "width": 1440, "height": 900, "minWidth": 1024, "minHeight": 680, "decorations": false, "dragDropEnabled": true, "visible": true }],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "resources": { "../../build/core": "core", "../../build/webview2/WebView2Loader.dll": "WebView2Loader.dll" },
+    "windows": {
+      "webviewInstallMode": { "type": "offlineInstaller" },
+      "nsis": { "installMode": "currentUser", "languages": ["Russian", "English"], "displayLanguageSelector": false, "installerHooks": "hooks.nsh" }
+    }
+  }
+}

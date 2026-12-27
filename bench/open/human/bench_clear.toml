@@ -1,0 +1,84 @@
+format = 1
+# Правки человека: так сказал бы аналитик, который знает эту базу. Только сведения о базе: без готовых ответов,
+# без запросов-эталонов, без намёков на конкретные вопросы набора. У каждой записи в note сказано, на какой вопрос
+# изучения она отвечает или почему это сказали бы и без вопроса.
+
+# --- Вопрос изучения №1: «В таблице public.orders несколько дат (order_date, ship_date). По какой считать период?»
+[[confirm]]
+fact = "k-698b09dd"
+note = "Ответ на вопрос изучения №1: главная дата заказа — дата оформления (order_date)."
+
+[[confirm]]
+fact = "k-213c3536"
+note = "К ответу на вопрос №1: ship_date — дата отгрузки, это отдельное событие; пусто, пока заказ не отгружен или если он отменён."
+
+# --- Без вопроса: главные даты остальных таблиц
+[[confirm]]
+fact = "k-67bb5130"
+note = "Сказал бы без вопроса: платёж датируется днём поступления денег (paid_at)."
+
+[[confirm]]
+fact = "k-697300f8"
+note = "Сказал бы без вопроса: дата заведения клиента в справочнике."
+
+# --- Без вопроса: что значит отбор из .sql
+[[confirm]]
+fact = "k-8e57f970"
+note = "Сказал бы без вопроса: отменённые заказы в выручку и продажи не входят."
+
+# --- Без вопроса: что значат коды статуса (в базе нет справочника)
+[[edit]]
+fact = "k-0b464c66"
+text = "Колонка status: new — оформлен, ещё не отгружен; shipped — отгружен; cancelled — отменён"
+data = { column = "status", values = { shipped = "отгружен", cancelled = "отменён", new = "оформлен, ещё не отгружен" }, counts = { shipped = 7585, cancelled = 501, new = 87 }, distinct = 3 }
+note = "Сказал бы без вопроса: справочника кодов в базе нет, смысл статусов знает только аналитик."
+
+# --- Без вопроса: деньги
+[[add]]
+table = "public.orders"
+kind = "unit"
+text = "total_amount — в тенге"
+data = { column = "total_amount", unit = "KZT" }
+affects_numbers = true
+note = "Сказал бы без вопроса: все суммы в базе в тенге, колонки с валютой нет."
+
+[[add]]
+table = "public.order_items"
+kind = "unit"
+text = "line_amount — в тенге, с учётом скидки"
+data = { column = "line_amount", unit = "KZT" }
+affects_numbers = true
+note = "Сказал бы без вопроса: все суммы в тенге."
+
+[[add]]
+table = "public.order_items"
+kind = "unit"
+text = "unit_price — цена за штуку в тенге"
+data = { column = "unit_price", unit = "KZT" }
+affects_numbers = true
+note = "Сказал бы без вопроса: все суммы в тенге."
+
+[[add]]
+table = "public.payments"
+kind = "unit"
+text = "amount — в тенге"
+data = { column = "amount", unit = "KZT" }
+affects_numbers = true
+note = "Сказал бы без вопроса: все суммы в тенге."
+
+[[add]]
+table = "public.products"
+kind = "unit"
+text = "list_price — прайсовая цена за штуку в тенге"
+data = { column = "list_price", unit = "KZT" }
+affects_numbers = true
+note = "Сказал бы без вопроса: все суммы в тенге."
+
+# --- Без вопроса: что лежит в шапке заказа
+[[add]]
+table = "public.orders"
+kind = "measure"
+text = "total_amount — итог заказа целиком (сумма его строк); считать по заказам, а не по строкам"
+data = { name = "total_amount", sql = "sum(total_amount)", table = "public.orders", date = "order_date", additive = "по заказам, не по строкам" }
+affects_numbers = true
+note = "Сказал бы без вопроса: это итог в шапке, строки заказа лежат в order_items."

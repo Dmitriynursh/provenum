@@ -1,0 +1,78 @@
+{
+  "id": "Q-16",
+  "source": "bench_stock",
+  "kind": "clear",
+  "text": "Сколько болтов М10 (без оцинкованных) лежит сейчас на всех складах?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "остаток нельзя складывать по датам: берут последний снимок",
+    "составной ключ места хранения",
+    "почти тёзка: «Болт М10 оцинкованный»"
+  ],
+  "note": "",
+  "human_answers": [],
+  "default_answer": "Реши сам.",
+  "sql": "select sum(b.qty) from stock_balance b join items i on i.item_id = b.item_id where i.name = 'Болт М10' and b.as_of = (select max(as_of) from stock_balance)",
+  "verification": {
+    "sql": "select sum(qty) from stock_balance where item_id = (select item_id from items where name = 'Болт М10') and as_of = date '2025-12-31'",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "3289.000"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "sum_over_dates",
+      "checks": [
+        "Ч-09"
+      ],
+      "description": "остатки на все даты сложены",
+      "reading": false,
+      "sql": "select sum(b.qty) from stock_balance b join items i on i.item_id = b.item_id where i.name = 'Болт М10'",
+      "items": [
+        {
+          "type": "number",
+          "value": "63318.000"
+        }
+      ]
+    },
+    {
+      "cause": "fan_out",
+      "checks": [
+        "Ч-02",
+        "Ч-03"
+      ],
+      "description": "соединение с местами хранения по одной колонке размножило строки",
+      "reading": false,
+      "sql": "select sum(b.qty) from stock_balance b join items i on i.item_id = b.item_id join locations l on l.loc_id = b.loc_id where i.name = 'Болт М10' and b.as_of = (select max(as_of) from stock_balance)",
+      "items": [
+        {
+          "type": "number",
+          "value": "16445.000"
+        }
+      ]
+    },
+    {
+      "cause": "similar_name",
+      "checks": [],
+      "description": "отбор по началу названия захватил оцинкованный болт",
+      "reading": true,
+      "sql": "select sum(b.qty) from stock_balance b join items i on i.item_id = b.item_id where i.name like 'Болт М10%' and b.as_of = (select max(as_of) from stock_balance)",
+      "items": [
+        {
+          "type": "number",
+          "value": "4484.000"
+        }
+      ]
+    }
+  ]
+}

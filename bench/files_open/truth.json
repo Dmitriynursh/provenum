@@ -1,0 +1,336 @@
+{
+ "departments": {
+  "theme": "кадры, справочник с разным написанием одного имени",
+  "grain": [
+   "dept_id"
+  ],
+  "keys_forbidden_verified": [
+   [
+    "dept_name"
+   ]
+  ]
+ },
+ "employees": {
+  "theme": "кадры, номер с ведущими нулями",
+  "grain": [
+   "tab_no"
+  ],
+  "relations": [
+   [
+    "dept_id",
+    "departments"
+   ]
+  ],
+  "main_date": "hired",
+  "tab_no_is_text": true
+ },
+ "timesheet_2024_04_reexport": {
+  "theme": "кадры, повторная выгрузка апреля с перекрытием",
+  "grain": [
+   "tab_no",
+   "work_date"
+  ],
+  "main_date": "work_date",
+  "sibling_overlap": {
+   "with": "timesheet_2024_04",
+   "rows": 951
+  },
+  "relations": [
+   [
+    "tab_no",
+    "employees"
+   ]
+  ]
+ },
+ "timesheet_2024_03": {
+  "theme": "кадры, табель, соседние месяцы",
+  "grain": [
+   "tab_no",
+   "work_date"
+  ],
+  "main_date": "work_date",
+  "sibling_with": "timesheet_2024_04",
+  "relations": [
+   [
+    "tab_no",
+    "employees"
+   ]
+  ]
+ },
+ "timesheet_2024_04": {
+  "theme": "кадры, табель, соседние месяцы",
+  "grain": [
+   "tab_no",
+   "work_date"
+  ],
+  "main_date": "work_date",
+  "sibling_with": "timesheet_2024_03",
+  "relations": [
+   [
+    "tab_no",
+    "employees"
+   ]
+  ]
+ },
+ "patients": {
+  "theme": "клиника, номер с ведущими нулями, дата рождения",
+  "grain": [
+   "patient_no"
+  ],
+  "no_main_date": true
+ },
+ "visits": {
+  "theme": "клиника, повторная выгрузка",
+  "grain": null,
+  "duplicate_rows": 25,
+  "main_date": "visit_date",
+  "keys_forbidden_verified": [
+   [
+    "visit_id"
+   ]
+  ],
+  "relations_forbidden_verified": [
+   [
+    "patient_no",
+    "patients"
+   ]
+  ],
+  "relations_assumed_normalized": [
+   [
+    "patient_no",
+    "patients"
+   ]
+  ]
+ },
+ "students": {
+  "theme": "школа, маленький файл на 12 строк",
+  "grain": [
+   "student_id"
+  ],
+  "small_file": true
+ },
+ "grades": {
+  "theme": "школа, попытки, «Итого» внутри данных, дата частью текстом",
+  "grain": [
+   "student_id",
+   "subject",
+   "attempt"
+  ],
+  "total_row_inside": true,
+  "relations": [
+   [
+    "student_id",
+    "students"
+   ]
+  ],
+  "main_date": "taken"
+ },
+ "shipments": {
+  "theme": "логистика, суммы в разных валютах в одной колонке, случайный ключ-мера weight_kg",
+  "grain": [
+   "shipment_id"
+  ],
+  "keys_forbidden_verified": [
+   [
+    "weight_kg"
+   ],
+   [
+    "amount"
+   ]
+  ],
+  "mixed_currency_column": "amount",
+  "main_date": "ship_date"
+ },
+ "daily_volume": {
+  "theme": "логистика, накопленный итог рядом с оборотом",
+  "grain": [
+   "day"
+  ],
+  "main_date": "day",
+  "nonadditive": [
+   "cum_volume"
+  ],
+  "keys_forbidden_verified": [
+   [
+    "volume"
+   ],
+   [
+    "cum_volume"
+   ]
+  ]
+ },
+ "ledger": {
+  "theme": "финансы, пусто и «н/д», «Итого» внутри данных",
+  "grain": [
+   "entry_id"
+  ],
+  "main_date": "entry_date",
+  "total_row_inside": true
+ },
+ "meter_readings": {
+  "theme": "энергия, накопительные показания",
+  "grain": [
+   "meter_id",
+   "read_on"
+  ],
+  "main_date": "read_on",
+  "nonadditive": [
+   "kwh_total"
+  ]
+ },
+ "books": {
+  "theme": "библиотека, маленький файл на 8 строк",
+  "grain": [
+   "book_id"
+  ],
+  "small_file": true
+ },
+ "readers": {
+  "theme": "библиотека",
+  "grain": [
+   "reader_id"
+  ]
+ },
+ "loans": {
+  "theme": "библиотека, один ко многим между файлами",
+  "grain": [
+   "loan_id"
+  ],
+  "main_date": "loaned_on",
+  "relations": [
+   [
+    "book_id",
+    "books"
+   ],
+   [
+    "reader_id",
+    "readers"
+   ]
+  ],
+  "event_pair": [
+   "loaned_on",
+   "returned_on"
+  ]
+ },
+ "batches": {
+  "theme": "производство, кириллица и пробелы в названиях колонок, случайный ключ-мера",
+  "grain": [
+   "Номер партии"
+  ],
+  "keys_forbidden_verified": [
+   [
+    "Масса, кг"
+   ],
+   [
+    "Пробег / м"
+   ]
+  ],
+  "main_date": "Дата выпуска"
+ },
+ "weather_small": {
+  "theme": "погода, файл на 10 строк, все значения разные",
+  "grain": [
+   "day"
+  ],
+  "small_file": true,
+  "keys_forbidden_verified": [
+   [
+    "temp_c"
+   ],
+   [
+    "rain_mm"
+   ]
+  ]
+ },
+ "sales_orders": {
+  "theme": "продажи, номер заказа уникален в двух таблицах",
+  "grain": [
+   "order_no"
+  ],
+  "main_date": "order_date"
+ },
+ "sales_invoices": {
+  "theme": "продажи, счета: номер заказа уникален и тут, связь «один к одному» — только предположение",
+  "grain": [
+   "order_no"
+  ],
+  "main_date": "invoice_date",
+  "relations_assumed_only": [
+   [
+    "order_no",
+    "sales_orders"
+   ]
+  ]
+ },
+ "sales_payments": {
+  "theme": "продажи, платежи: два подходящих родителя",
+  "grain": [
+   "payment_id"
+  ],
+  "main_date": "paid_on",
+  "relation_ambiguous": [
+   "order_no",
+   [
+    "sales_orders",
+    "sales_invoices"
+   ]
+  ]
+ },
+ "ref_status": {
+  "theme": "справочник на 4 строки",
+  "grain": [
+   "status_code"
+  ],
+  "small_file": true
+ },
+ "ref_region": {
+  "theme": "справочник на 12 строк",
+  "grain": [
+   "region_id"
+  ],
+  "small_file": true
+ },
+ "ref_nomenclature": {
+  "theme": "справочник на 40 строк",
+  "grain": [
+   "item_code"
+  ]
+ },
+ "support_tickets": {
+  "theme": "заявки, ссылки на малые справочники",
+  "grain": [
+   "ticket_id"
+  ],
+  "main_date": "opened",
+  "relations": [
+   [
+    "status_code",
+    "ref_status"
+   ],
+   [
+    "region_id",
+    "ref_region"
+   ],
+   [
+    "item_code",
+    "ref_nomenclature"
+   ]
+  ]
+ },
+ "warehouse_moves": {
+  "theme": "склад: единицы в названиях колонок, разные единицы у строк, процент",
+  "grain": [
+   "move_id"
+  ],
+  "main_date": "moved_on",
+  "units": [
+   "Цена, руб",
+   "Объём, м3",
+   "Масса, г"
+  ],
+  "mixed_units": "Количество",
+  "nonadditive": [
+   "Скидка, %"
+  ]
+ }
+}

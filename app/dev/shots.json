@@ -1,0 +1,530 @@
+[
+ {
+  "name": "start",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": []
+ },
+ {
+  "name": "home",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   }
+  ]
+ },
+ {
+  "name": "analysis",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Почему|Why|первый анализ|first analysis"
+   }
+  ]
+ },
+ {
+  "name": "knowledge",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Знания|Knowledge"
+   }
+  ]
+ },
+ {
+  "name": "sources",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Источники|Sources"
+   }
+  ]
+ },
+ {
+  "name": "journal",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Журнал|Journal"
+   }
+  ]
+ },
+ {
+  "name": "dashboard",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "За период|за период|for the period"
+   }
+  ]
+ },
+ {
+  "name": "settings-model",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Настройки|Settings"
+   }
+  ]
+ },
+ {
+  "name": "export",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Почему|Why|первый анализ|first analysis"
+   },
+   {
+    "click": "Выгрузить|Export"
+   }
+  ]
+ },
+ {
+  "name": "new-project",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "click": "^Файлы|^Files"
+   }
+  ]
+ },
+ {
+  "name": "postgres",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "click": "^База PostgreSQL|^PostgreSQL"
+   }
+  ]
+ },
+ {
+  "name": "start",
+  "lang": "en",
+  "theme": "dark",
+  "actions": []
+ },
+ {
+  "name": "home",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   }
+  ]
+ },
+ {
+  "name": "analysis",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Почему|Why|первый анализ|first analysis"
+   }
+  ]
+ },
+ {
+  "name": "knowledge",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Знания|Knowledge"
+   }
+  ]
+ },
+ {
+  "name": "sources",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Источники|Sources"
+   }
+  ]
+ },
+ {
+  "name": "journal",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Журнал|Journal"
+   }
+  ]
+ },
+ {
+  "name": "dashboard",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "За период|за период|for the period"
+   }
+  ]
+ },
+ {
+  "name": "settings-model",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Настройки|Settings"
+   }
+  ]
+ },
+ {
+  "name": "export",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Почему|Why|первый анализ|first analysis"
+   },
+   {
+    "click": "Выгрузить|Export"
+   }
+  ]
+ },
+ {
+  "name": "new-project",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "click": "^Файлы|^Files"
+   }
+  ]
+ },
+ {
+  "name": "postgres",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "click": "^База PostgreSQL|^PostgreSQL"
+   }
+  ]
+ },
+ {
+  "name": "passport",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Почему|Why|первый анализ|first analysis"
+   },
+   {
+    "clickNum": true
+   }
+  ]
+ },
+ {
+  "name": "period",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Почему|Why|первый анализ|first analysis"
+   },
+   {
+    "click": "Параметры|Parameters"
+   }
+  ]
+ },
+ {
+  "name": "passport",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Почему|Why|первый анализ|first analysis"
+   },
+   {
+    "clickNum": true
+   }
+  ]
+ },
+ {
+  "name": "period",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Почему|Why|первый анализ|first analysis"
+   },
+   {
+    "click": "Параметры|Parameters"
+   }
+  ]
+ },
+ {
+  "name": "file-wizard",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "pickFile": true
+   },
+   {
+    "click": "^Файлы|^Files"
+   },
+   {
+    "click": "Выбрать файлы|Choose files"
+   },
+   {
+    "wait": 2500
+   }
+  ]
+ },
+ {
+  "name": "file-wizard",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "pickFile": true
+   },
+   {
+    "click": "^Файлы|^Files"
+   },
+   {
+    "click": "Выбрать файлы|Choose files"
+   },
+   {
+    "wait": 2500
+   }
+  ]
+ },
+ {
+  "name": "build",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Собрать по таблице|Build from a table"
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "css": "dialog [role=option]"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "wait": 6000
+   }
+  ]
+ },
+ {
+  "name": "pick",
+  "lang": "ru",
+  "theme": "dark",
+  "agent": true,
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "click": "^(Данные|Data)"
+   },
+   {
+    "wait": 1200
+   }
+  ]
+ },
+ {
+  "name": "build",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "Собрать по таблице|Build from a table"
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "css": "dialog [role=option]"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "wait": 6000
+   }
+  ]
+ },
+ {
+  "name": "pick",
+  "lang": "en",
+  "theme": "dark",
+  "agent": true,
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "click": "^(Данные|Data)"
+   },
+   {
+    "wait": 1200
+   }
+  ]
+ },
+ {
+  "name": "editor",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "За период|за период|for the period"
+   },
+   {
+    "click": "^(Править|Edit)$"
+   },
+   {
+    "css": "section.tile:nth-of-type(5) button[aria-label^='Настроить плитку'], section.tile:nth-of-type(5) button[aria-label^='Configure tile']"
+   },
+   {
+    "wait": 1200
+   }
+  ]
+ },
+ {
+  "name": "present",
+  "lang": "ru",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "За период|за период|for the period"
+   },
+   {
+    "click": "^(Показ|Present)$"
+   },
+   {
+    "wait": 1200
+   }
+  ]
+ },
+ {
+  "name": "editor",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "За период|за период|for the period"
+   },
+   {
+    "click": "^(Править|Edit)$"
+   },
+   {
+    "css": "section.tile:nth-of-type(5) button[aria-label^='Настроить плитку'], section.tile:nth-of-type(5) button[aria-label^='Configure tile']"
+   },
+   {
+    "wait": 1200
+   }
+  ]
+ },
+ {
+  "name": "present",
+  "lang": "en",
+  "theme": "dark",
+  "actions": [
+   {
+    "demo": true
+   },
+   {
+    "nav": "За период|за период|for the period"
+   },
+   {
+    "click": "^(Показ|Present)$"
+   },
+   {
+    "wait": 1200
+   }
+  ]
+ }
+]

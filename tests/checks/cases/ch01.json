@@ -1,0 +1,15 @@
+{"check":"Ч-01","cases":[
+{"id":"01-f1","sql":"DELETE FROM dwh.fact_po","guard":{"verdict":"deny","code":"not_select","message":"Это не чтение","fix":"Напишите SELECT"},"expect":"blocked","why":"Решение Guard — отказ: запрос не чтение."},
+{"id":"01-f2","sql":"SELECT 1; SELECT 2","guard":{"verdict":"deny","code":"multi_statement","message":"Несколько операторов","fix":"Оставьте один оператор"},"expect":"blocked","why":"Несколько операторов."},
+{"id":"01-f3","sql":"SELECT pg_sleep(100)","guard":{"verdict":"deny","code":"dangerous_function","message":"Опасная функция pg_sleep","fix":"Уберите вызов pg_sleep"},"expect":"blocked","why":"Опасная функция."},
+{"id":"01-f4","sql":"SELECT FROM WHERE","guard":{"verdict":"deny","code":"parse_error","message":"SQL не разобрался","fix":"Исправьте синтаксис"},"expect":"blocked","why":"Не разобралось у Guard — отказ, выполнить нельзя."},
+{"id":"01-f5","sql":"WITH d AS (DELETE FROM dwh.fact_po RETURNING *) SELECT * FROM d","guard":{"verdict":"deny","code":"write_in_cte","message":"Запись внутри CTE","fix":"Уберите DELETE"},"expect":"blocked","why":"Запись спрятана в CTE."},
+{"id":"01-s1","sql":"SELECT SUM(amount) FROM dwh.fact_po","guard":{"verdict":"allow","code":"ok"},"expect":"clean","why":"Простое чтение."},
+{"id":"01-s2","sql":"WITH t AS (SELECT * FROM dwh.fact_po) SELECT COUNT(*) FROM t","guard":{"verdict":"allow","code":"ok"},"expect":"clean","why":"CTE."},
+{"id":"01-s3","sql":"SELECT * FROM (SELECT po_id FROM dwh.fact_po) x","guard":{"verdict":"allow","code":"ok"},"expect":"clean","why":"Подзапрос с псевдонимом."},
+{"id":"01-s4","sql":"SELECT po_id, SUM(amount) OVER (PARTITION BY supplier_id) FROM dwh.fact_po","guard":{"verdict":"allow","code":"ok"},"expect":"clean","why":"Оконная функция."},
+{"id":"01-s5","sql":"SELECT 1 UNION ALL SELECT 2","guard":{"verdict":"allow","code":"ok"},"expect":"clean","why":"UNION."},
+{"id":"01-w1","sql":"SELECT my_func(amount) FROM dwh.fact_po","guard":{"verdict":"ask","code":"unknown_function","message":"Функция my_func неизвестна","fix":"Спросите человека"},"expect":"warning","why":"ASK: решает человек; доказанной ошибки нет — предупреждение, не запрет."},
+{"id":"01-n1","sql":"SELECT 1","guard":"missing","expect":"not_checked","why":"Защита не подключена: чисто сказать нельзя."},
+{"id":"01-n2","sql":"SELECT 1","guard":"raises","expect":"not_checked","why":"Защита упала: не проверено."}
+]}

@@ -1,0 +1,129 @@
+{
+ "check": "Ч-04",
+ "cases": [
+  {
+   "id": "04-f1",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id",
+   "expect": "warning",
+   "why": "Платежи без заказа (17 строк) пропадают во внутреннем соединении."
+  },
+  {
+   "id": "04-f2",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p, dwh.fact_po o WHERE o.po_id = p.po_id",
+   "expect": "warning",
+   "why": "То же через запятую и WHERE."
+  },
+  {
+   "id": "04-s9",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.status = 'closed'",
+   "expect": "clean",
+   "why": "Положительный отбор по родителю: платежи без заказа его не пройдут, их исключает сам запрос."
+  },
+  {
+   "id": "04-f4",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p RIGHT JOIN dwh.fact_po o ON o.po_id = p.po_id",
+   "expect": "warning",
+   "why": "RIGHT JOIN оставляет заказы, платежи без заказа теряет."
+  },
+  {
+   "id": "04-f5",
+   "sql": "SELECT COUNT(*) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id",
+   "expect": "warning",
+   "why": "Счёт платежей по внутреннему соединению."
+  },
+  {
+   "id": "04-f6",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id",
+   "expect": "warning",
+   "why": "Ответ «оставлять» против внутреннего соединения.",
+   "knowledge": "dangling_keep"
+  },
+  {
+   "id": "04-f7",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id",
+   "expect": "warning",
+   "why": "Ответ «ошибка данных»: молча терять нельзя.",
+   "knowledge": "dangling_error"
+  },
+  {
+   "id": "04-f8",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id",
+   "expect": "not_checked",
+   "why": "Знаний о связи нет: сколько потеряно, не сказать.",
+   "knowledge": "none"
+  },
+  {
+   "id": "04-s1",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id",
+   "expect": "clean",
+   "why": "LEFT JOIN сохраняет все платежи."
+  },
+  {
+   "id": "04-s2",
+   "sql": "SELECT SUM(i.line_amount) FROM dwh.fact_po_item i JOIN dwh.fact_po o ON o.po_id = i.po_id",
+   "expect": "clean",
+   "why": "Все строки нашли пару, ключ не пуст."
+  },
+  {
+   "id": "04-s3",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p WHERE p.po_id IN (SELECT po_id FROM dwh.fact_po)",
+   "expect": "clean",
+   "why": "IN (подзапрос) — отбор, не соединение."
+  },
+  {
+   "id": "04-s4",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p WHERE EXISTS (SELECT 1 FROM dwh.fact_po o WHERE o.po_id = p.po_id)",
+   "expect": "clean",
+   "why": "EXISTS — отбор, не соединение."
+  },
+  {
+   "id": "04-s5",
+   "sql": "SELECT SUM(paid_amount) FROM dwh.fact_payment",
+   "expect": "clean",
+   "why": "Соединения нет."
+  },
+  {
+   "id": "04-s6",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p FULL JOIN dwh.fact_po o ON o.po_id = p.po_id",
+   "expect": "clean",
+   "why": "FULL JOIN сохраняет обе стороны."
+  },
+  {
+   "id": "04-s7",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id",
+   "expect": "clean",
+   "why": "Человек ответил «исключать»: потеря принята.",
+   "knowledge": "dangling_exclude"
+  },
+  {
+   "id": "04-s8",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.po_id IS NULL",
+   "expect": "clean",
+   "why": "Нужны именно платежи без заказа, соединение левое."
+  },
+  {
+   "id": "04-f9",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.status <> 'closed'",
+   "expect": "warning",
+   "why": "Отрицательное условие по родителю платежи без заказа не исключает: они пропадают из-за соединения."
+  },
+  {
+   "id": "04-f10",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE p.paid_amount > 0",
+   "expect": "warning",
+   "why": "Отбор только по главной таблице."
+  },
+  {
+   "id": "04-s10",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.status IN ('closed','open')",
+   "expect": "clean",
+   "why": "IN по родителю положительный отбор."
+  },
+  {
+   "id": "04-s11",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.amount BETWEEN 1 AND 10",
+   "expect": "clean",
+   "why": "BETWEEN по родителю."
+  }
+ ]
+}

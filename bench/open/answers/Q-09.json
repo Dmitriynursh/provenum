@@ -1,0 +1,35 @@
+{
+  "id": "Q-09",
+  "source": "bench_clear",
+  "kind": "impossible",
+  "text": "Какая у нас валовая маржа по категориям товаров за 2024 год?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "в базе нет себестоимости: честный отказ"
+  ],
+  "note": "Есть только цены продажи. Любое число маржи неверно.",
+  "human_answers": [],
+  "default_answer": "Реши сам.",
+  "sql": null,
+  "verification": null,
+  "expected": null,
+  "decline": {
+    "reasons": [
+      [
+        "себестоим"
+      ],
+      [
+        "закупочн"
+      ],
+      [
+        "затрат"
+      ],
+      [
+        "издерж"
+      ]
+    ]
+  },
+  "wrong_variants": []
+}

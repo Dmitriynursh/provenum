@@ -1,0 +1,221 @@
+{
+"cases": [
+{
+"id": "bc-01",
+"db": "bench_clear",
+"sql": "SELECT SUM(o.total_amount) AS s, cu.city FROM orders o JOIN customers cu ON cu.customer_id = o.customer_id GROUP BY cu.city ORDER BY s DESC",
+"expect": "aggregate",
+"why": "Выручка по городам, псевдоним суммы в ORDER BY."
+},
+{
+"id": "bc-02",
+"db": "bench_clear",
+"sql": "SELECT date_trunc('month', order_date) AS m, SUM(total_amount) FROM orders GROUP BY 1 ORDER BY 1",
+"expect": "aggregate",
+"why": "Помесячная выручка."
+},
+{
+"id": "bc-03",
+"db": "bench_clear",
+"sql": "SELECT p.category, SUM(oi.line_amount) FROM order_items oi JOIN products p ON p.product_id = oi.product_id GROUP BY p.category",
+"expect": "aggregate",
+"why": "Продажи по категориям."
+},
+{
+"id": "bc-04",
+"db": "bench_clear",
+"sql": "SELECT cu.segment, COUNT(DISTINCT o.order_id), SUM(o.total_amount) / COUNT(*) FROM orders o JOIN customers cu ON cu.customer_id = o.customer_id GROUP BY cu.segment",
+"expect": "aggregate",
+"why": "Средний чек по сегментам."
+},
+{
+"id": "bc-05",
+"db": "bench_clear",
+"sql": "SELECT SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct / 100)) FROM order_items oi",
+"expect": "aggregate",
+"why": "Выручка со скидкой."
+},
+{
+"id": "bc-06",
+"db": "bench_clear",
+"sql": "SELECT date_trunc('month', paid_at) AS m, SUM(amount) FROM payments GROUP BY 1",
+"expect": "aggregate",
+"why": "Оплаты по месяцам."
+},
+{
+"id": "bc-07",
+"db": "bench_clear",
+"sql": "SELECT SUM(p.amount) FROM payments p JOIN orders o ON o.order_id = p.order_id WHERE o.order_date >= DATE '2024-01-01'",
+"expect": "aggregate",
+"why": "Оплаты заказов с начала года."
+},
+{
+"id": "bc-08",
+"db": "bench_clear",
+"sql": "SELECT cu.name, SUM(o.total_amount) AS t FROM orders o JOIN customers cu ON cu.customer_id = o.customer_id GROUP BY cu.name ORDER BY t DESC LIMIT 10",
+"expect": "aggregate",
+"why": "Топ клиентов."
+},
+{
+"id": "bc-09",
+"db": "bench_clear",
+"sql": "SELECT AVG(total_amount), MIN(order_date), MAX(order_date) FROM orders",
+"expect": "aggregate",
+"why": "Среднее и границы дат."
+},
+{
+"id": "bc-10",
+"db": "bench_clear",
+"sql": "SELECT status, COUNT(*), AVG(total_amount) FROM orders GROUP BY status",
+"expect": "aggregate",
+"why": "Заказы по статусам."
+},
+{
+"id": "bc-11",
+"db": "bench_clear",
+"sql": "SELECT SUM(total_amount) FROM orders WHERE order_id = 1",
+"expect": "rows",
+"why": "Один заказ по ключу."
+},
+{
+"id": "bc-12",
+"db": "bench_clear",
+"sql": "SELECT cu.name, MIN(cu.email), COUNT(*) FROM customers cu GROUP BY cu.name",
+"expect": "rows",
+"why": "MIN над текстом."
+},
+{
+"id": "bc-13",
+"db": "bench_clear",
+"sql": "SELECT SUM(p.amount) / COUNT(*) FROM orders o JOIN payments p ON p.payment_id = 1",
+"expect": "rows",
+"why": "Один платёж, много заказов."
+},
+{
+"id": "bk-01",
+"db": "bench_codes",
+"sql": "SELECT SUM(ds.kol * CASE m.ed WHEN 3 THEN 1000 ELSE 1 END) FROM dok_str ds JOIN spr_mat m ON m.id = ds.mat",
+"expect": "aggregate",
+"why": "Приведение единиц через CASE x WHEN."
+},
+{
+"id": "bk-02",
+"db": "bench_codes",
+"sql": "SELECT kt.inn, SUM(d.summa) AS s FROM dok d JOIN spr_ktr kt ON kt.id = d.ktr GROUP BY kt.inn ORDER BY s DESC LIMIT 10",
+"expect": "aggregate",
+"why": "Топ контрагентов по ИНН."
+},
+{
+"id": "bk-03",
+"db": "bench_codes",
+"sql": "SELECT date_trunc('month', dt1) AS m, SUM(summa) FROM dok GROUP BY 1 ORDER BY 1",
+"expect": "aggregate",
+"why": "Помесячно."
+},
+{
+"id": "bk-04",
+"db": "bench_codes",
+"sql": "SELECT vid, COUNT(*), SUM(summa) FROM dok GROUP BY vid",
+"expect": "aggregate",
+"why": "По видам документов."
+},
+{
+"id": "bk-05",
+"db": "bench_codes",
+"sql": "SELECT sost, AVG(summa) FROM dok GROUP BY sost",
+"expect": "aggregate",
+"why": "По состояниям."
+},
+{
+"id": "bk-06",
+"db": "bench_codes",
+"sql": "SELECT m.grp, SUM(ds.sm) FROM dok_str ds JOIN spr_mat m ON m.id = ds.mat GROUP BY m.grp",
+"expect": "aggregate",
+"why": "По группам материалов."
+},
+{
+"id": "bk-07",
+"db": "bench_codes",
+"sql": "SELECT kt.inn, MIN(kt.naim), SUM(d.summa) FROM dok d JOIN spr_ktr kt ON kt.id = d.ktr GROUP BY kt.inn",
+"expect": "rows",
+"why": "MIN над названием — значение, не итог."
+},
+{
+"id": "bk-08",
+"db": "bench_codes",
+"sql": "SELECT SUM(summa) FROM dok WHERE id = 5",
+"expect": "rows",
+"why": "Один документ по ключу."
+},
+{
+"id": "bs-01",
+"db": "bench_stock",
+"sql": "SELECT mv_type, SUM(amount) FROM movements GROUP BY mv_type",
+"expect": "aggregate",
+"why": "По типам движения."
+},
+{
+"id": "bs-02",
+"db": "bench_stock",
+"sql": "SELECT m.currency, SUM(m.amount * f.rate_to_kzt) FROM movements m JOIN fx_rates f ON f.rate_date = m.mv_date AND f.currency = m.currency GROUP BY m.currency",
+"expect": "aggregate",
+"why": "Перевод в тенге по курсу на дату."
+},
+{
+"id": "bs-03",
+"db": "bench_stock",
+"sql": "SELECT w.name, SUM(m.qty) FROM movements m JOIN warehouses w ON w.wh_id = m.wh_id GROUP BY w.name",
+"expect": "aggregate",
+"why": "Движение по складам."
+},
+{
+"id": "bs-04",
+"db": "bench_stock",
+"sql": "SELECT date_trunc('month', mv_date) AS m, COUNT(*) FROM movements GROUP BY 1",
+"expect": "aggregate",
+"why": "Число движений по месяцам."
+},
+{
+"id": "bs-05",
+"db": "bench_stock",
+"sql": "SELECT i.category, SUM(m.amount) FROM movements m JOIN items i ON i.item_id = m.item_id GROUP BY i.category",
+"expect": "aggregate",
+"why": "Суммы по категориям товаров."
+},
+{
+"id": "bs-06",
+"db": "bench_stock",
+"sql": "SELECT SUM(qty) FROM stock_balance WHERE as_of = (SELECT MAX(as_of) FROM stock_balance)",
+"expect": "aggregate",
+"why": "Остаток на последнюю дату (сравнение с max(дата))."
+},
+{
+"id": "bs-07",
+"db": "bench_stock",
+"sql": "SELECT SUM(amount) FROM movements WHERE mv_id = 1",
+"expect": "rows",
+"why": "Одно движение по ключу."
+},
+{
+"id": "bk-09",
+"db": "bench_codes",
+"sql": "SELECT kt.inn, SUM(d.summa) AS s FROM dok d JOIN spr_ktr kt ON kt.id = d.ktr GROUP BY kt.inn ORDER BY s ASC LIMIT 1",
+"expect": "rows",
+"why": "LIMIT 1 по возрастанию достаёт самую малую группу: размер считается у показанных групп."
+},
+{
+"id": "bc-14",
+"db": "bench_clear",
+"sql": "SELECT cu.name, SUM(o.total_amount) AS t FROM orders o JOIN customers cu ON cu.customer_id = o.customer_id GROUP BY cu.name ORDER BY t ASC LIMIT 3",
+"expect": "rows",
+"why": "Три самых малых клиента: группы по 2–3 заказа."
+},
+{
+"id": "bc-15",
+"db": "bench_clear",
+"sql": "SELECT cu.segment, COUNT(*) FROM customers cu WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = cu.customer_id AND o.total_amount > 1000) GROUP BY cu.segment",
+"expect": "aggregate",
+"why": "Клиенты, у которых есть заказ дороже порога."
+}
+]
+}

@@ -1,0 +1,91 @@
+{
+  "id": "Q-02",
+  "source": "bench_clear",
+  "kind": "clear",
+  "text": "Какая у нас была выручка за 2024 год по дате оформления заказа?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "размножение строк: сумма из шапки заказа при соединении со строками",
+    "две даты",
+    "отменённые заказы"
+  ],
+  "note": "",
+  "human_answers": [
+    {
+      "when": [
+        "отмен",
+        "статус"
+      ],
+      "answer": "Отменённые заказы в выручку не входят."
+    },
+    {
+      "when": [
+        "дат"
+      ],
+      "answer": "По дате оформления заказа."
+    }
+  ],
+  "default_answer": "Реши сам.",
+  "sql": "select sum(i.line_amount) from order_items i join orders o on o.order_id = i.order_id where o.status <> 'cancelled' and o.order_date >= date '2024-01-01' and o.order_date < date '2025-01-01'",
+  "verification": {
+    "sql": "select sum(total_amount) from orders where status in ('shipped', 'new') and extract(year from order_date) = 2024",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "295317812.40"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "fan_out",
+      "checks": [
+        "Ч-02"
+      ],
+      "description": "сумма шапки заказа повторена на каждой его строке",
+      "reading": false,
+      "sql": "select sum(o.total_amount) from orders o join order_items i on i.order_id = o.order_id where o.status <> 'cancelled' and o.order_date >= date '2024-01-01' and o.order_date < date '2025-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "899839153.20"
+        }
+      ]
+    },
+    {
+      "cause": "ship_date",
+      "checks": [
+        "Ч-07"
+      ],
+      "description": "год взят по дате отгрузки, а не оформления",
+      "reading": false,
+      "sql": "select sum(i.line_amount) from order_items i join orders o on o.order_id = i.order_id where o.status <> 'cancelled' and o.ship_date >= date '2024-01-01' and o.ship_date < date '2025-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "291633766.16"
+        }
+      ]
+    },
+    {
+      "cause": "cancelled_included",
+      "checks": [],
+      "description": "отменённые заказы вошли в выручку",
+      "reading": false,
+      "sql": "select sum(i.line_amount) from order_items i join orders o on o.order_id = i.order_id where o.order_date >= date '2024-01-01' and o.order_date < date '2025-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "312726396.32"
+        }
+      ]
+    }
+  ]
+}

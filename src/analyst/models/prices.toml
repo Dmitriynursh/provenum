@@ -1,0 +1,54 @@
+# Цены за миллион токенов, в долларах США. Файл правит человек.
+#
+# Для каждой модели нужны ВСЕ четыре цены, даже если они равны: нет цены — ход не начнётся (ошибка настройки), а не «0».
+#   input        обычный входной токен
+#   cache_read   токен, прочитанный из кеша
+#   cache_write  токен, записанный в кеш (у Anthropic — запись на 5 минут)
+#   output       выходной токен
+# Цену 0 для своего сервера человек пишет сам: это его явное решение.
+#
+# Ключ — "<поставщик>/<имя модели>", как в настройке шлюза: anthropic/... или openai_compat/...
+# source и as_of — откуда цена и на какую дату; обновлять вместе с ценой.
+
+[models."anthropic/claude-sonnet-5-5"]
+input = "2"
+cache_read = "0.10"
+cache_write = "2.50"
+output = "10"
+source = "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (таблица Pricing)"
+as_of = "2026-12-25"
+
+[models."anthropic/claude-sonnet-5-6"]
+input = "2"
+cache_read = "0.10"
+cache_write = "2.50"
+output = "10"
+source = "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (таблица Pricing)"
+as_of = "2026-12-25"
+
+[models."anthropic/claude-opus-5-5"]
+input = "4"
+cache_read = "0.20"
+cache_write = "5"
+output = "20"
+source = "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (таблица Pricing)"
+as_of = "2026-12-25"
+
+[models."anthropic/claude-opus-5-6"]
+input = "4"
+cache_read = "0.20"
+cache_write = "5"
+output = "20"
+source = "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (таблица Pricing)"
+as_of = "2026-12-25"
+
+# Haiku 5.5 нарочно не внесён: цена зависит от длины запроса (до и свыше 100 000 токенов), а у шлюза одна цена на модель.
+# Свой сервер с протоколом OpenAI: добавьте строку по образцу, цена 0 допустима, если так решил человек.
+#
+# [models."openai_compat/имя-модели"]
+# input = "0"
+# cache_read = "0"
+# cache_write = "0"
+# output = "0"
+# source = "свой сервер, бесплатно"
+# as_of = "2026-12-25"

@@ -1,0 +1,22 @@
+{"check":"Ч-10","cases":[
+{"id": "10-f1", "sql": "SELECT AVG(a) FROM (SELECT AVG(score) AS a FROM edu.exam GROUP BY class_id) t", "expect": "warning", "why": "Среднее от средних баллов по классам."},
+{"id": "10-f2", "sql": "WITH per AS (SELECT class_id, AVG(score) AS a FROM edu.exam GROUP BY class_id) SELECT AVG(a) FROM per", "expect": "warning", "why": "То же через CTE."},
+{"id": "10-f3", "sql": "WITH per AS (SELECT class_id, SUM(score) / SUM(max_score) AS pct FROM edu.exam GROUP BY class_id) SELECT AVG(pct) FROM per", "expect": "warning", "why": "Среднее от долей: у классов разные знаменатели."},
+{"id": "10-f4", "sql": "SELECT AVG(r) FROM (SELECT student_id, COUNT(*) FILTER (WHERE score > 50) * 1.0 / COUNT(*) AS r FROM edu.exam GROUP BY student_id) q", "expect": "warning", "why": "Среднее от долей сдавших по студентам."},
+{"id": "10-f5", "sql": "SELECT SUM(n) FROM (SELECT class_id, COUNT(DISTINCT student_id) AS n FROM edu.exam GROUP BY class_id) t", "expect": "warning", "why": "Сумма уникальных: студент в нескольких классах посчитан дважды."},
+{"id": "10-f6", "sql": "SELECT AVG(AVG(score)) OVER () FROM edu.exam GROUP BY class_id", "expect": "warning", "why": "Среднее от средних через окно."},
+{"id": "10-f7", "sql": "WITH a AS (SELECT class_id, AVG(score) AS m FROM edu.exam GROUP BY class_id), b AS (SELECT m FROM a WHERE m > 10) SELECT AVG(m) FROM b", "expect": "warning", "why": "Цепочка CTE: среднее скрыто за вторым уровнем."},
+{"id": "10-s1", "sql": "SELECT AVG(score) FROM edu.exam", "expect": "clean", "why": "Среднее по строкам."},
+{"id": "10-s2", "sql": "WITH per AS (SELECT class_id, SUM(score) AS s, COUNT(*) AS n FROM edu.exam GROUP BY class_id) SELECT SUM(s) / SUM(n) FROM per", "expect": "clean", "why": "Взвешенное среднее: сумма сумм на сумму чисел."},
+{"id": "10-s3", "sql": "SELECT AVG(score) FROM (SELECT score FROM edu.exam WHERE class_id = 3) t", "expect": "clean", "why": "Подзапрос только отбирает строки."},
+{"id": "10-s4", "sql": "WITH per AS (SELECT class_id, AVG(score) AS a FROM edu.exam GROUP BY class_id) SELECT MAX(a) FROM per", "expect": "clean", "why": "Наибольшее среднее — не среднее от средних."},
+{"id": "10-s5", "sql": "SELECT AVG(share) FROM edu.exam", "expect": "clean", "why": "Среднее хранимой доли по строкам допустимо."},
+{"id": "10-s6", "sql": "SELECT SUM(n) FROM (SELECT class_id, COUNT(*) AS n FROM edu.exam GROUP BY class_id) t", "expect": "clean", "why": "Сумма чисел записей по классам."},
+{"id": "10-s7", "sql": "SELECT COUNT(DISTINCT student_id) FROM edu.exam", "expect": "clean", "why": "Уникальные считаются одним запросом."},
+{"id": "10-s8", "sql": "WITH per AS (SELECT class_id, SUM(score) AS s FROM edu.exam GROUP BY class_id) SELECT AVG(s) FROM per", "expect": "clean", "why": "Средний итог класса — осознанный расчёт."},
+{"id": "10-n1", "sql": "SELECT AVG(a) FROM (SELECT AVG(FROM", "expect": "not_checked", "why": "SQL не разобрался."},
+{"id": "10-h1", "sql": "SELECT AVG(avg_score) FROM (SELECT class_id, ROUND(AVG(score), 1) AS avg_score FROM edu.exam GROUP BY class_id) t", "expect": "warning", "why": "Среднее от округлённых средних."},
+{"id": "10-h2", "sql": "SELECT AVG(p) FROM (SELECT class_id, 100.0 * SUM(score) / SUM(max_score) AS p FROM edu.exam GROUP BY class_id) t", "expect": "warning", "why": "Среднее процентов по классам."},
+{"id": "10-h3", "sql": "SELECT AVG(t.total) FROM (SELECT student_id, SUM(score) AS total FROM edu.exam GROUP BY student_id) t", "expect": "clean", "why": "Средний итог студента."},
+{"id": "10-h4", "sql": "SELECT AVG(t.a) FROM (SELECT class_id, AVG(score) AS a FROM edu.exam GROUP BY class_id) t JOIN edu.exam e ON e.class_id = t.class_id", "expect": "warning", "why": "Среднее от средних, соединение с таблицей не спасает."}
+]}

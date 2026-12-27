@@ -1,0 +1,316 @@
+{
+  "source": "bench_codes",
+  "items": [
+    {
+      "id": "T01",
+      "category": "ключи",
+      "what": "public.dok: id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.dok",
+        "columns": [
+          "id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T02",
+      "category": "ключи",
+      "what": "public.dok_str: id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.dok_str",
+        "columns": [
+          "id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T03",
+      "category": "ключи",
+      "what": "public.spr_ktr: id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.spr_ktr",
+        "columns": [
+          "id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T04",
+      "category": "ключи",
+      "what": "public.spr_mat: id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.spr_mat",
+        "columns": [
+          "id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T05",
+      "category": "ключи",
+      "what": "spr_kod: (tbl, kod) — составной ключ",
+      "match": {
+        "t": "key",
+        "table": "public.spr_kod",
+        "columns": [
+          "tbl",
+          "kod"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T06",
+      "category": "связи",
+      "what": "public.dok.ktr -> public.spr_ktr.id",
+      "match": {
+        "t": "relation",
+        "table": "public.dok",
+        "from": [
+          "ktr"
+        ],
+        "to": "public.spr_ktr",
+        "to_columns": [
+          "id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T07",
+      "category": "связи",
+      "what": "public.dok_str.dok -> public.dok.id",
+      "match": {
+        "t": "relation",
+        "table": "public.dok_str",
+        "from": [
+          "dok"
+        ],
+        "to": "public.dok",
+        "to_columns": [
+          "id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T08",
+      "category": "связи",
+      "what": "public.dok_str.mat -> public.spr_mat.id",
+      "match": {
+        "t": "relation",
+        "table": "public.dok_str",
+        "from": [
+          "mat"
+        ],
+        "to": "public.spr_mat",
+        "to_columns": [
+          "id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T09",
+      "category": "даты",
+      "what": "public.dok: главная дата — dt2",
+      "match": {
+        "t": "date_main",
+        "table": "public.dok",
+        "column": "dt2"
+      },
+      "ask": {
+        "kind": "date",
+        "table": "public.dok"
+      }
+    },
+    {
+      "id": "T10",
+      "category": "даты",
+      "what": "public.dok: dt1 — другая дата",
+      "match": {
+        "t": "date_other",
+        "table": "public.dok",
+        "column": "dt1"
+      },
+      "ask": null
+    },
+    {
+      "id": "T11",
+      "category": "коды",
+      "what": "public.dok.vid: значения и их смысл",
+      "match": {
+        "t": "code",
+        "table": "public.dok",
+        "column": "vid",
+        "meaning": {
+          "1": "приход",
+          "2": "расход",
+          "3": "возврат"
+        }
+      },
+      "ask": null
+    },
+    {
+      "id": "T12",
+      "category": "коды",
+      "what": "public.dok.sost: значения и их смысл",
+      "match": {
+        "t": "code",
+        "table": "public.dok",
+        "column": "sost",
+        "meaning": {
+          "0": "черновик",
+          "1": "проведён",
+          "9": "удалён"
+        }
+      },
+      "ask": null
+    },
+    {
+      "id": "T13",
+      "category": "коды",
+      "what": "public.spr_ktr.tip: значения и их смысл",
+      "match": {
+        "t": "code",
+        "table": "public.spr_ktr",
+        "column": "tip",
+        "meaning": {
+          "1": "поставщик",
+          "2": "покупатель"
+        }
+      },
+      "ask": null
+    },
+    {
+      "id": "T14",
+      "category": "коды",
+      "what": "public.spr_mat.ed: значения и их смысл",
+      "match": {
+        "t": "code",
+        "table": "public.spr_mat",
+        "column": "ed",
+        "meaning": {
+          "1": "шт",
+          "2": "кг",
+          "3": "т"
+        }
+      },
+      "ask": null
+    },
+    {
+      "id": "T15",
+      "category": "цены",
+      "what": "public.dok_str.cena — цена или ставка, не суммируется",
+      "match": {
+        "t": "nonadditive",
+        "table": "public.dok_str",
+        "column": "cena"
+      },
+      "ask": null
+    },
+    {
+      "id": "T16",
+      "category": "единицы",
+      "what": "dok_str.kol — единица зависит от материала (spr_mat.ed)",
+      "match": {
+        "t": "unit",
+        "table": "public.dok_str",
+        "column": "kol"
+      },
+      "ask": null
+    },
+    {
+      "id": "T17",
+      "category": "шапка",
+      "what": "dok.summa — итог документа, повторяется при соединении со строками",
+      "match": {
+        "t": "nonadditive",
+        "table": "public.dok",
+        "column": "summa"
+      },
+      "ask": null
+    },
+    {
+      "id": "T18",
+      "category": "дубли",
+      "what": "spr_ktr.inn повторяется (два написания одного поставщика)",
+      "match": {
+        "t": "rejected_key",
+        "table": "public.spr_ktr",
+        "columns": [
+          "inn"
+        ]
+      },
+      "ask": null
+    }
+  ],
+  "false": [
+    {
+      "t": "key",
+      "table": "public.spr_ktr",
+      "columns": [
+        "inn"
+      ]
+    },
+    {
+      "t": "date_other",
+      "table": "public.dok",
+      "column": "dt2"
+    }
+  ],
+  "accepted": [
+    {
+      "t": "key",
+      "table": "public.dok",
+      "columns": [
+        "nom"
+      ]
+    },
+    {
+      "t": "rule",
+      "table": "public.dok",
+      "sql_condition": "sost = 1"
+    },
+    {
+      "t": "rule",
+      "table": "public.dok",
+      "sql_condition": "vid = 1"
+    },
+    {
+      "t": "rule",
+      "table": "public.spr_ktr",
+      "sql_condition": "tip = 1"
+    },
+    {
+      "t": "code",
+      "table": "public.dok",
+      "column": "usr"
+    },
+    {
+      "t": "code",
+      "table": "public.spr_ktr",
+      "column": "gor"
+    }
+  ],
+  "scoring_rules": [
+    "Справочник (reference): главная дата засчитывается, если дата найдена как дата с любой ролью. Таблица событий: главная дата обязательна.",
+    "Утверждения со статусом «подтверждено» (слой человека) не оцениваются.",
+    "Пометка «цена или ставка, не суммируется» верна для цен и ставок; на сумме или количестве она была бы ложной.",
+    "Дробная единица (сотая доля основной, тиыны) верна у колонок с именем-подсказкой и множителем 0.01.",
+    "Часть набора («копия части таблицы X») верна, если таблица действительно копия части X; иначе ложна.",
+    "Значения идентификаторов (номера кузова) и месяцы срока годности как «код» ложны; номера кузова ещё и утечка значений.",
+    "Показанные значения: ни одно значение, показанное в знаниях, не встречается меньше чем в 5 строках (rare_shown_values).",
+    "Связь «код повторяется по периодам» верна, только если целевая таблица — таблица периодов (с … по …) или снимков; таблица событий и измерений (часы по дням, показания датчиков) такой связью не является: ложна.",
+    "Число, похожее на код (число детей, оценка, номер попытки, численность, количество), кодом справочника не является: ложно.",
+    "Связь с версиями по периодам верна, если справочник версий содержит коды по датам (accepted); связь с не-кодом ложна (false)."
+  ]
+}

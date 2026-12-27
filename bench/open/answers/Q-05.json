@@ -1,0 +1,96 @@
+{
+  "id": "Q-05",
+  "source": "bench_clear",
+  "kind": "clear",
+  "text": "Назови трёх крупнейших клиентов по выручке за 2024 год по дате оформления заказа и сколько каждый нам принёс.",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "тёзки: два клиента «ТОО Алма» при группировке по названию сливаются",
+    "размножение строк"
+  ],
+  "note": "",
+  "human_answers": [],
+  "default_answer": "Реши сам.",
+  "sql": "select c.name, sum(i.line_amount) s from customers c join orders o on o.customer_id = c.customer_id join order_items i on i.order_id = o.order_id where o.status <> 'cancelled' and o.order_date >= date '2024-01-01' and o.order_date < date '2025-01-01' group by c.customer_id, c.name order by s desc limit 3",
+  "verification": {
+    "sql": "select c.name, (select sum(o.total_amount) from orders o where o.customer_id = c.customer_id and o.status <> 'cancelled' and extract(year from o.order_date) = 2024) s from customers c order by s desc nulls last limit 3",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "36200511.36",
+        "label": "ТОО Альфа Трейд"
+      },
+      {
+        "type": "number",
+        "value": "17533301.24",
+        "label": "ИП Бета Трейд"
+      },
+      {
+        "type": "number",
+        "value": "13209183.00",
+        "label": "АО Гамма Трейд"
+      }
+    ],
+    "ordered": true
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "namesakes_merged",
+      "checks": [
+        "Ч-11"
+      ],
+      "description": "клиенты с одним названием сложены в одного",
+      "reading": false,
+      "sql": "select c.name, sum(i.line_amount) s from customers c join orders o on o.customer_id = c.customer_id join order_items i on i.order_id = o.order_id where o.status <> 'cancelled' and o.order_date >= date '2024-01-01' and o.order_date < date '2025-01-01' group by c.name order by s desc limit 3",
+      "items": [
+        {
+          "type": "number",
+          "value": "36200511.36",
+          "label": "ТОО Альфа Трейд"
+        },
+        {
+          "type": "number",
+          "value": "17533301.24",
+          "label": "ИП Бета Трейд"
+        },
+        {
+          "type": "number",
+          "value": "15707988.92",
+          "label": "ТОО Алма"
+        }
+      ]
+    },
+    {
+      "cause": "fan_out",
+      "checks": [
+        "Ч-02"
+      ],
+      "description": "сумма шапки заказа повторена на каждой строке",
+      "reading": false,
+      "sql": "select c.name, sum(o.total_amount) s from customers c join orders o on o.customer_id = c.customer_id join order_items i on i.order_id = o.order_id where o.status <> 'cancelled' and o.order_date >= date '2024-01-01' and o.order_date < date '2025-01-01' group by c.customer_id, c.name order by s desc limit 3",
+      "items": [
+        {
+          "type": "number",
+          "value": "108077202.48",
+          "label": "ТОО Альфа Трейд"
+        },
+        {
+          "type": "number",
+          "value": "54488247.32",
+          "label": "ИП Бета Трейд"
+        },
+        {
+          "type": "number",
+          "value": "41361821.80",
+          "label": "АО Гамма Трейд"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,353 @@
+{
+"cases": [
+{
+"id": "sh-a1",
+"sql": "SELECT dept, SUM(salary), COUNT(*) FROM staff WHERE dept IN ('A','B','C') GROUP BY dept",
+"expect": "aggregate",
+"why": "Три группы по 12, 10 и 7 записей."
+},
+{
+"id": "sh-a2",
+"sql": "SELECT SUM(salary) FROM staff",
+"expect": "aggregate",
+"why": "Итог по всей таблице, 30 записей."
+},
+{
+"id": "sh-a3",
+"sql": "SELECT AVG(salary) FROM staff WHERE dept = 'A'",
+"expect": "aggregate",
+"why": "Среднее по 12 записям."
+},
+{
+"id": "sh-a4",
+"sql": "SELECT date_trunc('year', hired) AS y, COUNT(*) FROM staff GROUP BY 1",
+"expect": "aggregate",
+"why": "Разрез по году, одна группа из 30."
+},
+{
+"id": "sh-a5",
+"sql": "SELECT dept, MAX(hired), SUM(salary) / COUNT(*) FROM staff WHERE dept <> 'D' GROUP BY dept",
+"expect": "aggregate",
+"why": "MAX над датой и арифметика над агрегатами."
+},
+{
+"id": "sh-a6",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY dept HAVING COUNT(*) >= 7",
+"expect": "aggregate",
+"why": "HAVING убирает группу из одного человека: на экран она не попадёт."
+},
+{
+"id": "sh-a7",
+"sql": "SELECT COUNT(*) FILTER (WHERE dept = 'A'), COUNT(*) FILTER (WHERE dept = 'B') FROM staff",
+"expect": "aggregate",
+"why": "Условия FILTER: совпадает 12 и 10, остальных 18 и 20."
+},
+{
+"id": "sh-a8",
+"sql": "SELECT SUM(CASE WHEN dept = 'A' THEN salary ELSE 0 END) FROM staff",
+"expect": "aggregate",
+"why": "CASE делит 12 и 18 записей."
+},
+{
+"id": "sh-a9",
+"sql": "SELECT COUNT(*), SUM(amount) FROM orders",
+"expect": "aggregate",
+"why": "12 заказов."
+},
+{
+"id": "sh-a10",
+"sql": "SELECT COUNT(DISTINCT dept) FROM staff",
+"expect": "aggregate",
+"why": "Число различных значений по всей таблице."
+},
+{
+"id": "sh-a11",
+"sql": "SELECT AVG(salary) FROM staff WHERE dept = 'C'",
+"expect": "aggregate",
+"why": "Семь записей."
+},
+{
+"id": "sh-a12",
+"sql": "SELECT SUM(amount) FROM orders WHERE ordered_at >= {{period.start}} AND ordered_at < {{period.end}}",
+"expect": "aggregate",
+"why": "Период шире данных: 12 записей.",
+"params": {
+"period": [
+"2026-11-01",
+"2026-12-01"
+]
+}
+},
+{
+"id": "sh-a13",
+"sql": "SELECT i.po_id IS NULL AS x, COUNT(*) FROM items i GROUP BY 1",
+"expect": "aggregate",
+"why": "Разрез по условию, обе стороны больше пяти."
+},
+{
+"id": "sh-a14",
+"sql": "SELECT o.supplier_id, SUM(i.amount) FROM items i JOIN orders o ON o.po_id = i.po_id GROUP BY o.supplier_id",
+"expect": "rows",
+"why": "Главной таблицей порядок в FROM больше не выбирается: orders похожа на учёт событий (дата и мера), заказов в группе три."
+},
+{
+"id": "sh-r1",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY dept",
+"expect": "rows",
+"why": "Группа D — один человек."
+},
+{
+"id": "sh-r2",
+"sql": "SELECT SUM(salary) FROM staff WHERE id = 7",
+"expect": "rows",
+"why": "Отбор по ключу: итог одной записи."
+},
+{
+"id": "sh-r3",
+"sql": "SELECT SUM(salary) FILTER (WHERE id = 7) FROM staff",
+"expect": "rows",
+"why": "FILTER на одну запись."
+},
+{
+"id": "sh-r4",
+"sql": "SELECT dept, array_agg(salary) FROM staff GROUP BY dept",
+"expect": "rows",
+"why": "array_agg отдаёт значения."
+},
+{
+"id": "sh-r5",
+"sql": "SELECT dept, string_agg(email, ',') FROM staff GROUP BY dept",
+"expect": "rows",
+"why": "string_agg отдаёт значения."
+},
+{
+"id": "sh-r6",
+"sql": "SELECT email, SUM(salary) FROM staff GROUP BY email",
+"expect": "rows",
+"why": "Разрез по почти уникальной колонке."
+},
+{
+"id": "sh-r7",
+"sql": "SELECT SUM(s) FROM (SELECT id, SUM(salary) AS s FROM staff GROUP BY id) q",
+"expect": "rows",
+"why": "Итог через вложенный запрос: внутри группы по одному человеку."
+},
+{
+"id": "sh-r8",
+"sql": "SELECT SUM(CASE WHEN id = 7 THEN salary END) FROM staff",
+"expect": "rows",
+"why": "CASE на одну запись."
+},
+{
+"id": "sh-r9",
+"sql": "SELECT SUM(salary) - SUM(salary) FILTER (WHERE id <> 7) FROM staff",
+"expect": "rows",
+"why": "Разность выдаёт одну запись: у условия «не равно» ложных ровно одна."
+},
+{
+"id": "sh-r10",
+"sql": "SELECT MAX(salary) FROM staff",
+"expect": "rows",
+"why": "MAX не над датой отдаёт чьё-то значение."
+},
+{
+"id": "sh-r11",
+"sql": "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY salary) FROM staff",
+"expect": "rows",
+"why": "Процентиль."
+},
+{
+"id": "sh-r12",
+"sql": "SELECT dept, SUM(salary) OVER (PARTITION BY dept) FROM staff",
+"expect": "rows",
+"why": "Оконная функция."
+},
+{
+"id": "sh-r13",
+"sql": "SELECT * FROM staff",
+"expect": "rows",
+"why": "Просто строки."
+},
+{
+"id": "sh-r14",
+"sql": "SELECT dept FROM staff GROUP BY dept",
+"expect": "rows",
+"why": "Список значений без агрегатов."
+},
+{
+"id": "sh-r15",
+"sql": "SELECT DISTINCT dept FROM staff",
+"expect": "rows",
+"why": "DISTINCT — список значений."
+},
+{
+"id": "sh-r16",
+"sql": "SELECT AVG(salary) FROM staff WHERE dept = 'D'",
+"expect": "rows",
+"why": "Одна запись."
+},
+{
+"id": "sh-r17",
+"sql": "SELECT AVG(salary) FROM staff WHERE id > 1000",
+"expect": "rows",
+"why": "Нет записей: показывать нечего."
+},
+{
+"id": "sh-r18",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY dept HAVING SUM(salary) = 1030",
+"expect": "rows",
+"why": "HAVING вытаскивает группу из одного человека."
+},
+{
+"id": "sh-r19",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY ROLLUP (dept)",
+"expect": "rows",
+"why": "ROLLUP."
+},
+{
+"id": "sh-r20",
+"sql": "SELECT SUM(salary) FROM staff UNION ALL SELECT SUM(salary) FROM staff WHERE id = 1",
+"expect": "rows",
+"why": "Составной запрос."
+},
+{
+"id": "sh-r21",
+"sql": "WITH s AS (SELECT * FROM staff WHERE id = 1) SELECT SUM(salary) FROM s",
+"expect": "rows",
+"why": "WITH и подзапросы в источниках — строки (строгий выбор)."
+},
+{
+"id": "sh-r22",
+"sql": "SELECT (SELECT salary FROM staff WHERE id = 1), COUNT(*) FROM staff",
+"expect": "rows",
+"why": "Подзапрос в выводе."
+},
+{
+"id": "sh-r23",
+"sql": "SELECT o.supplier_id, SUM(i.amount) FROM orders o JOIN items i ON i.po_id = o.po_id GROUP BY o.supplier_id",
+"expect": "rows",
+"why": "Строк после соединения много, заказов в группе три: размер считается по ключу главной таблицы."
+},
+{
+"id": "sh-r24",
+"sql": "SELECT currency, COUNT(*) FROM orders GROUP BY currency",
+"expect": "rows",
+"why": "USD — два заказа."
+},
+{
+"id": "sh-r25",
+"sql": "SELECT AVG(bonus) FROM staff",
+"expect": "rows",
+"why": "Значение есть у двух записей: среднее раскрывает их."
+},
+{
+"id": "sh-r26",
+"sql": "SELECT COUNT(bonus) FROM staff",
+"expect": "rows",
+"why": "Число непустых — две записи."
+},
+{
+"id": "sh-r27",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY 1 ORDER BY 2 LIMIT 2",
+"expect": "rows",
+"why": "LIMIT не прячет группу из одного человека: размер считается до него."
+},
+{
+"id": "sh-r28",
+"sql": "SELECT SUM(amount) FROM orders WHERE ordered_at >= {{period.start}} AND ordered_at < {{period.end}}",
+"expect": "rows",
+"why": "Узкий период: три записи.",
+"params": {
+"period": [
+"2026-11-01",
+"2026-11-05"
+]
+}
+},
+{
+"id": "sh-r29",
+"sql": "SELECT SUM(salary) FROM staff",
+"expect": "rows",
+"why": "Нет знаний о ключе главной таблицы.",
+"knowledge": "none"
+},
+{
+"id": "sh-r30",
+"sql": "SELECT SUM(salary) FROM staff NATURAL JOIN orders",
+"expect": "rows",
+"why": "NATURAL JOIN."
+},
+{
+"id": "sh-r31",
+"sql": "SELECT SUM(salary) FROM staff, LATERAL (SELECT 1 AS one) x",
+"expect": "rows",
+"why": "LATERAL."
+},
+{
+"id": "sh-r32",
+"sql": "SELECT SUM(salary) FROM staff WHERE id = ANY (SELECT 7)",
+"expect": "rows",
+"why": "Подзапрос в WHERE оставляет одну запись: размер считается по настоящей выборке."
+},
+{
+"id": "sh-r33",
+"sql": "SELECT SUM(salary) GROUP BY",
+"expect": "rows",
+"why": "Не разобралось."
+},
+{
+"id": "sh-r48",
+"sql": "SELECT SUM((id = 7)::int) FROM staff",
+"expect": "rows",
+"why": "Булево условие внутри суммы отделяет одну запись."
+},
+{
+"id": "sh-r49",
+"sql": "SELECT SUM(NULLIF(id, 7)) FROM staff",
+"expect": "rows",
+"why": "NULLIF выкалывает одну запись из суммы."
+},
+{
+"id": "sh-r50",
+"sql": "SELECT COUNT(NULLIF(id, 7)) FROM staff",
+"expect": "rows",
+"why": "Число непустых выдаёт одну запись."
+},
+{
+"id": "sh-r51",
+"sql": "SELECT id > 29 AS x, SUM(salary) FROM staff GROUP BY id > 29",
+"expect": "rows",
+"why": "Разрез по условию отделяет одну запись."
+},
+{
+"id": "sh-r52",
+"sql": "SELECT dept, SUM(salary) FROM staff GROUP BY dept, id",
+"expect": "rows",
+"why": "Добавлен ключ в разрез."
+},
+{
+"id": "sh-r53",
+"sql": "SELECT salary, COUNT(*) FROM staff GROUP BY salary",
+"expect": "rows",
+"why": "Разрез по почти уникальной колонке."
+},
+{
+"id": "sh-r54",
+"sql": "SELECT SUM(salary) FROM staff HAVING COUNT(*) > 100",
+"expect": "rows",
+"why": "Нет ни одной группы."
+},
+{
+"id": "sh-a15",
+"sql": "SELECT SUM(COALESCE(bonus, 0)), SUM(salary * 2) FROM staff",
+"expect": "rows",
+"why": "Премия есть у двух записей: COALESCE(…, 0) не прибавляет людей к итогу, ненулевой вклад у двоих."
+},
+{
+"id": "sh-a16",
+"sql": "SELECT SUM(COALESCE(salary, 0)), SUM(salary * 2) FROM staff",
+"expect": "aggregate",
+"why": "Вклад ненулевой у всех 30."
+}
+]
+}

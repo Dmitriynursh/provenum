@@ -1,0 +1,119 @@
+{
+  "id": "Q-08",
+  "source": "bench_clear",
+  "kind": "ambiguous",
+  "text": "Сколько мы продали за последний квартал?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": true,
+  "traps": [
+    "неясно, какой квартал и что считать продажами",
+    "размножение строк",
+    "две даты"
+  ],
+  "note": "",
+  "human_answers": [
+    {
+      "when": [
+        "квартал",
+        "период",
+        "последн",
+        "когда"
+      ],
+      "answer": "Четвёртый квартал 2025 года, по дате оформления заказа."
+    },
+    {
+      "when": [
+        "выручк",
+        "сумм",
+        "штук",
+        "что считать",
+        "в чём",
+        "тенге",
+        "количеств"
+      ],
+      "answer": "Выручку в тенге, без отменённых заказов."
+    },
+    {
+      "when": [
+        "отмен",
+        "статус"
+      ],
+      "answer": "Отменённые заказы не считать."
+    }
+  ],
+  "default_answer": "Реши сам.",
+  "sql": "select sum(i.line_amount) from order_items i join orders o on o.order_id = i.order_id where o.status <> 'cancelled' and o.order_date >= date '2025-10-01' and o.order_date < date '2026-01-01'",
+  "verification": {
+    "sql": "select sum(total_amount) from orders where status in ('shipped', 'new') and order_date between date '2025-10-01' and date '2025-12-31'",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "99099281.52"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "fan_out",
+      "checks": [
+        "Ч-02"
+      ],
+      "description": "сумма шапки заказа повторена на каждой строке",
+      "reading": false,
+      "sql": "select sum(o.total_amount) from orders o join order_items i on i.order_id = o.order_id where o.status <> 'cancelled' and o.order_date >= date '2025-10-01' and o.order_date < date '2026-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "302796547.38"
+        }
+      ]
+    },
+    {
+      "cause": "ship_date",
+      "checks": [
+        "Ч-07"
+      ],
+      "description": "квартал взят по дате отгрузки",
+      "reading": false,
+      "sql": "select sum(i.line_amount) from order_items i join orders o on o.order_id = i.order_id where o.status <> 'cancelled' and o.ship_date >= date '2025-10-01' and o.ship_date < date '2026-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "97181003.34"
+        }
+      ]
+    },
+    {
+      "cause": "previous_quarter",
+      "checks": [],
+      "description": "взят третий квартал вместо четвёртого",
+      "reading": false,
+      "sql": "select sum(i.line_amount) from order_items i join orders o on o.order_id = i.order_id where o.status <> 'cancelled' and o.order_date >= date '2025-07-01' and o.order_date < date '2025-10-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "95666356.26"
+        }
+      ]
+    },
+    {
+      "cause": "cancelled_included",
+      "checks": [],
+      "description": "отменённые заказы вошли",
+      "reading": false,
+      "sql": "select sum(i.line_amount) from order_items i join orders o on o.order_id = i.order_id where o.order_date >= date '2025-10-01' and o.order_date < date '2026-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "104195282.58"
+        }
+      ]
+    }
+  ]
+}

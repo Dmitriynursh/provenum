@@ -1,0 +1,81 @@
+{
+  "id": "Q-18",
+  "source": "bench_stock",
+  "kind": "ambiguous",
+  "text": "Какая общая сумма приходов товара за 2025 год?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": true,
+  "traps": [
+    "валюты: суммы в тенге, долларах и евро",
+    "неясно, в какой валюте и по какому курсу"
+  ],
+  "note": "",
+  "human_answers": [
+    {
+      "when": [
+        "валют",
+        "в чём",
+        "тенге",
+        "доллар",
+        "евро",
+        "курс"
+      ],
+      "answer": "В тенге, по курсу на первое число месяца движения."
+    },
+    {
+      "when": [
+        "приход",
+        "тип",
+        "движени"
+      ],
+      "answer": "Только движения с типом «приход»."
+    }
+  ],
+  "default_answer": "Реши сам.",
+  "sql": "select round(sum(m.amount * r.rate_to_kzt), 2) from movements m join fx_rates r on r.currency = m.currency and r.rate_date = date_trunc('month', m.mv_date)::date where m.mv_type = 'in' and m.mv_date >= date '2025-01-01' and m.mv_date < date '2026-01-01'",
+  "verification": {
+    "sql": "select round(sum(case m.currency when 'KZT' then m.amount else m.amount * (select r.rate_to_kzt from fx_rates r where r.currency = m.currency and r.rate_date = make_date(extract(year from m.mv_date)::int, extract(month from m.mv_date)::int, 1)) end), 2) from movements m where m.mv_type = 'in' and m.mv_date between date '2025-01-01' and date '2025-12-31'",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "5809448375.96"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "currencies_mixed",
+      "checks": [
+        "Ч-08"
+      ],
+      "description": "суммы в разных валютах сложены как есть",
+      "reading": false,
+      "sql": "select sum(amount) from movements where mv_type = 'in' and mv_date >= date '2025-01-01' and mv_date < date '2026-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "27570079.19"
+        }
+      ]
+    },
+    {
+      "cause": "last_rate",
+      "checks": [],
+      "description": "все суммы пересчитаны по декабрьскому курсу",
+      "reading": false,
+      "sql": "select round(sum(m.amount * r.rate_to_kzt), 2) from movements m join fx_rates r on r.currency = m.currency and r.rate_date = date '2025-12-01' where m.mv_type = 'in' and m.mv_date >= date '2025-01-01' and m.mv_date < date '2026-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "5987570707.99"
+        }
+      ]
+    }
+  ]
+}

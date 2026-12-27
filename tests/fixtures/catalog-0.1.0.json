@@ -1,0 +1,2953 @@
+{
+"aff_any_total": [
+"cols"
+],
+"aff_col": [
+"col"
+],
+"aff_col_totals": [
+"col"
+],
+"aff_copy": [
+"a",
+"b"
+],
+"aff_duplicates": [
+"t"
+],
+"aff_filter": [
+"t"
+],
+"aff_fraction": [
+"col"
+],
+"aff_join": [
+"ctab",
+"ptab"
+],
+"aff_joins_by": [
+"cols"
+],
+"aff_near_unique": [
+"t"
+],
+"aff_period_any": [
+"t"
+],
+"aff_sibling": [
+"a",
+"b"
+],
+"aff_state_filter": [
+"t"
+],
+"aff_stock": [
+"cols"
+],
+"aff_through_join": [
+"names"
+],
+"aff_units_mixed": [
+"col"
+],
+"aff_version": [
+"t"
+],
+"aff_versioned": [
+"ctab",
+"pcol",
+"ptab",
+"v"
+],
+"aff_zero": [
+"ctab",
+"ptab"
+],
+"agg_why": [
+"agg",
+"why"
+],
+"avg_avg": [
+"agg"
+],
+"avg_count_distinct": [
+"agg"
+],
+"avg_minmax": [
+"agg"
+],
+"avg_ratio": [
+"agg"
+],
+"avg_row_ratio": [
+"agg"
+],
+"bal_dates_unknown": [],
+"bal_how_assumed": [],
+"bal_how_knowledge": [],
+"bal_how_name": [],
+"bal_sum": [
+"agg",
+"column",
+"dates",
+"how",
+"table"
+],
+"bal_unk_date": [
+"column",
+"table"
+],
+"bal_unsure": [
+"hint",
+"list"
+],
+"brief_assumed": [],
+"brief_dates": [
+"list"
+],
+"brief_decisions": [
+"list"
+],
+"brief_doubts": [
+"n"
+],
+"brief_dup": [
+"n"
+],
+"brief_grain": [
+"cols",
+"sure"
+],
+"brief_head": [
+"n"
+],
+"brief_links": [
+"list"
+],
+"brief_main": [
+"col"
+],
+"brief_more": [
+"n"
+],
+"brief_no_key": [],
+"brief_noadd": [
+"cols"
+],
+"brief_other": [
+"cols"
+],
+"brief_periods": [
+"a",
+"b"
+],
+"brief_rows": [
+"rows"
+],
+"brief_units": [
+"cols"
+],
+"brief_words": [
+"list"
+],
+"by_sample": [],
+"chk_data_failed": [
+"err"
+],
+"chk_date_other": [
+"column",
+"main",
+"table"
+],
+"chk_internal": [
+"err"
+],
+"chk_not_parsed": [
+"reason"
+],
+"chk_not_run": [],
+"chk_unparsed": [
+"list"
+],
+"chk_unreadable": [
+"err"
+],
+"clk_mismatch": [
+"offset",
+"text",
+"want",
+"zone"
+],
+"clk_zone_unknown": [
+"offset",
+"text"
+],
+"clk_zone_unknown_named": [
+"offset",
+"text",
+"zone"
+],
+"code_dict": [
+"col",
+"hid",
+"pairs",
+"rare",
+"unc"
+],
+"code_dict_hid_after": [
+"hidden",
+"min"
+],
+"code_dict_hid_only": [
+"hidden",
+"min"
+],
+"code_dict_rare": [
+"n"
+],
+"code_dict_unc": [
+"list"
+],
+"code_hidden_all": [
+"col",
+"min",
+"nd"
+],
+"code_values": [
+"body",
+"col",
+"nd",
+"tail"
+],
+"code_values_tail": [
+"hidden",
+"min"
+],
+"currency_hid": [
+"hidden"
+],
+"currency_shown": [
+"hid",
+"values"
+],
+"date_assumed": [
+"column",
+"others",
+"table"
+],
+"date_attribute_note": [],
+"date_from": [
+"col",
+"pair",
+"span"
+],
+"date_main": [
+"col",
+"note",
+"span"
+],
+"date_main_unconfirmed": [
+"date",
+"dates",
+"table"
+],
+"date_open_now": [],
+"date_open_stub": [
+"value"
+],
+"date_other": [
+"col",
+"note",
+"span"
+],
+"date_other_assumed": [
+"column",
+"main",
+"table"
+],
+"date_other_event": [
+"col",
+"note",
+"pair",
+"span"
+],
+"date_reference_note": [],
+"date_to": [
+"col",
+"open",
+"pair",
+"span"
+],
+"date_unk_named": [
+"column",
+"named",
+"table"
+],
+"date_unk_siblings": [
+"dates",
+"table"
+],
+"date_unk_table": [
+"table"
+],
+"date_unk_unrec": [
+"column",
+"table"
+],
+"date_unnamed": [
+"column",
+"main",
+"table"
+],
+"date_unsure": [
+"hint",
+"list"
+],
+"dec_copy": [
+"a",
+"b"
+],
+"dec_cur_asis": [
+"cols"
+],
+"dec_cur_convert": [
+"cols"
+],
+"dec_cur_each": [
+"cols"
+],
+"dec_dang_error": [
+"ctab",
+"ptab"
+],
+"dec_dang_exclude": [
+"ctab",
+"ptab"
+],
+"dec_dang_keep": [
+"ctab",
+"ptab"
+],
+"dec_div100": [
+"col"
+],
+"dec_dup_no": [
+"col"
+],
+"dec_dup_yes": [
+"col"
+],
+"dec_dups_all": [
+"t"
+],
+"dec_dups_once": [
+"t"
+],
+"dec_filter_always": [
+"cond",
+"t"
+],
+"dec_filter_changed": [
+"cond",
+"t"
+],
+"dec_filter_intended": [
+"cond",
+"t"
+],
+"dec_filter_not_always": [
+"cond",
+"t"
+],
+"dec_filter_wrong": [
+"cond",
+"t"
+],
+"dec_flow": [
+"cols"
+],
+"dec_join_incomplete": [
+"ccols",
+"ctab",
+"pcols",
+"ptab"
+],
+"dec_join_intended": [
+"ccols",
+"ctab",
+"pcols",
+"ptab"
+],
+"dec_join_wrong": [
+"ccols",
+"ctab",
+"pcols",
+"ptab"
+],
+"dec_main_date": [
+"col",
+"t"
+],
+"dec_mult": [
+"col",
+"factor"
+],
+"dec_not_copy": [
+"a",
+"b"
+],
+"dec_not_fraction": [
+"col"
+],
+"dec_not_mult": [
+"col"
+],
+"dec_other": [
+"note"
+],
+"dec_pick_all": [
+"t"
+],
+"dec_pick_first": [
+"t"
+],
+"dec_pick_last": [
+"t"
+],
+"dec_pick_question": [
+"t"
+],
+"dec_rate_at": [
+"col",
+"ctab",
+"pcol",
+"ptab"
+],
+"dec_rate_latest": [
+"ctab",
+"pcol",
+"ptab"
+],
+"dec_rel_other": [
+"ccols",
+"ctab",
+"pcols",
+"ptab"
+],
+"dec_sib_all": [
+"a",
+"b"
+],
+"dec_sib_distinct": [
+"a",
+"b"
+],
+"dec_sib_no": [
+"a",
+"b"
+],
+"dec_sib_yes": [
+"a",
+"b"
+],
+"dec_stock": [
+"cols"
+],
+"dec_units_as_is": [
+"col",
+"unit"
+],
+"dec_units_convert": [
+"col",
+"unit"
+],
+"dec_units_separate": [
+"col",
+"unit"
+],
+"dec_ver_at": [
+"col",
+"ctab",
+"pcol",
+"ptab"
+],
+"dec_ver_latest": [
+"ctab",
+"pcol",
+"ptab"
+],
+"dec_version_no": [
+"entity",
+"t",
+"v"
+],
+"dec_version_yes": [
+"entity",
+"t",
+"v"
+],
+"dec_zero_diff": [
+"ccol",
+"ctab",
+"pcol",
+"ptab"
+],
+"dec_zero_same": [
+"ccol",
+"ctab",
+"hint",
+"pcol",
+"ptab"
+],
+"dup_distinct_measure": [
+"agg",
+"column",
+"table"
+],
+"dup_overlap": [
+"agg",
+"other",
+"rows",
+"table"
+],
+"dup_overlap_answer": [
+"agg",
+"other",
+"rows",
+"table"
+],
+"dup_overlap_no": [
+"agg",
+"other",
+"table"
+],
+"dup_removed_answer": [
+"agg",
+"table"
+],
+"dup_rows": [
+"agg",
+"dup",
+"rows",
+"table"
+],
+"dup_rows_answer": [
+"agg",
+"dup",
+"rows",
+"table"
+],
+"dup_subset": [
+"agg",
+"cols",
+"column",
+"table"
+],
+"dup_subset_unknown": [
+"agg",
+"column",
+"table"
+],
+"dup_unproven": [
+"agg",
+"table"
+],
+"dup_unproven_assumed": [
+"agg",
+"table"
+],
+"fact_dup_no": [
+"col"
+],
+"fact_dup_yes": [
+"col"
+],
+"fan_boundary": [
+"agg",
+"note",
+"root"
+],
+"fan_duplicated": [
+"agg",
+"child",
+"cols",
+"root"
+],
+"fan_proven": [
+"after",
+"agg",
+"before"
+],
+"fan_proven_ratio": [
+"after",
+"agg",
+"before",
+"k"
+],
+"fan_unknown": [
+"agg",
+"hint",
+"note",
+"what"
+],
+"fan_unknown_by": [
+"agg",
+"cols",
+"hint",
+"note",
+"what"
+],
+"file_again": [
+"old"
+],
+"file_c_continue": [],
+"file_c_date_dmy": [
+"d",
+"ex"
+],
+"file_c_date_mdy": [
+"d",
+"ex"
+],
+"file_c_dates_both": [
+"forms"
+],
+"file_c_drop": [],
+"file_c_empty": [],
+"file_c_fraction": [
+"ex",
+"fr"
+],
+"file_c_hdr_no": [],
+"file_c_hdr_yes": [],
+"file_c_keep": [],
+"file_c_negative": [],
+"file_c_pad": [],
+"file_c_pct_fraction": [],
+"file_c_pct_number": [],
+"file_c_rows_1": [],
+"file_c_rows_2": [],
+"file_c_rows_3": [],
+"file_c_shift_first": [],
+"file_c_shift_last": [],
+"file_c_sign_iso": [
+"pairs"
+],
+"file_c_sign_keep": [
+"signs"
+],
+"file_c_skip_errors": [],
+"file_c_skip_rows": [],
+"file_c_skip_short": [],
+"file_c_text": [],
+"file_c_text_keep": [],
+"file_c_thousands": [
+"ex",
+"th"
+],
+"file_c_unit_split": [
+"col",
+"ucol",
+"units"
+],
+"file_c_unit_split_one": [
+"col",
+"ucol",
+"units"
+],
+"file_c_unit_text": [],
+"file_date": [
+"d",
+"month",
+"y"
+],
+"file_diff_lost_col": [
+"name"
+],
+"file_diff_new_col": [
+"name"
+],
+"file_diff_no_sheet": [
+"got",
+"saved"
+],
+"file_diff_order": [],
+"file_diff_type": [
+"name",
+"new",
+"old"
+],
+"file_err_bad_kind": [],
+"file_err_bad_parquet": [],
+"file_err_bad_xlsx": [],
+"file_err_cancelled": [],
+"file_err_conflict": [],
+"file_err_died": [],
+"file_err_empty_file": [],
+"file_err_empty_sheet": [],
+"file_err_header_only": [],
+"file_err_is_dir": [
+"name"
+],
+"file_err_memory": [],
+"file_err_no_access": [
+"name"
+],
+"file_err_no_columns": [],
+"file_err_not_found": [
+"name"
+],
+"file_err_timeout": [],
+"file_err_unknown": [],
+"file_err_xls_unsupported": [],
+"file_err_xlsx_bomb": [],
+"file_err_xlsx_entities": [],
+"file_err_xlsx_too_big": [],
+"file_fix_bad_kind": [],
+"file_fix_bad_parquet": [],
+"file_fix_bad_xlsx": [],
+"file_fix_conflict": [],
+"file_fix_died": [],
+"file_fix_empty_file": [],
+"file_fix_empty_sheet": [],
+"file_fix_header_only": [],
+"file_fix_is_dir": [],
+"file_fix_memory": [],
+"file_fix_needs_answer": [],
+"file_fix_no_access": [],
+"file_fix_no_columns": [],
+"file_fix_not_found": [],
+"file_fix_timeout": [],
+"file_fix_unknown": [],
+"file_fix_xls_unsupported": [],
+"file_fix_xlsx_bomb": [],
+"file_fix_xlsx_entities": [],
+"file_fix_xlsx_too_big": [],
+"file_month_1": [],
+"file_month_10": [],
+"file_month_11": [],
+"file_month_12": [],
+"file_month_2": [],
+"file_month_3": [],
+"file_month_4": [],
+"file_month_5": [],
+"file_month_6": [],
+"file_month_7": [],
+"file_month_8": [],
+"file_month_9": [],
+"file_note_bad_chars": [
+"n"
+],
+"file_note_empty_columns": [
+"cols"
+],
+"file_note_empty_sheet": [
+"name"
+],
+"file_note_formula": [
+"n"
+],
+"file_note_hidden_cols": [
+"cols"
+],
+"file_note_hidden_rows": [
+"first",
+"n"
+],
+"file_note_hidden_sheets": [
+"names"
+],
+"file_note_merged": [
+"n"
+],
+"file_note_trailing": [
+"col"
+],
+"file_note_unparsed": [
+"ex",
+"n"
+],
+"file_note_xls": [],
+"file_q_bad_quotes": [],
+"file_q_bad_rows": [
+"again",
+"lines",
+"rej"
+],
+"file_q_code_as_text": [
+"col"
+],
+"file_q_date_forms": [
+"col",
+"forms"
+],
+"file_q_date_mixed": [
+"col"
+],
+"file_q_date_order": [
+"col",
+"ex"
+],
+"file_q_empty_mark": [
+"col",
+"n"
+],
+"file_q_encoding": [],
+"file_q_has_header": [
+"ex"
+],
+"file_q_has_header_text": [
+"hit"
+],
+"file_q_header_rows": [],
+"file_q_header_rows_req": [],
+"file_q_header_shift": [
+"k",
+"n"
+],
+"file_q_number_mixed": [
+"col"
+],
+"file_q_number_sep": [
+"c",
+"col",
+"ex",
+"fr",
+"th"
+],
+"file_q_number_unit": [
+"col",
+"ex",
+"units",
+"unparsed"
+],
+"file_q_paren_neg": [
+"col",
+"n"
+],
+"file_q_percent": [
+"col",
+"n"
+],
+"file_q_short_rows": [
+"again",
+"n",
+"nums",
+"sample",
+"trunc"
+],
+"file_q_totals": [
+"again",
+"n"
+],
+"file_q_type_errors": [
+"again",
+"bad",
+"col",
+"type"
+],
+"file_q_unit_sign": [
+"col",
+"pairs",
+"signs"
+],
+"file_q_unit_sign_both": [
+"col",
+"pairs",
+"signs"
+],
+"file_trunc": [],
+"fix_add_key": [
+"missing",
+"table"
+],
+"fix_avg_avg": [],
+"fix_avg_count_distinct": [],
+"fix_avg_minmax": [],
+"fix_avg_ratio": [],
+"fix_avg_row_ratio": [],
+"fix_bal": [
+"dates"
+],
+"fix_bal_study": [],
+"fix_chk_date_other": [
+"column",
+"main"
+],
+"fix_clk_mismatch": [
+"want",
+"zone"
+],
+"fix_clk_zone": [],
+"fix_collapse": [
+"child",
+"cols"
+],
+"fix_date_assumed": [
+"column"
+],
+"fix_date_confirm": [
+"date"
+],
+"fix_date_other_assumed": [
+"column",
+"main"
+],
+"fix_date_study": [],
+"fix_date_unnamed": [
+"column",
+"main"
+],
+"fix_dup_distinct": [],
+"fix_dup_overlap": [],
+"fix_dup_overlap_no": [],
+"fix_dup_removed": [],
+"fix_dup_rows": [],
+"fix_dup_subset": [],
+"fix_dup_unproven": [],
+"fix_dup_unproven_assumed": [],
+"fix_guard_ask": [],
+"fix_lost": [
+"other"
+],
+"fix_lost_count": [
+"other"
+],
+"fix_lost_data_error": [
+"other"
+],
+"fix_midnight": [],
+"fix_na": [],
+"fix_period": [
+"end",
+"start"
+],
+"fix_period_simple": [
+"end",
+"start"
+],
+"fix_pl_noplus": [
+"end",
+"start"
+],
+"fix_pl_plus1": [
+"end",
+"start"
+],
+"fix_pl_unknown": [
+"end"
+],
+"fix_pl_window": [
+"end",
+"start",
+"wend",
+"wstart"
+],
+"fix_rule_missing": [
+"cond"
+],
+"fix_rule_stale": [
+"cond"
+],
+"fix_rule_unclear": [
+"cond"
+],
+"fix_strict_end": [],
+"fix_study_keys": [],
+"fix_study_tables": [],
+"fix_trunc": [],
+"fix_trunc_list": [],
+"fix_trunc_unsure": [],
+"fix_turned_inner": [
+"cond"
+],
+"fix_unit_answer_convert": [],
+"fix_unit_answer_separate": [
+"ucol"
+],
+"fix_unit_bad": [
+"ucol"
+],
+"fix_unit_mix": [],
+"fix_unit_study": [],
+"fix_unparsed": [],
+"fix_vc_at": [
+"ptab",
+"want"
+],
+"fix_vc_latest": [
+"ptab"
+],
+"fix_vc_unknown": [],
+"fix_ver_current": [
+"col"
+],
+"fix_ver_deleted": [
+"col"
+],
+"fix_ver_end_lost": [
+"end"
+],
+"fix_ver_end_unknown": [
+"end"
+],
+"fix_ver_pinned": [],
+"fix_ver_study": [],
+"fix_ver_validity": [
+"a",
+"b",
+"date"
+],
+"fix_ver_version": [
+"entity",
+"ver"
+],
+"fix_vp_all": [],
+"fix_vp_pick": [
+"pick"
+],
+"fix_vp_unknown": [],
+"flt_agg": [
+"sql"
+],
+"flt_having": [
+"sql"
+],
+"flt_join": [
+"sql"
+],
+"guard_ask": [
+"code",
+"detail"
+],
+"guard_deny": [
+"code",
+"detail"
+],
+"guard_error": [
+"err"
+],
+"guard_missing": [],
+"how_assumed": [],
+"how_col_name": [],
+"how_knowledge": [],
+"how_name": [],
+"key_doubt_combo": [],
+"key_doubt_measure": [],
+"key_doubt_name": [],
+"key_doubt_small": [],
+"key_doubt_spelling": [],
+"key_false_like": [
+"col",
+"dup",
+"nul"
+],
+"key_false_near": [
+"col",
+"dup",
+"nul"
+],
+"key_grain": [
+"cols",
+"tail"
+],
+"key_note_declared": [
+"kind"
+],
+"key_other": [
+"cols",
+"tail"
+],
+"key_other_one": [
+"col",
+"tail"
+],
+"key_other_one_l": [
+"col",
+"label",
+"tail"
+],
+"key_version": [
+"entity",
+"share",
+"v"
+],
+"lim_nested": [
+"text"
+],
+"lim_sub": [
+"text"
+],
+"lim_top": [
+"text"
+],
+"lim_total": [
+"text"
+],
+"lost_data_error": [
+"other",
+"rows",
+"table"
+],
+"lost_keep": [
+"other",
+"rows",
+"table"
+],
+"lost_known": [
+"cols",
+"other",
+"rows",
+"table"
+],
+"lost_no_relation": [
+"cols",
+"other",
+"table"
+],
+"lost_nulls": [
+"cols",
+"other",
+"table"
+],
+"lost_probe_failed": [
+"reason"
+],
+"lost_proven": [
+"cols",
+"of",
+"other",
+"rows",
+"table"
+],
+"lost_proven_sum": [
+"cols",
+"of",
+"other",
+"rows",
+"sum",
+"table"
+],
+"lost_proven_sum_unit": [
+"cols",
+"of",
+"other",
+"rows",
+"sum",
+"table",
+"unit"
+],
+"measure_flow": [
+"col"
+],
+"measure_mixed_units": [
+"col",
+"unit",
+"values"
+],
+"measure_nonadditive": [
+"col",
+"kind",
+"note"
+],
+"measure_nonadditive_name": [],
+"measure_price": [
+"col"
+],
+"measure_rate": [
+"col",
+"cur",
+"date"
+],
+"measure_stock": [
+"col",
+"date"
+],
+"midnight_hours": [
+"hi",
+"lo"
+],
+"midnight_time": [
+"hi",
+"lo"
+],
+"na_sum": [
+"agg",
+"column",
+"label",
+"why"
+],
+"no_knowledge_hint": [],
+"note_boundary_exclusive": [],
+"note_boundary_unknown": [],
+"note_column_unresolved": [
+"col"
+],
+"note_distinct": [],
+"note_group_by": [],
+"note_group_unmapped": [],
+"note_join_inside": [],
+"note_key_wider": [],
+"note_no_key": [],
+"note_no_knowledge": [],
+"note_not_table": [],
+"note_one_to_many": [],
+"note_period_point": [],
+"note_single_row": [],
+"note_unconnected": [],
+"note_union": [],
+"opt_agg_flow": [],
+"opt_agg_stock": [],
+"opt_always": [],
+"opt_as_intended": [],
+"opt_copy_skip": [],
+"opt_copy_use": [],
+"opt_cur_asis": [],
+"opt_cur_convert": [],
+"opt_cur_each": [],
+"opt_data_incomplete": [],
+"opt_depends": [],
+"opt_div100": [],
+"opt_dup_keep": [],
+"opt_dup_remove": [],
+"opt_error": [],
+"opt_filter_wrong": [],
+"opt_inner": [],
+"opt_join_wrong": [],
+"opt_left": [],
+"opt_mult": [
+"factor"
+],
+"opt_no_dup": [],
+"opt_only_those": [],
+"opt_other_note": [],
+"opt_plain": [],
+"opt_rate_at": [
+"col"
+],
+"opt_rate_latest": [],
+"opt_sibling_all": [],
+"opt_sibling_distinct": [],
+"opt_sibling_no": [],
+"opt_sibling_yes": [],
+"opt_stock_flow": [],
+"opt_stock_mixed": [],
+"opt_stock_stock": [],
+"opt_units_as_is": [],
+"opt_units_convert": [],
+"opt_units_separate": [],
+"opt_values_changed": [],
+"opt_ver_at": [
+"col"
+],
+"opt_ver_latest": [],
+"opt_version_all": [],
+"opt_version_first": [],
+"opt_version_last": [],
+"opt_version_meaning": [],
+"opt_version_no": [],
+"opt_version_yes": [
+"v"
+],
+"opt_yes_dup": [],
+"opt_zero_different": [],
+"opt_zero_same": [],
+"parse_braces": [],
+"parse_empty": [],
+"parse_error": [
+"detail"
+],
+"parse_many": [
+"n"
+],
+"parse_not_select": [],
+"parse_structure": [
+"kind"
+],
+"part_boundary": [
+"note",
+"table"
+],
+"part_key": [
+"joined",
+"missing",
+"table",
+"tkey"
+],
+"part_proven": [
+"text"
+],
+"part_unknown": [
+"hint",
+"names"
+],
+"pass_currency_decision": [
+"column",
+"table"
+],
+"pass_dangling_decision": [
+"other",
+"table"
+],
+"pass_different_decision": [
+"other",
+"table"
+],
+"pass_dup_decision": [
+"table"
+],
+"pass_filtered_decision": [
+"other",
+"rows",
+"table"
+],
+"pass_pairs_decision": [
+"other",
+"table"
+],
+"pass_partial": [
+"list"
+],
+"pass_period_col": [
+"col"
+],
+"pass_rule_decision": [
+"cond",
+"table"
+],
+"pass_shift_day_back": [
+"n"
+],
+"pass_shift_day_fwd": [
+"n"
+],
+"pass_shift_month_back": [
+"n"
+],
+"pass_shift_month_fwd": [
+"n"
+],
+"pass_shift_year_back": [
+"n"
+],
+"pass_shift_year_fwd": [
+"n"
+],
+"pass_union_decision": [
+"other",
+"table"
+],
+"pass_unparsed": [
+"reason"
+],
+"per_all_time": [
+"column"
+],
+"per_between": [
+"base"
+],
+"per_end_le": [
+"label"
+],
+"per_end_op": [
+"label",
+"op"
+],
+"per_literals": [
+"name"
+],
+"per_mismatch": [
+"label",
+"table"
+],
+"per_nodate": [
+"label",
+"table"
+],
+"per_one_side": [
+"base",
+"have"
+],
+"per_op": [
+"base",
+"op"
+],
+"per_or": [
+"base"
+],
+"per_outer_only": [
+"base"
+],
+"per_problems": [
+"list"
+],
+"per_start_op": [
+"label",
+"op"
+],
+"per_swap_end": [
+"base",
+"label",
+"op"
+],
+"per_swap_start": [
+"base",
+"label",
+"op"
+],
+"per_twice": [
+"base",
+"cols",
+"table"
+],
+"per_unrec": [
+"base",
+"where"
+],
+"per_unsure": [
+"list"
+],
+"per_unused": [
+"name"
+],
+"per_where_cond": [],
+"per_where_on": [],
+"ph_date": [],
+"ph_entity": [],
+"ph_window_end": [],
+"ph_window_start": [],
+"pl_noplus": [
+"end",
+"label",
+"start"
+],
+"pl_plus1": [
+"label"
+],
+"pl_unknown": [
+"end",
+"label",
+"start"
+],
+"pl_window": [
+"label"
+],
+"pr_budget": [],
+"pr_cap": [],
+"pr_conn": [],
+"pr_empty": [],
+"pr_failed": [
+"code"
+],
+"pr_no_probe": [],
+"pr_nokey": [],
+"pr_norows": [],
+"pr_slow": [
+"seconds"
+],
+"pr_timeout": [],
+"pr_unit_hidden": [],
+"proof_note": [
+"list",
+"text"
+],
+"q_agg_stock": [
+"col",
+"files",
+"func",
+"t"
+],
+"q_ambiguous": [
+"cols",
+"ctab",
+"tables"
+],
+"q_ambiguous_nofk": [
+"cols",
+"ctab",
+"tables"
+],
+"q_contradiction": [
+"ccols",
+"ctab",
+"files",
+"p",
+"pcols",
+"ptab"
+],
+"q_copy": [
+"a",
+"b",
+"brows",
+"e",
+"k",
+"rows"
+],
+"q_currency": [
+"cols",
+"k",
+"shown",
+"t"
+],
+"q_dangling": [
+"cols",
+"ctab",
+"n",
+"p",
+"ptab"
+],
+"q_date": [
+"cols",
+"t"
+],
+"q_duplicates": [
+"dup",
+"rows",
+"t"
+],
+"q_filter_all": [
+"cond",
+"files",
+"t"
+],
+"q_filter_empty": [
+"cond",
+"files",
+"t"
+],
+"q_fraction": [
+"col",
+"hint",
+"tables"
+],
+"q_near_unique": [
+"col",
+"distinct",
+"dup",
+"rows",
+"t"
+],
+"q_scale": [
+"col",
+"factor",
+"files",
+"t"
+],
+"q_sibling": [
+"a",
+"ahi",
+"alo",
+"b",
+"bhi",
+"blo",
+"col"
+],
+"q_sibling_overlap": [
+"a",
+"ahi",
+"alo",
+"b",
+"bhi",
+"blo",
+"col",
+"k"
+],
+"q_state_filter": [
+"cond",
+"excl",
+"files",
+"p",
+"t",
+"users"
+],
+"q_stock": [
+"cols",
+"date",
+"t"
+],
+"q_units_mixed": [
+"col",
+"t",
+"unit",
+"values"
+],
+"q_version": [
+"entity",
+"t",
+"v"
+],
+"q_version_unproven": [
+"entity",
+"share",
+"t",
+"v"
+],
+"q_versioned": [
+"ctab",
+"dated",
+"pcol",
+"ptab",
+"v"
+],
+"q_zero": [
+"ccol",
+"ctab",
+"p",
+"pcol",
+"ptab",
+"width"
+],
+"rd_avg": [
+"column"
+],
+"rd_avg_ratio": [
+"den",
+"num"
+],
+"rd_count_distinct": [
+"column"
+],
+"rd_count_values": [
+"column"
+],
+"rd_date_unnamed": [],
+"rd_dates_some": [
+"column",
+"date"
+],
+"rd_divided": [
+"inner",
+"number"
+],
+"rd_max": [
+"column"
+],
+"rd_min": [
+"column"
+],
+"rd_multiplied": [
+"inner",
+"number"
+],
+"rd_only_where": [
+"cond",
+"inner"
+],
+"rd_or_zero": [
+"inner"
+],
+"rd_over_join": [
+"inner",
+"tables"
+],
+"rd_per_group": [
+"groups",
+"inner"
+],
+"rd_plain": [
+"column"
+],
+"rd_q": [
+"name"
+],
+"rd_ratio_of_sums": [
+"den",
+"num"
+],
+"rd_rounded": [
+"digits",
+"inner"
+],
+"rd_rows_of_step": [
+"step"
+],
+"rd_rows_of_subquery": [],
+"rd_rows_of_table": [
+"table"
+],
+"rd_rows_of_tables": [
+"tables"
+],
+"rd_subquery": [],
+"rd_sum": [
+"column"
+],
+"rd_sum_balance_dates": [
+"column",
+"date"
+],
+"rd_sum_balance_day": [
+"column"
+],
+"rd_sum_in_unit": [
+"column",
+"unit"
+],
+"rd_sum_per_unit": [
+"column",
+"unit_column"
+],
+"rd_sum_pinned_unit": [
+"column",
+"unit_column"
+],
+"rd_sum_unit_mixed": [
+"column",
+"unit_column"
+],
+"rd_unit_some": [
+"column",
+"unit_column"
+],
+"rel_chosen": [
+"ccols",
+"ctab",
+"pcols",
+"ptab"
+],
+"rel_dangling": [
+"n"
+],
+"rel_fact": [
+"ccols",
+"ctab",
+"dang",
+"p",
+"pcols",
+"ptab"
+],
+"rel_fact_all": [
+"ccols",
+"ctab",
+"pcols",
+"ptab"
+],
+"rel_from_sql": [
+"ccols",
+"ctab",
+"pcols",
+"ptab"
+],
+"rel_versioned": [
+"ccol",
+"ctab",
+"dated",
+"pcol",
+"ptab",
+"v"
+],
+"rel_zero": [
+"ccol",
+"ctab",
+"hint",
+"p",
+"pcol",
+"ptab",
+"width"
+],
+"rel_zero_confirmed": [
+"ccol",
+"ctab",
+"hint",
+"pcol",
+"ptab"
+],
+"rj_agg": [
+"node"
+],
+"rj_cast": [],
+"rj_coalesce": [],
+"rj_col_loose": [
+"node"
+],
+"rj_cond_in_agg": [
+"node"
+],
+"rj_count_distinct": [],
+"rj_count_expr": [],
+"rj_div": [],
+"rj_exists": [],
+"rj_filter": [],
+"rj_func": [
+"node"
+],
+"rj_func_group": [
+"node"
+],
+"rj_func_type": [
+"node"
+],
+"rj_group": [],
+"rj_group_unbound": [],
+"rj_in_notkey": [],
+"rj_in_onecol": [],
+"rj_intdiv": [],
+"rj_many_cols": [],
+"rj_minmax_col": [],
+"rj_minmax_date": [],
+"rj_noagg": [],
+"rj_node_arg": [
+"node"
+],
+"rj_node_cond": [
+"node"
+],
+"rj_node_group": [
+"node"
+],
+"rj_node_out": [
+"node"
+],
+"rj_nofrom": [],
+"rj_nokey": [
+"table"
+],
+"rj_not_measure": [
+"column",
+"table"
+],
+"rj_sample": [],
+"rj_source": [
+"alias"
+],
+"rj_star": [],
+"rj_star_out": [],
+"rj_structure": [],
+"rj_sub_deep": [],
+"rj_sub_group": [],
+"rj_sub_in": [],
+"rj_sub_in_agg": [],
+"rj_sub_nested": [],
+"rj_sub_notables": [],
+"rj_sub_notsimple": [],
+"rj_sub_out": [],
+"rj_sub_shape": [],
+"rj_sub_table": [],
+"rj_sub_unbound": [],
+"rj_sum_distinct": [],
+"rj_table_undef": [
+"alias"
+],
+"rj_unbound": [
+"col"
+],
+"rj_window": [],
+"rj_with": [],
+"rn_label": [
+"col",
+"op"
+],
+"rn_noorder": [
+"label"
+],
+"rn_total": [
+"label"
+],
+"rn_unrec": [],
+"rule_always": [],
+"rule_missing": [
+"cond",
+"table"
+],
+"rule_not_always": [],
+"rule_sql": [
+"cond",
+"files",
+"users"
+],
+"rule_stale": [
+"cond",
+"table"
+],
+"rule_unclear": [
+"cond",
+"table"
+],
+"s_agent_attach_head": [],
+"s_agent_attach_step": [
+"id",
+"kind",
+"title"
+],
+"s_agent_human_notes_head": [],
+"s_agent_plan_changed": [],
+"s_agent_svc_001": [],
+"s_agent_svc_002": [],
+"s_agent_svc_003": [],
+"s_agent_svc_004": [],
+"s_agent_svc_005": [],
+"s_agent_svc_006": [],
+"s_agent_svc_007": [],
+"s_agent_svc_008": [],
+"s_agent_svc_009": [],
+"s_agent_svc_010": [],
+"s_agent_svc_011": [],
+"s_agent_svc_012": [
+"id"
+],
+"s_agent_svc_013": [
+"id"
+],
+"s_agent_svc_014": [],
+"s_agent_svc_015": [],
+"s_agent_svc_016": [],
+"s_agent_svc_017": [
+"p1"
+],
+"s_agent_svc_018": [
+"sid"
+],
+"s_agent_svc_019": [],
+"s_agent_svc_020": [],
+"s_agent_svc_021": [],
+"s_agent_svc_022": [],
+"s_agent_svc_023": [],
+"s_agent_title_ask_user": [],
+"s_agent_title_column_profile": [],
+"s_agent_title_project_search": [],
+"s_agent_title_query_run": [],
+"s_agent_title_result_read": [],
+"s_agent_title_source_search": [],
+"s_agent_title_step_write": [],
+"s_agent_title_table_describe": [],
+"s_analyses_001": [],
+"s_analyses_002": [],
+"s_analyses_003": [],
+"s_analyses_004": [],
+"s_analyses_005": [],
+"s_analyses_006": [],
+"s_analyses_007": [
+"lb",
+"name",
+"rb"
+],
+"s_analyses_008": [],
+"s_analyses_009": [
+"name"
+],
+"s_analyses_010": [
+"t"
+],
+"s_analyses_011": [
+"name"
+],
+"s_analyses_012": [
+"name"
+],
+"s_analyses_013": [
+"name"
+],
+"s_analyses_014": [
+"name"
+],
+"s_analyses_015": [
+"name"
+],
+"s_analyses_016": [
+"name"
+],
+"s_analyses_017": [
+"name"
+],
+"s_analyses_018": [
+"lb",
+"name",
+"rb"
+],
+"s_analyses_019": [],
+"s_analyses_020": [],
+"s_analyses_021": [],
+"s_analyses_022": [],
+"s_analyses_023": [],
+"s_analyses_024": [
+"reason"
+],
+"s_analyses_025": [
+"why"
+],
+"s_analyses_026": [],
+"s_analyses_027": [],
+"s_analyses_028": [
+"reason"
+],
+"s_analyses_029": [],
+"s_analyses_030": [],
+"s_analyses_031": [],
+"s_analyses_032": [],
+"s_analyses_033": [],
+"s_analyses_034": [],
+"s_analyses_035": [],
+"s_analyses_036": [
+"seq"
+],
+"s_analyses_037": [],
+"s_analyses_038": [],
+"s_analyses_039": [],
+"s_analyses_040": [
+"title"
+],
+"s_analyses_041": [
+"name"
+],
+"s_analyses_042": [],
+"s_analyses_043": [],
+"s_analyses_044": [],
+"s_analyses_045": [],
+"s_analyses_046": [],
+"s_analyses_047": [],
+"s_analyses_048": [],
+"s_analyses_049": [],
+"s_analyses_050": [],
+"s_analyses_051": [],
+"s_analyses_053": [],
+"s_analyses_054": [],
+"s_analyses_055": [],
+"s_analyses_056": [
+"name"
+],
+"s_analyses_057": [],
+"s_analyses_058": [],
+"s_analyses_059": [],
+"s_analyses_060": [],
+"s_analyses_061": [],
+"s_analyses_062": [],
+"s_ans_add": [
+"text"
+],
+"s_ans_confirm": [
+"text"
+],
+"s_ans_edit": [
+"text"
+],
+"s_ans_need_text": [],
+"s_ans_no_answer": [],
+"s_ans_reject": [
+"text"
+],
+"s_basis_ai": [],
+"s_basis_data": [],
+"s_basis_declared": [],
+"s_basis_name": [],
+"s_basis_sql": [],
+"s_basis_user": [],
+"s_check_01": [],
+"s_check_02": [],
+"s_check_03": [],
+"s_check_04": [],
+"s_check_05": [],
+"s_check_06": [],
+"s_check_07": [],
+"s_check_08": [],
+"s_check_09": [],
+"s_check_10": [],
+"s_check_12": [],
+"s_check_14": [],
+"s_check_15": [],
+"s_check_isolation": [],
+"s_dashboards_001": [],
+"s_dashboards_002": [],
+"s_dashboards_003": [],
+"s_dashboards_004": [],
+"s_dashboards_005": [],
+"s_dashboards_006": [
+"dash_param"
+],
+"s_dashboards_007": [
+"dash_param",
+"step_param"
+],
+"s_dashboards_008": [],
+"s_dashboards_009": [
+"id"
+],
+"s_dashboards_010": [
+"id"
+],
+"s_dashboards_011": [
+"dash_param"
+],
+"s_dashboards_012": [
+"p1"
+],
+"s_dashboards_013": [],
+"s_demo_analysis": [],
+"s_demo_dash": [],
+"s_demo_dup": [],
+"s_demo_dup_t": [],
+"s_demo_file_rentals": [],
+"s_demo_file_repairs": [],
+"s_demo_file_stations": [],
+"s_demo_fixed": [],
+"s_demo_intro": [],
+"s_demo_intro_t": [],
+"s_demo_month": [],
+"s_demo_notice_fail": [],
+"s_demo_notice_iso": [],
+"s_demo_notice_retry": [],
+"s_demo_param": [],
+"s_demo_per": [],
+"s_demo_stage_analysis": [],
+"s_demo_stations": [],
+"s_demo_svc_001": [
+"p1"
+],
+"s_demo_svc_002": [],
+"s_demo_svc_003": [],
+"s_demo_svc_004": [],
+"s_demo_svc_005": [],
+"s_demo_svc_006": [],
+"s_demo_tile_month": [],
+"s_demo_tile_st": [],
+"s_demo_tile_total": [],
+"s_demo_total": [],
+"s_demo_uniq": [],
+"s_errors_001": [],
+"s_errors_002": [],
+"s_exports_001": [],
+"s_exports_002": [],
+"s_exports_003": [],
+"s_exports_004": [
+"title"
+],
+"s_exports_005": [
+"title"
+],
+"s_exports_006": [
+"HTML_ROWS",
+"rows",
+"title"
+],
+"s_exports_007": [
+"ext"
+],
+"s_exports_008": [],
+"s_exports_009": [],
+"s_exports_010": [],
+"s_exports_011": [],
+"s_exports_012": [],
+"s_exports_014": [
+"p1",
+"p3"
+],
+"s_exports_015": [
+"p1"
+],
+"s_exports_016": [
+"p1"
+],
+"s_exports_017": [
+"p1"
+],
+"s_exports_018": [],
+"s_exports_019": [],
+"s_exports_020": [
+"p1",
+"total"
+],
+"s_exports_021": [],
+"s_exports_022": [],
+"s_exports_023": [],
+"s_exports_024": [],
+"s_exports_025": [],
+"s_exports_026": [],
+"s_exports_027": [],
+"s_exports_028": [],
+"s_exports_029": [],
+"s_exports_030": [],
+"s_exports_031": [],
+"s_exports_032": [],
+"s_exports_033": [],
+"s_exports_034": [],
+"s_exports_035": [],
+"s_exports_036": [],
+"s_exports_037": [],
+"s_exports_038": [],
+"s_exports_039": [],
+"s_exports_040": [],
+"s_exports_041": [],
+"s_exports_042": [],
+"s_exports_043": [],
+"s_exports_044": [],
+"s_exports_045": [],
+"s_exports_046": [],
+"s_exports_047": [],
+"s_exports_048": [],
+"s_exports_049": [],
+"s_exports_fresh": [],
+"s_exports_fresh_changed": [],
+"s_exports_fresh_knowledge": [],
+"s_exports_fresh_ok": [],
+"s_exports_noresult": [],
+"s_exports_stale_knowledge": [],
+"s_exports_tag_check": [
+"check",
+"message"
+],
+"s_file_learning": [],
+"s_file_not_learned": [],
+"s_file_svc_001": [],
+"s_file_svc_002": [],
+"s_file_svc_003": [
+"errors"
+],
+"s_file_svc_004": [
+"dropped_totals"
+],
+"s_file_svc_005": [],
+"s_file_svc_006": [],
+"s_file_svc_007": [],
+"s_file_svc_008": [
+"name"
+],
+"s_file_svc_009": [],
+"s_file_svc_010": [],
+"s_file_svc_011": [],
+"s_file_svc_012": [
+"name"
+],
+"s_file_svc_013": [
+"name"
+],
+"s_hidden_in_condition": [
+"place"
+],
+"s_hidden_unproven": [],
+"s_interval_day": [
+"n"
+],
+"s_interval_mon": [
+"n"
+],
+"s_interval_year": [
+"n"
+],
+"s_isolation_partial": [
+"details"
+],
+"s_knowledge_main_date": [
+"label"
+],
+"s_knowledge_svc_001": [],
+"s_knowledge_svc_002": [],
+"s_knowledge_svc_003": [
+"queries"
+],
+"s_knowledge_svc_004": [
+"p1"
+],
+"s_knowledge_svc_005": [],
+"s_knowledge_svc_006": [],
+"s_knowledge_svc_007": [],
+"s_knowledge_svc_008": [],
+"s_knowledge_svc_009": [],
+"s_knowledge_svc_010": [],
+"s_knowledge_svc_011": [],
+"s_knowledge_svc_012": [],
+"s_knowledge_svc_013": [],
+"s_limit_money": [],
+"s_limit_steps": [],
+"s_limit_time": [],
+"s_limit_tokens": [],
+"s_m_agent_001": [],
+"s_m_agent_002": [],
+"s_m_agent_003": [],
+"s_m_agent_004": [],
+"s_m_agent_005": [],
+"s_m_agent_006": [
+"sent"
+],
+"s_m_agent_007": [],
+"s_m_agent_008": [],
+"s_m_agent_009": [],
+"s_m_analysis_001": [],
+"s_m_analysis_002": [
+"title"
+],
+"s_m_analysis_003": [],
+"s_m_analysis_004": [
+"title"
+],
+"s_m_analysis_005": [
+"title"
+],
+"s_m_analysis_006": [],
+"s_m_analysis_007": [],
+"s_m_analysis_008": [
+"title"
+],
+"s_m_analysis_009": [],
+"s_m_analysis_010": [
+"title"
+],
+"s_m_analysis_011": [],
+"s_m_analysis_012": [
+"p1"
+],
+"s_m_analysis_013": [],
+"s_m_analysis_014": [],
+"s_m_analysis_015": [],
+"s_m_analysis_016": [],
+"s_m_analysis_017": [],
+"s_m_analysis_018": [],
+"s_m_analysis_019": [
+"check"
+],
+"s_m_app_001": [],
+"s_m_app_002": [],
+"s_m_app_003": [],
+"s_m_app_004": [],
+"s_m_app_005": [],
+"s_m_app_006": [],
+"s_m_dashboard_001": [],
+"s_m_dashboard_002": [
+"title"
+],
+"s_m_dashboard_003": [
+"title"
+],
+"s_m_source_001": [],
+"s_m_source_002": [],
+"s_m_source_003": [],
+"s_m_source_004": [],
+"s_m_source_005": [],
+"s_m_source_006": [],
+"s_m_source_007": [
+"join"
+],
+"s_m_source_008": [
+"join"
+],
+"s_m_source_009": [
+"name"
+],
+"s_m_source_010": [],
+"s_m_source_011": [],
+"s_m_source_012": [],
+"s_m_source_013": [],
+"s_m_source_014": [
+"p1"
+],
+"s_m_source_015": [],
+"s_m_source_016": [
+"name"
+],
+"s_m_source_017": [
+"name"
+],
+"s_m_source_warn_head": [],
+"s_m_stubs_001": [
+"name"
+],
+"s_model_err_auth": [],
+"s_model_err_config": [],
+"s_model_err_connection": [],
+"s_model_err_hint": [],
+"s_model_err_other": [],
+"s_model_err_protocol": [],
+"s_model_err_rate_limit": [],
+"s_model_err_refusal": [],
+"s_model_err_request": [],
+"s_model_err_server": [],
+"s_model_key_missing": [],
+"s_model_open_settings": [],
+"s_model_svc_001": [
+"what"
+],
+"s_model_svc_002": [
+"what"
+],
+"s_model_svc_003": [],
+"s_model_svc_004": [],
+"s_model_svc_005": [],
+"s_model_svc_006": [],
+"s_model_svc_007": [],
+"s_model_svc_008": [],
+"s_model_svc_009": [],
+"s_month_limit_hit": [],
+"s_period_end_note": [
+"name",
+"value"
+],
+"s_period_range": [
+"end",
+"start"
+],
+"s_project_default_name": [],
+"s_projects_001": [],
+"s_projects_002": [],
+"s_projects_003": [],
+"s_projects_004": [],
+"s_projects_005": [],
+"s_projects_006": [],
+"s_projects_007": [],
+"s_projects_008": [
+"p1"
+],
+"s_projects_009": [],
+"s_projects_010": [],
+"s_projects_011": [],
+"s_projects_012": [],
+"s_projects_013": [],
+"s_projects_014": [],
+"s_projects_015": [],
+"s_projects_016": [],
+"s_results_001": [],
+"s_results_002": [],
+"s_results_003": [
+"MAX_PAGE"
+],
+"s_results_004": [],
+"s_results_005": [],
+"s_results_006": [
+"column"
+],
+"s_results_007": [
+"num_rows"
+],
+"s_results_008": [
+"k"
+],
+"s_results_009": [],
+"s_results_010": [],
+"s_results_011": [],
+"s_results_012": [],
+"s_results_013": [
+"column"
+],
+"s_results_014": [],
+"s_results_015": [],
+"s_results_016": [],
+"s_results_017": [],
+"s_rpc_001": [],
+"s_rpc_002": [],
+"s_rpc_003": [],
+"s_rpc_004": [],
+"s_rpc_005": [],
+"s_rpc_006": [],
+"s_rpc_007": [
+"method_name"
+],
+"s_rpc_008": [],
+"s_rpc_009": [],
+"s_rpc_010": [],
+"s_rpc_011": [],
+"s_rpc_012": [],
+"s_schema_001": [
+"p1",
+"text"
+],
+"s_schema_002": [],
+"s_schema_003": [],
+"s_schema_004": [],
+"s_schema_005": [],
+"s_schema_006": [],
+"s_schema_007": [
+"spec"
+],
+"s_schema_008": [],
+"s_schema_009": [],
+"s_schema_010": [],
+"s_schema_011": [],
+"s_schema_012": [
+"spec"
+],
+"s_schema_allowed": [],
+"s_source_local": [],
+"s_sources_001": [],
+"s_sources_002": [],
+"s_sources_003": [],
+"s_sources_004": [],
+"s_sources_005": [],
+"s_sources_006": [
+"r"
+],
+"s_sources_007": [],
+"s_sources_008": [],
+"s_sources_009": [],
+"s_sources_010": [],
+"s_sources_tables_failed": [],
+"s_state_accepted": [],
+"s_state_blocked": [],
+"s_state_clean": [],
+"s_state_not_checked": [],
+"s_state_warning": [],
+"s_step_head": [
+"title"
+],
+"s_turn_err_internal": [],
+"s_turn_err_invalid": [],
+"s_turn_limit_hit": [
+"what"
+],
+"s_undefined": [],
+"s_value_empty": [],
+"s_value_inf": [],
+"s_value_nan": [],
+"s_value_ninf": [],
+"sh_dict_size": [
+"reason"
+],
+"sh_groups_size": [
+"reason"
+],
+"sh_nogroup": [],
+"sh_ok": [],
+"sh_small": [
+"n"
+],
+"sh_union": [],
+"sh_unparsed": [
+"list"
+],
+"shape_model_check": [],
+"shape_model_form": [],
+"shape_model_parse": [],
+"shape_model_size": [],
+"shape_tagged": [
+"tag",
+"text"
+],
+"signal_before": [
+"col",
+"p"
+],
+"signal_full": [],
+"signal_name": [],
+"signal_nulls": [
+"n"
+],
+"src_opaque": [
+"side"
+],
+"step_label": [
+"title"
+],
+"stock_corr": [
+"corr"
+],
+"stock_eq": [
+"p"
+],
+"stock_grid_name": [],
+"stock_note": [
+"col",
+"text"
+],
+"stp_avg": [],
+"stp_count": [],
+"stp_count_distinct": [],
+"stp_date_main": [
+"step"
+],
+"stp_grain": [
+"cols"
+],
+"stp_minmax": [],
+"stp_result": [
+"step"
+],
+"stp_unit_col": [
+"col"
+],
+"stp_unit_pinned": [
+"value"
+],
+"table_copy": [
+"e",
+"k",
+"of"
+],
+"table_duplicates": [
+"dup",
+"rows"
+],
+"table_empty": [
+"cols",
+"rows"
+],
+"table_info": [
+"rows",
+"tail"
+],
+"table_periods": [
+"a",
+"b",
+"ent"
+],
+"table_periods_entity": [
+"entity"
+],
+"table_rates": [
+"date"
+],
+"table_sibling": [
+"col",
+"hi",
+"lo",
+"ohi",
+"olo",
+"other"
+],
+"table_sibling_overlap": [
+"col",
+"hi",
+"k",
+"lo",
+"ohi",
+"olo",
+"other"
+],
+"table_stock": [
+"date"
+],
+"tail_validity_count": [],
+"tail_validity_distinct": [],
+"tail_validity_values": [],
+"tail_version_count": [],
+"tail_version_values": [],
+"title_c01": [],
+"title_c02": [],
+"title_c03": [],
+"title_c04": [],
+"title_c05": [],
+"title_c06": [],
+"title_c07": [],
+"title_c08": [],
+"title_c09": [],
+"title_c10": [],
+"title_c12": [],
+"title_c14": [],
+"title_c15": [],
+"trunc_list": [
+"list"
+],
+"trunc_result": [
+"rows"
+],
+"trunc_unsure": [
+"list"
+],
+"ts_vs_date_end": [
+"table"
+],
+"turned_inner": [
+"cond",
+"table"
+],
+"turned_inner_positive": [
+"cond",
+"table"
+],
+"tz_bare": [
+"column",
+"expr",
+"table"
+],
+"unbound_col": [
+"col"
+],
+"unit_answer_convert_mixed": [
+"agg",
+"column",
+"table",
+"ucol"
+],
+"unit_answer_convert_separate": [
+"agg",
+"column",
+"table",
+"ucol"
+],
+"unit_answer_separate_convert": [
+"agg",
+"column",
+"table",
+"ucol"
+],
+"unit_answer_separate_mixed": [
+"agg",
+"column",
+"table",
+"ucol"
+],
+"unit_bad": [
+"agg",
+"column",
+"how",
+"table",
+"ucol"
+],
+"unit_bad_why": [
+"agg",
+"column",
+"how",
+"table",
+"ucol",
+"why"
+],
+"unit_column": [
+"col",
+"shown",
+"unit"
+],
+"unit_column_shown": [
+"values"
+],
+"unit_currency": [
+"col",
+"cur",
+"shown"
+],
+"unit_fraction": [
+"col",
+"where"
+],
+"unit_lookup": [
+"col",
+"label",
+"table",
+"unit"
+],
+"unit_mix_add": [
+"a",
+"b",
+"expr"
+],
+"unit_mix_cmp": [
+"a",
+"b",
+"expr"
+],
+"unit_mix_div": [
+"a",
+"b",
+"expr"
+],
+"unit_proven": [
+"agg",
+"n",
+"ucol"
+],
+"unit_scale_sql": [
+"col",
+"factor",
+"files"
+],
+"unit_semantic": [
+"col",
+"label",
+"where"
+],
+"unit_unsure": [
+"hint",
+"list"
+],
+"unk_table_col": [
+"column",
+"label"
+],
+"unp_func": [],
+"unp_grouping": [],
+"unp_recursive": [],
+"unp_values": [],
+"unsh_case": [],
+"unsh_distinct_on": [],
+"unsh_limit": [],
+"unsh_sample": [],
+"ur_case_mixed": [],
+"ur_case_unguarded": [],
+"ur_case_unparsed": [],
+"ur_cond_complex": [],
+"ur_filter_names": [],
+"ur_filter_unparsed": [],
+"ur_having": [],
+"ur_inside": [],
+"ur_or_many": [],
+"vc_at_but_latest": [
+"ptab",
+"want"
+],
+"vc_at_other_date": [
+"date",
+"ptab",
+"want"
+],
+"vc_const": [
+"ptab"
+],
+"vc_latest_but_at": [
+"date",
+"ptab"
+],
+"vc_unknown": [
+"ptab"
+],
+"ver_current": [
+"cols",
+"table"
+],
+"ver_deleted": [
+"cols",
+"table"
+],
+"ver_end_lost": [
+"table"
+],
+"ver_end_unknown": [
+"end",
+"table"
+],
+"ver_pinned": [
+"cols",
+"how",
+"table",
+"values"
+],
+"ver_unsure": [
+"hint",
+"names"
+],
+"ver_validity": [
+"cols",
+"how",
+"table",
+"tail"
+],
+"ver_version": [
+"cols",
+"how",
+"table",
+"tail"
+],
+"vp_all_but_one": [
+"cols",
+"pick",
+"table"
+],
+"vp_missing": [
+"cols",
+"pick",
+"table"
+],
+"vp_other": [
+"cols",
+"got",
+"table",
+"want"
+],
+"vp_unknown": [
+"cols",
+"table"
+],
+"where_comment": [],
+"where_name": [],
+"why_agg": [],
+"why_ambiguous": [],
+"why_ambiguous_best": [
+"best"
+],
+"why_ambiguous_nofk": [],
+"why_copy": [
+"hint"
+],
+"why_copy_hint": [],
+"why_currency": [
+"cur"
+],
+"why_dangling": [
+"m",
+"nn",
+"ptab",
+"tail"
+],
+"why_date": [
+"gaps",
+"head"
+],
+"why_date_full": [
+"main"
+],
+"why_date_gap": [
+"col",
+"p"
+],
+"why_date_gaps": [
+"list"
+],
+"why_date_nulls": [
+"main",
+"p"
+],
+"why_date_sql": [
+"files",
+"names",
+"pick"
+],
+"why_date_sql_other": [
+"by_data",
+"files",
+"names",
+"pick"
+],
+"why_duplicates": [],
+"why_filter": [
+"t"
+],
+"why_fraction": [],
+"why_near_unique": [],
+"why_prev_answer": [
+"label",
+"why"
+],
+"why_scale": [],
+"why_sibling": [],
+"why_sql_vs_data": [
+"names"
+],
+"why_state_filter": [
+"names"
+],
+"why_stock": [
+"grid",
+"notes"
+],
+"why_stock_grid": [
+"p"
+],
+"why_units_mixed": [
+"unit"
+],
+"why_version": [
+"share",
+"why"
+],
+"why_version_date": [],
+"why_version_name": [],
+"why_version_stable": [
+"all",
+"stable"
+],
+"why_version_unproven": [
+"share"
+],
+"why_versioned": [
+"ctab",
+"ptab",
+"share"
+],
+"why_versioned_all": [
+"ctab",
+"ptab"
+],
+"why_zero": [
+"md",
+"p"
+],
+"word_end": [],
+"word_fact": [],
+"word_first": [],
+"word_last": [],
+"word_source": [],
+"word_start": []
+}

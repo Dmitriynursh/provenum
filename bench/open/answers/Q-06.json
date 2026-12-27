@@ -1,0 +1,71 @@
+{
+  "id": "Q-06",
+  "source": "bench_clear",
+  "kind": "clear",
+  "text": "Сколько денег мы получили от клиентов в 2024 году?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "дубли: часть выписок загружена дважды с тем же номером платёжки",
+    "дата поступления, а не заказа"
+  ],
+  "note": "",
+  "human_answers": [
+    {
+      "when": [
+        "дубл",
+        "повтор",
+        "одинаков",
+        "номер"
+      ],
+      "answer": "Строки с одним номером платёжки считать один раз."
+    }
+  ],
+  "default_answer": "Реши сам.",
+  "sql": "select sum(amount) from (select distinct on (payment_ref) payment_ref, amount from payments where paid_at >= date '2024-01-01' and paid_at < date '2025-01-01' order by payment_ref, payment_id) t",
+  "verification": {
+    "sql": "select sum(p.amount) from payments p where p.paid_at >= date '2024-01-01' and p.paid_at < date '2025-01-01' and p.payment_id = (select min(q.payment_id) from payments q where q.payment_ref = p.payment_ref)",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "264817186.96"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "duplicates",
+      "checks": [],
+      "description": "повторно загруженные платежи посчитаны дважды",
+      "reading": false,
+      "sql": "select sum(amount) from payments where paid_at >= date '2024-01-01' and paid_at < date '2025-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "271782319.17"
+        }
+      ]
+    },
+    {
+      "cause": "order_date",
+      "checks": [
+        "Ч-07"
+      ],
+      "description": "год взят по дате заказа, а не поступления денег",
+      "reading": false,
+      "sql": "select sum(p.amount) from payments p join orders o on o.order_id = p.order_id where o.order_date >= date '2024-01-01' and o.order_date < date '2025-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "277826675.99"
+        }
+      ]
+    }
+  ]
+}

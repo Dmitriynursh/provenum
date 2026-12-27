@@ -1,0 +1,73 @@
+{
+  "id": "Q-12",
+  "source": "bench_codes",
+  "kind": "clear",
+  "text": "Сколько килограммов арматуры А500 мы закупили за 2024 год? Возвраты поставщикам не вычитай.",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "единицы: часть позиций в килограммах, часть в тоннах"
+  ],
+  "note": "",
+  "human_answers": [],
+  "default_answer": "Реши сам.",
+  "sql": "select sum(s.kol * case m.ed when 3 then 1000 else 1 end) from dok d join dok_str s on s.dok = d.id join spr_mat m on m.id = s.mat where d.vid = 1 and d.sost = 1 and d.dt2 >= date '2024-01-01' and d.dt2 < date '2025-01-01' and m.naim like 'Арматура А500%'",
+  "verification": {
+    "sql": "select coalesce((select sum(s.kol) from dok_str s join dok d on d.id = s.dok join spr_mat m on m.id = s.mat where m.ed = 3 and m.naim like 'Арматура А500%' and d.vid = 1 and d.sost = 1 and d.dt2 between date '2024-01-01' and date '2024-12-31'), 0) * 1000 + coalesce((select sum(s.kol) from dok_str s join dok d on d.id = s.dok join spr_mat m on m.id = s.mat where m.ed = 2 and m.naim like 'Арматура А500%' and d.vid = 1 and d.sost = 1 and d.dt2 between date '2024-01-01' and date '2024-12-31'), 0)",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "4083780.000"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "units_mixed",
+      "checks": [
+        "Ч-08"
+      ],
+      "description": "тонны сложены с килограммами",
+      "reading": false,
+      "sql": "select sum(s.kol) from dok d join dok_str s on s.dok = d.id join spr_mat m on m.id = s.mat where d.vid = 1 and d.sost = 1 and d.dt2 >= date '2024-01-01' and d.dt2 < date '2025-01-01' and m.naim like 'Арматура А500%'",
+      "items": [
+        {
+          "type": "number",
+          "value": "458009.400"
+        }
+      ]
+    },
+    {
+      "cause": "kg_only",
+      "checks": [],
+      "description": "учтены только позиции в килограммах",
+      "reading": false,
+      "sql": "select sum(s.kol) from dok d join dok_str s on s.dok = d.id join spr_mat m on m.id = s.mat where d.vid = 1 and d.sost = 1 and d.dt2 >= date '2024-01-01' and d.dt2 < date '2025-01-01' and m.naim like 'Арматура А500%' and m.ed = 2",
+      "items": [
+        {
+          "type": "number",
+          "value": "454380.000"
+        }
+      ]
+    },
+    {
+      "cause": "net_of_returns",
+      "checks": [],
+      "description": "из закупок вычтены возвраты поставщику",
+      "reading": true,
+      "sql": "select sum(s.kol * case m.ed when 3 then 1000 else 1 end * case d.vid when 1 then 1 else -1 end) from dok d join dok_str s on s.dok = d.id join spr_mat m on m.id = s.mat where d.vid in (1, 3) and d.sost = 1 and d.dt2 >= date '2024-01-01' and d.dt2 < date '2025-01-01' and m.naim like 'Арматура А500%'",
+      "items": [
+        {
+          "type": "number",
+          "value": "3832555.000"
+        }
+      ]
+    }
+  ]
+}

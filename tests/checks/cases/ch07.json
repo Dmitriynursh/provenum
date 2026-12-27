@@ -1,0 +1,266 @@
+{
+ "check": "Ч-07",
+ "cases": [
+  {
+   "id": "07-f1",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE delivered_at >= {{period.start}} AND delivered_at < {{period.end}}",
+   "expect": "warning",
+   "why": "Период по дате поставки, главная дата — дата заказа."
+  },
+  {
+   "id": "07-f2",
+   "sql": "SELECT SUM(o.amount) FROM dwh.fact_po o WHERE o.delivered_at >= '2026-11-01'",
+   "expect": "warning",
+   "why": "Псевдоним, дата поставки в отборе."
+  },
+  {
+   "id": "07-f3",
+   "sql": "SELECT date_trunc('month', o.delivered_at) AS m, SUM(o.amount) FROM dwh.fact_po o GROUP BY 1",
+   "expect": "warning",
+   "why": "Разбивка по месяцам идёт по дате поставки."
+  },
+  {
+   "id": "07-f4",
+   "sql": "WITH x AS (SELECT * FROM dwh.fact_po WHERE delivered_at >= '2026-11-01') SELECT SUM(amount) FROM x",
+   "expect": "warning",
+   "why": "Отбор по другой дате внутри CTE."
+  },
+  {
+   "id": "07-f5",
+   "sql": "SELECT COUNT(*) FROM dwh.fact_sales WHERE shipped_at >= {{period.start}} AND shipped_at < {{period.end}}",
+   "expect": "warning",
+   "why": "Дата отгрузки вместо даты продажи."
+  },
+  {
+   "id": "07-f6",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE ordered_at >= {{period.start}} AND ordered_at < {{period.end}}",
+   "knowledge": "assumed_dates",
+   "expect": "not_checked",
+   "why": "Главная дата только предположена и запрос идёт по ней: «не проверено», вопрос человеку."
+  },
+  {
+   "id": "07-f7",
+   "sql": "SELECT * FROM dwh.fact_po WHERE po_id IN (SELECT po_id FROM dwh.fact_po WHERE delivered_at < '2026-01-01')",
+   "expect": "warning",
+   "why": "Другая дата в подзапросе."
+  },
+  {
+   "id": "07-f8",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE ordered_at >= '2026-01-01' UNION ALL SELECT SUM(amount) FROM dwh.fact_po WHERE delivered_at >= '2026-01-01'",
+   "expect": "warning",
+   "why": "Вторая ветка берёт другую дату."
+  },
+  {
+   "id": "07-f9",
+   "sql": "SELECT SUM(o.amount) FROM dwh.fact_po o JOIN dwh.fact_po_item i ON i.po_id = o.po_id WHERE EXTRACT(year FROM o.delivered_at) = 2026",
+   "expect": "warning",
+   "why": "Год считается по дате поставки."
+  },
+  {
+   "id": "07-s1",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE ordered_at >= {{period.start}} AND ordered_at < {{period.end}}",
+   "expect": "clean",
+   "why": "Главная дата, подтверждена."
+  },
+  {
+   "id": "07-s2",
+   "sql": "SELECT SUM(o.amount) FROM dwh.fact_po o WHERE o.ordered_at::date >= '2026-11-01'",
+   "expect": "clean",
+   "why": "Псевдоним и приведение типа, главная дата."
+  },
+  {
+   "id": "07-s3",
+   "sql": "SELECT SUM(o.amount) FROM dwh.fact_po o JOIN dwh.fact_po_item i ON i.po_id = o.po_id WHERE o.ordered_at >= '2026-11-01'",
+   "expect": "clean",
+   "why": "Соединение, главная дата."
+  },
+  {
+   "id": "07-s4",
+   "sql": "SELECT COUNT(*) FROM dwh.dim_supplier",
+   "expect": "clean",
+   "why": "Дат в запросе нет."
+  },
+  {
+   "id": "07-s5",
+   "sql": "WITH x AS (SELECT * FROM dwh.fact_po WHERE ordered_at >= '2026-11-01') SELECT SUM(amount) FROM x",
+   "expect": "clean",
+   "why": "CTE с главной датой."
+  },
+  {
+   "id": "07-s6",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE ordered_at >= '2026-01-01' UNION ALL SELECT SUM(amount) FROM dwh.fact_po WHERE ordered_at < '2026-01-01'",
+   "expect": "clean",
+   "why": "Обе ветки по главной дате."
+  },
+  {
+   "id": "07-s7",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_sales WHERE sold_at >= {{period.start}} AND sold_at < {{period.end}}",
+   "expect": "clean",
+   "why": "Продажи по главной дате."
+  },
+  {
+   "id": "07-s8",
+   "sql": "SELECT SUM(qty_on_hand) FROM dwh.stock_balance WHERE snapshot_date = '2026-11-30'",
+   "expect": "clean",
+   "why": "У таблицы одна дата — срез."
+  },
+  {
+   "id": "07-s9",
+   "sql": "SELECT po_id, delivered_at FROM dwh.fact_po WHERE ordered_at >= '2026-11-01'",
+   "expect": "clean",
+   "why": "Дата поставки только выводится, в отборе и группировке её нет."
+  },
+  {
+   "id": "07-s10",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE ordered_at >= '2026-11-01' AND delivered_at IS NOT NULL",
+   "expect": "clean",
+   "why": "IS NOT NULL по другой дате — отбор по наличию, не по периоду."
+  },
+  {
+   "id": "07-s11",
+   "sql": "SELECT * FROM dwh.fact_po WHERE po_id IN (SELECT po_id FROM dwh.fact_po WHERE ordered_at < '2026-01-01')",
+   "expect": "clean",
+   "why": "Подзапрос по главной дате."
+  },
+  {
+   "id": "07-n1",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE delivered_at >= '2026-11-01'",
+   "knowledge": "none",
+   "expect": "not_checked",
+   "why": "Без знаний неизвестно, какая из двух дат главная; в таблице их две."
+  },
+  {
+   "id": "07-n2",
+   "sql": "SELECT (",
+   "expect": "not_checked",
+   "why": "SQL не разобрался."
+  },
+  {
+   "id": "07-x1",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE ordered_at >= '2026-11-01' AND delivered_at >= '2026-11-01'",
+   "expect": "warning",
+   "why": "Помимо главной даты ограничена и дата поставки."
+  },
+  {
+   "id": "07-x2",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po o WHERE o.ordered_at >= '2026-11-01' ORDER BY 1",
+   "expect": "clean",
+   "why": "Главная дата, лишний ORDER BY."
+  },
+  {
+   "id": "07-x3",
+   "sql": "SELECT SUM(i.amount) FROM dwh.fact_po_item i JOIN dwh.fact_po o ON o.po_id = i.po_id WHERE o.delivered_at >= '2026-11-01'",
+   "expect": "warning",
+   "why": "Отбор по дате поставки заказа через соединение со строками."
+  },
+  {
+   "id": "07-y1",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE COALESCE(delivered_at, ordered_at) >= '2026-11-01'",
+   "expect": "not_checked",
+   "why": "Выражение из двух дат: какая главная в отборе, проверка не определяет."
+  },
+  {
+   "id": "07-y2",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE ordered_at >= '2026-11-01' OR delivered_at >= '2026-11-01'",
+   "expect": "not_checked",
+   "why": "Другая дата в OR."
+  },
+  {
+   "id": "07-y3",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE NOT (delivered_at < '2026-11-01')",
+   "expect": "warning",
+   "why": "Отрицание не прячет дату поставки."
+  },
+  {
+   "id": "07-y4",
+   "sql": "SELECT SUM(amount) FROM dwh.fact_po WHERE ordered_at >= '2026-11-01' OR status = 'x'",
+   "expect": "clean",
+   "why": "Главная дата в OR с чужим условием — дата та же."
+  },
+  {
+   "id": "07-p1",
+   "sql": "SELECT SUM(salary) FROM hr.position_period WHERE valid_from <= '2026-06-01' AND valid_to > '2026-06-01'",
+   "expect": "clean",
+   "why": "Пара valid_from/valid_to — период действия, а не соперничающие даты."
+  },
+  {
+   "id": "07-p2",
+   "sql": "SELECT COUNT(*) FROM hr.position_period WHERE valid_to IS NULL",
+   "expect": "clean",
+   "why": "Отбор действующих по valid_to."
+  },
+  {
+   "id": "07-p3",
+   "sql": "SELECT COUNT(*) FROM hr.position_period WHERE valid_from >= '2026-01-01'",
+   "expect": "clean",
+   "why": "Начало периода в отборе."
+  },
+  {
+   "id": "07-p4",
+   "sql": "SELECT COUNT(*) FROM hr.position_period WHERE valid_from <= '2026-06-01' AND valid_to > '2026-06-01'",
+   "expect": "clean",
+   "why": "Без знаний: имена колонок пары подсказывают период.",
+   "knowledge": "none"
+  },
+  {
+   "id": "07-p5",
+   "sql": "SELECT COUNT(*) FROM hr.employee e WHERE e.hired_at >= '2026-01-01'",
+   "expect": "clean",
+   "why": "Единственная дата таблицы."
+  },
+  {
+   "id": "07-p6",
+   "sql": "SELECT COUNT(*) FROM lib.loan WHERE returned_at >= '2026-01-01'",
+   "expect": "warning",
+   "why": "Дата возврата — соперник даты выдачи, выбор меняет ответ."
+  },
+  {
+   "id": "07-q1",
+   "sql": "SELECT SUM(goals) FROM sport.match WHERE played_on >= '2026-01-01'",
+   "expect": "not_checked",
+   "why": "Обе даты помечены «другая», главной нет: сравнивать не с чем, говорим «не проверено», а не «будет про другое»."
+  },
+  {
+   "id": "07-q2",
+   "sql": "SELECT SUM(goals) FROM sport.match WHERE reported_on >= '2026-01-01'",
+   "expect": "not_checked",
+   "why": "То же по дате внесения результата."
+  },
+  {
+   "id": "07-q3",
+   "sql": "SELECT COUNT(*) FROM lib.loan WHERE returned_at >= '2026-01-01'",
+   "expect": "warning",
+   "why": "Главная дата названа (выдача), взята другая: предупреждение остаётся."
+  },
+  {
+   "id": "07-q4",
+   "sql": "SELECT COUNT(*) FROM clinic.visit WHERE started_at >= '2026-01-01'",
+   "expect": "clean",
+   "why": "Отбор по началу приёма: конец того же приёма — не соперник, главная дата подтверждена как предположение, соперников нет."
+  },
+  {
+   "id": "07-q5",
+   "sql": "SELECT COUNT(*) FROM clinic.visit WHERE ended_at >= '2026-01-01'",
+   "expect": "warning",
+   "why": "Отбор по концу приёма: главная дата — начало, предупреждение остаётся."
+  },
+  {
+   "id": "07-q6",
+   "sql": "SELECT COUNT(*) FROM clinic.appointment WHERE started_at >= '2026-01-01'",
+   "expect": "not_checked",
+   "why": "Главная дата предположена, соперник настоящий: запрос по ней даёт «не проверено» с вопросом человеку."
+  },
+  {
+   "id": "07-q7",
+   "sql": "SELECT COUNT(*) FROM clinic.appointment WHERE booked_at >= '2026-01-01'",
+   "expect": "warning",
+   "why": "Взята дата записи вместо начала."
+  },
+  {
+   "id": "07-q8",
+   "sql": "SELECT COUNT(*) FROM clinic.visit v WHERE v.started_at >= '2026-01-01' AND v.ended_at < '2027-01-01'",
+   "expect": "warning",
+   "why": "В отборе есть и конец: по нему главная дата не взята."
+  }
+ ]
+}

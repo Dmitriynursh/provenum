@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# результаты, журналы, учебный сервер PostgreSQL и его пароль
+.local/
+
+.env
+.env.*
+.claude/worktrees/
+.claude/settings.local.json
+
+# папка ядра для установщика
+/build/
+
+.build-shell.log
+.shots/
+.probe.mjs
+/release/
+
+.shots-vite.log
+
+# пометка папки, собранной scripts/publish/export.py
+.provenum-export

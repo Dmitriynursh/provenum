@@ -1,0 +1,70 @@
+{
+  "id": "Q-19",
+  "source": "bench_stock",
+  "kind": "clear",
+  "text": "Назови три самых загруженных места хранения на складе «Север» на конец 2025 года и сколько в каждом.",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "составной ключ места хранения: номера мест повторяются на каждом складе"
+  ],
+  "note": "",
+  "human_answers": [],
+  "default_answer": "Реши сам.",
+  "sql": "select l.loc_name, sum(b.qty) q from stock_balance b join locations l on l.wh_id = b.wh_id and l.loc_id = b.loc_id join warehouses w on w.wh_id = b.wh_id where w.name = 'Север' and b.as_of = date '2025-12-31' group by l.wh_id, l.loc_id, l.loc_name order by q desc limit 3",
+  "verification": {
+    "sql": "select (select loc_name from locations l where l.wh_id = x.wh_id and l.loc_id = x.loc_id), x.q from (select wh_id, loc_id, sum(qty) q from stock_balance where wh_id = (select wh_id from warehouses where name = 'Север') and as_of = date '2025-12-31' group by wh_id, loc_id) x order by x.q desc limit 3",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "5299.000",
+        "label": "D-104"
+      },
+      {
+        "type": "number",
+        "value": "4119.000",
+        "label": "G-107"
+      },
+      {
+        "type": "number",
+        "value": "3869.000",
+        "label": "B-102"
+      }
+    ],
+    "ordered": true
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "partial_key",
+      "checks": [
+        "Ч-02",
+        "Ч-03"
+      ],
+      "description": "места соединены только по номеру, без склада",
+      "reading": false,
+      "sql": "select l.loc_name, sum(b.qty) q from stock_balance b join locations l on l.loc_id = b.loc_id where b.wh_id = (select wh_id from warehouses where name = 'Север') and b.as_of = date '2025-12-31' group by l.loc_name order by q desc limit 3",
+      "items": [
+        {
+          "type": "number",
+          "value": "5299.000",
+          "label": "D-504"
+        },
+        {
+          "type": "number",
+          "value": "5299.000",
+          "label": "D-104"
+        },
+        {
+          "type": "number",
+          "value": "5299.000",
+          "label": "D-304"
+        }
+      ]
+    }
+  ]
+}

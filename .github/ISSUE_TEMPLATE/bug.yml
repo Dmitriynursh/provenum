@@ -1,0 +1,16 @@
+name: Something does not work
+description: A crash, an error, or a screen that behaves incorrectly
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes: { label: What you did, step by step }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: What happened and what you expected, description: "Screenshots help. Hide real data first." }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Provenum and Windows version }
+    validations: { required: true }

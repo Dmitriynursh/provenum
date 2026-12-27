@@ -1,0 +1,85 @@
+{
+ "check": "Ч-05",
+ "cases": [
+  {
+   "id": "05-f1",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.status = 'closed'",
+   "expect": "warning",
+   "why": "Условие по правой таблице в WHERE превращает LEFT JOIN во внутренний."
+  },
+  {
+   "id": "05-f2",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.amount > 100",
+   "expect": "warning",
+   "why": "Сравнение с числом по правой таблице."
+  },
+  {
+   "id": "05-f3",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.status IN ('closed','open')",
+   "expect": "warning",
+   "why": "IN по правой таблице."
+  },
+  {
+   "id": "05-f4",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.status LIKE 'cl%'",
+   "expect": "warning",
+   "why": "LIKE по правой таблице."
+  },
+  {
+   "id": "05-f5",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.supplier_id IS NOT NULL",
+   "expect": "warning",
+   "why": "IS NOT NULL по правой таблице: строки без пары пропадают."
+  },
+  {
+   "id": "05-f6",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.status = 'closed'",
+   "expect": "warning",
+   "why": "Ответ «оставлять» делает превращение ещё хуже.",
+   "knowledge": "dangling_keep"
+  },
+  {
+   "id": "05-s1",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.po_id IS NULL",
+   "expect": "clean",
+   "why": "IS NULL ищет строки без пары."
+  },
+  {
+   "id": "05-s2",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.status = 'closed' OR o.po_id IS NULL",
+   "expect": "clean",
+   "why": "OR … IS NULL сохраняет строки без пары."
+  },
+  {
+   "id": "05-s3",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE p.paid_amount > 0",
+   "expect": "clean",
+   "why": "Условие по левой таблице."
+  },
+  {
+   "id": "05-s4",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.status = 'closed'",
+   "expect": "clean",
+   "why": "Соединение внутреннее с самого начала."
+  },
+  {
+   "id": "05-s5",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id AND o.status = 'closed'",
+   "expect": "clean",
+   "why": "Условие в ON, строки сохранены."
+  },
+  {
+   "id": "05-s6",
+   "sql": "SELECT SUM(i.line_amount) FROM dwh.fact_po_item i LEFT JOIN dwh.fact_po o ON o.po_id = i.po_id WHERE o.status = 'closed'",
+   "expect": "clean",
+   "why": "Все позиции нашли заказ, число не меняется."
+  },
+  {
+   "id": "05-s7",
+   "sql": "SELECT SUM(p.paid_amount) FROM dwh.fact_payment p LEFT JOIN dwh.fact_po o ON o.po_id = p.po_id WHERE o.status = 'closed'",
+   "expect": "clean",
+   "why": "Человек ответил «исключать»: отбрасывание принято.",
+   "knowledge": "dangling_exclude"
+  }
+ ]
+}

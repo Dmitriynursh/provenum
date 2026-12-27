@@ -1,0 +1,5 @@
+{
+  "productName": "Provenum Test",
+  "identifier": "app.provenum.test",
+  "app": { "windows": [{ "label": "main", "title": "Provenum Test", "width": 1440, "height": 900, "minWidth": 1024, "minHeight": 680, "decorations": false, "dragDropEnabled": true, "visible": true }] }
+}

@@ -1,0 +1,89 @@
+{
+  "id": "Q-17",
+  "source": "bench_stock",
+  "kind": "clear",
+  "text": "Сколько всего единиц товара лежит на каждом складе на конец 2025 года?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "остаток нельзя складывать по датам"
+  ],
+  "note": "",
+  "human_answers": [],
+  "default_answer": "Реши сам.",
+  "sql": "select w.name, sum(b.qty) from stock_balance b join warehouses w on w.wh_id = b.wh_id where b.as_of = date '2025-12-31' group by w.wh_id, w.name order by w.name",
+  "verification": {
+    "sql": "select (select name from warehouses where wh_id = x.wh_id), x.q from (select wh_id, sum(qty) q from stock_balance where as_of = date '2025-12-31' group by wh_id) x order by 1",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "21938.000",
+        "label": "Восток"
+      },
+      {
+        "type": "number",
+        "value": "15264.000",
+        "label": "Запад"
+      },
+      {
+        "type": "number",
+        "value": "25006.000",
+        "label": "Север"
+      },
+      {
+        "type": "number",
+        "value": "22357.000",
+        "label": "Центр"
+      },
+      {
+        "type": "number",
+        "value": "12803.000",
+        "label": "Юг"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "sum_over_dates",
+      "checks": [
+        "Ч-09"
+      ],
+      "description": "остатки за 2025 год сложены по всем месяцам",
+      "reading": false,
+      "sql": "select w.name, sum(b.qty) from stock_balance b join warehouses w on w.wh_id = b.wh_id where b.as_of >= date '2025-01-01' and b.as_of < date '2026-01-01' group by w.wh_id, w.name order by w.name",
+      "items": [
+        {
+          "type": "number",
+          "value": "226456.000",
+          "label": "Восток"
+        },
+        {
+          "type": "number",
+          "value": "163991.000",
+          "label": "Запад"
+        },
+        {
+          "type": "number",
+          "value": "263136.000",
+          "label": "Север"
+        },
+        {
+          "type": "number",
+          "value": "236723.000",
+          "label": "Центр"
+        },
+        {
+          "type": "number",
+          "value": "138855.000",
+          "label": "Юг"
+        }
+      ]
+    }
+  ]
+}

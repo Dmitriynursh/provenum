@@ -1,0 +1,47 @@
+{
+  "id": "Q-03",
+  "source": "bench_clear",
+  "kind": "clear",
+  "text": "Сколько заказов мы отгрузили в ноябре 2024 года?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "две даты: отгрузка, а не оформление"
+  ],
+  "note": "",
+  "human_answers": [],
+  "default_answer": "Реши сам.",
+  "sql": "select count(*) from orders where ship_date >= date '2024-11-01' and ship_date < date '2024-12-01'",
+  "verification": {
+    "sql": "select count(*) from orders where date_trunc('month', ship_date) = date '2024-11-01'",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "227"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "order_date",
+      "checks": [
+        "Ч-07"
+      ],
+      "description": "взята дата оформления вместо даты отгрузки",
+      "reading": false,
+      "sql": "select count(*) from orders where order_date >= date '2024-11-01' and order_date < date '2024-12-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "259"
+        }
+      ]
+    }
+  ]
+}

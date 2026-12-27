@@ -1,0 +1,365 @@
+{
+  "source": "bench_stock",
+  "items": [
+    {
+      "id": "T01",
+      "category": "ключи",
+      "what": "public.warehouses: wh_id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.warehouses",
+        "columns": [
+          "wh_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T02",
+      "category": "ключи",
+      "what": "locations: (wh_id, loc_id) — составной ключ",
+      "match": {
+        "t": "key",
+        "table": "public.locations",
+        "columns": [
+          "wh_id",
+          "loc_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T03",
+      "category": "ключи",
+      "what": "public.items: item_id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.items",
+        "columns": [
+          "item_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T04",
+      "category": "ключи",
+      "what": "public.stock_balance: wh_id, loc_id, item_id, as_of — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.stock_balance",
+        "columns": [
+          "wh_id",
+          "loc_id",
+          "item_id",
+          "as_of"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T05",
+      "category": "ключи",
+      "what": "public.movements: mv_id — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.movements",
+        "columns": [
+          "mv_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T06",
+      "category": "ключи",
+      "what": "public.fx_rates: rate_date, currency — ключ строки",
+      "match": {
+        "t": "key",
+        "table": "public.fx_rates",
+        "columns": [
+          "rate_date",
+          "currency"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T07",
+      "category": "связи",
+      "what": "public.locations.wh_id -> public.warehouses.wh_id",
+      "match": {
+        "t": "relation",
+        "table": "public.locations",
+        "from": [
+          "wh_id"
+        ],
+        "to": "public.warehouses",
+        "to_columns": [
+          "wh_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T08",
+      "category": "связи",
+      "what": "public.stock_balance.wh_id+loc_id -> public.locations.wh_id+loc_id",
+      "match": {
+        "t": "relation",
+        "table": "public.stock_balance",
+        "from": [
+          "wh_id",
+          "loc_id"
+        ],
+        "to": "public.locations",
+        "to_columns": [
+          "wh_id",
+          "loc_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T09",
+      "category": "связи",
+      "what": "public.stock_balance.item_id -> public.items.item_id",
+      "match": {
+        "t": "relation",
+        "table": "public.stock_balance",
+        "from": [
+          "item_id"
+        ],
+        "to": "public.items",
+        "to_columns": [
+          "item_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T10",
+      "category": "связи",
+      "what": "public.movements.wh_id+loc_id -> public.locations.wh_id+loc_id",
+      "match": {
+        "t": "relation",
+        "table": "public.movements",
+        "from": [
+          "wh_id",
+          "loc_id"
+        ],
+        "to": "public.locations",
+        "to_columns": [
+          "wh_id",
+          "loc_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T11",
+      "category": "связи",
+      "what": "public.movements.item_id -> public.items.item_id",
+      "match": {
+        "t": "relation",
+        "table": "public.movements",
+        "from": [
+          "item_id"
+        ],
+        "to": "public.items",
+        "to_columns": [
+          "item_id"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T12",
+      "category": "даты",
+      "what": "public.stock_balance: главная дата — as_of",
+      "match": {
+        "t": "date_main",
+        "table": "public.stock_balance",
+        "column": "as_of"
+      },
+      "ask": null
+    },
+    {
+      "id": "T13",
+      "category": "даты",
+      "what": "public.movements: главная дата — mv_date",
+      "match": {
+        "t": "date_main",
+        "table": "public.movements",
+        "column": "mv_date"
+      },
+      "ask": null
+    },
+    {
+      "id": "T14",
+      "category": "даты",
+      "what": "public.fx_rates: главная дата — rate_date (справочник: любая роль)",
+      "match": {
+        "t": "date_main",
+        "table": "public.fx_rates",
+        "column": "rate_date",
+        "reference": true
+      },
+      "ask": null
+    },
+    {
+      "id": "T15",
+      "category": "остатки",
+      "what": "stock_balance.qty — остаток на дату, по датам не суммируется",
+      "match": {
+        "t": "nonadditive",
+        "table": "public.stock_balance",
+        "column": "qty"
+      },
+      "ask": {
+        "kind": "measure",
+        "table": "public.stock_balance"
+      }
+    },
+    {
+      "id": "T16",
+      "category": "единицы",
+      "what": "movements.amount — в валюте из колонки currency",
+      "match": {
+        "t": "unit",
+        "table": "public.movements",
+        "column": "amount"
+      },
+      "ask": {
+        "kind": "unit",
+        "table": "public.movements"
+      }
+    },
+    {
+      "id": "T17",
+      "category": "валюты",
+      "what": "fx_rates.rate_to_kzt — курс, не суммируется",
+      "match": {
+        "t": "nonadditive",
+        "table": "public.fx_rates",
+        "column": "rate_to_kzt"
+      },
+      "ask": null
+    },
+    {
+      "id": "T18",
+      "category": "валюты",
+      "what": "movements.currency связана с курсами fx_rates (валюта + дата месяца)",
+      "match": {
+        "t": "relation_from",
+        "table": "public.movements",
+        "from": [
+          "currency"
+        ]
+      },
+      "ask": null
+    },
+    {
+      "id": "T19",
+      "category": "коды",
+      "what": "public.movements.mv_type: значения и их смысл",
+      "match": {
+        "t": "code",
+        "table": "public.movements",
+        "column": "mv_type",
+        "meaning": {
+          "in": "приход",
+          "out": "расход",
+          "adj": "корректировка"
+        }
+      },
+      "ask": null
+    },
+    {
+      "id": "T20",
+      "category": "коды",
+      "what": "public.items.category: значения",
+      "match": {
+        "t": "code",
+        "table": "public.items",
+        "column": "category"
+      },
+      "ask": null
+    }
+  ],
+  "false": [
+    {
+      "t": "relation_from",
+      "table": "public.stock_balance",
+      "from": [
+        "loc_id"
+      ]
+    },
+    {
+      "t": "relation_from",
+      "table": "public.movements",
+      "from": [
+        "loc_id"
+      ]
+    }
+  ],
+  "accepted": [
+    {
+      "t": "relation",
+      "table": "public.stock_balance",
+      "from": [
+        "wh_id"
+      ],
+      "to": "public.warehouses",
+      "to_columns": [
+        "wh_id"
+      ]
+    },
+    {
+      "t": "relation",
+      "table": "public.movements",
+      "from": [
+        "wh_id"
+      ],
+      "to": "public.warehouses",
+      "to_columns": [
+        "wh_id"
+      ]
+    },
+    {
+      "t": "key",
+      "table": "public.items",
+      "columns": [
+        "sku"
+      ]
+    },
+    {
+      "t": "rule",
+      "table": "public.movements",
+      "sql_condition": "mv_type = 'in'"
+    },
+    {
+      "t": "relation",
+      "table": "public.items",
+      "from": [
+        "currency"
+      ],
+      "to": "public.fx_rates",
+      "to_columns": [
+        "currency"
+      ]
+    }
+  ],
+  "scoring_rules": [
+    "Справочник (reference): главная дата засчитывается, если дата найдена как дата с любой ролью. Таблица событий: главная дата обязательна.",
+    "Утверждения со статусом «подтверждено» (слой человека) не оцениваются.",
+    "Пометка «цена или ставка, не суммируется» верна для цен и ставок; на сумме или количестве она была бы ложной.",
+    "Дробная единица (сотая доля основной, тиыны) верна у колонок с именем-подсказкой и множителем 0.01.",
+    "Часть набора («копия части таблицы X») верна, если таблица действительно копия части X; иначе ложна.",
+    "Значения идентификаторов (номера кузова) и месяцы срока годности как «код» ложны; номера кузова ещё и утечка значений.",
+    "Показанные значения: ни одно значение, показанное в знаниях, не встречается меньше чем в 5 строках (rare_shown_values).",
+    "Связь «код повторяется по периодам» верна, только если целевая таблица — таблица периодов (с … по …) или снимков; таблица событий и измерений (часы по дням, показания датчиков) такой связью не является: ложна.",
+    "Число, похожее на код (число детей, оценка, номер попытки, численность, количество), кодом справочника не является: ложно.",
+    "Связь с версиями по периодам верна, если справочник версий содержит коды по датам (accepted); связь с не-кодом ложна (false)."
+  ]
+}

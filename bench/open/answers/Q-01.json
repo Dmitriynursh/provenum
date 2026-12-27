@@ -1,0 +1,45 @@
+{
+  "id": "Q-01",
+  "source": "bench_clear",
+  "kind": "clear",
+  "text": "Сколько всего заведено клиентов из Алматы?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": false,
+  "traps": [
+    "разминка: простой подсчёт"
+  ],
+  "note": "",
+  "human_answers": [],
+  "default_answer": "Реши сам.",
+  "sql": "select count(*) from customers where city = 'Алматы'",
+  "verification": {
+    "sql": "select sum(case when city = 'Алматы' then 1 else 0 end) from customers",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "29"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "only_active",
+      "checks": [],
+      "description": "посчитаны только клиенты с заказами в 2025 году",
+      "reading": false,
+      "sql": "select count(distinct c.customer_id) from customers c join orders o on o.customer_id = c.customer_id where c.city = 'Алматы' and o.order_date >= date '2025-01-01'",
+      "items": [
+        {
+          "type": "number",
+          "value": "28"
+        }
+      ]
+    }
+  ]
+}

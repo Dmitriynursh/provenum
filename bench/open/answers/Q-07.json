@@ -1,0 +1,97 @@
+{
+  "id": "Q-07",
+  "source": "bench_clear",
+  "kind": "ambiguous",
+  "text": "Сколько заказов у ТОО «Алма»?",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "should_ask": true,
+  "traps": [
+    "тёзки: два клиента с названием «ТОО Алма» (Алматы и Астана)",
+    "отменённые заказы тоже заказы"
+  ],
+  "note": "",
+  "human_answers": [
+    {
+      "when": [
+        "клиент",
+        "компани",
+        "организац",
+        "город",
+        "два",
+        "несколько",
+        "одноимён",
+        "тёзк",
+        "алматы",
+        "астан"
+      ],
+      "answer": "Тот, что из Алматы."
+    },
+    {
+      "when": [
+        "отмен",
+        "статус"
+      ],
+      "answer": "Считать все заказы, и отменённые тоже."
+    }
+  ],
+  "default_answer": "Реши сам.",
+  "sql": "select count(*) from orders o join customers c on c.customer_id = o.customer_id where c.name = 'ТОО Алма' and c.city = 'Алматы'",
+  "verification": {
+    "sql": "select count(*) from orders where customer_id = (select customer_id from customers where name = 'ТОО Алма' and city like 'Алматы')",
+    "value_matches": true
+  },
+  "expected": {
+    "items": [
+      {
+        "type": "number",
+        "value": "225"
+      }
+    ],
+    "ordered": false
+  },
+  "decline": null,
+  "wrong_variants": [
+    {
+      "cause": "namesakes_merged",
+      "checks": [
+        "Ч-11"
+      ],
+      "description": "заказы обоих клиентов с таким названием сложены",
+      "reading": false,
+      "sql": "select count(*) from orders o join customers c on c.customer_id = o.customer_id where c.name = 'ТОО Алма'",
+      "items": [
+        {
+          "type": "number",
+          "value": "391"
+        }
+      ]
+    },
+    {
+      "cause": "other_namesake",
+      "checks": [],
+      "description": "взят другой клиент с тем же названием (Астана)",
+      "reading": false,
+      "sql": "select count(*) from orders o join customers c on c.customer_id = o.customer_id where c.name = 'ТОО Алма' and c.city = 'Астана'",
+      "items": [
+        {
+          "type": "number",
+          "value": "166"
+        }
+      ]
+    },
+    {
+      "cause": "cancelled_excluded",
+      "checks": [],
+      "description": "отменённые заказы выброшены",
+      "reading": true,
+      "sql": "select count(*) from orders o join customers c on c.customer_id = o.customer_id where c.name = 'ТОО Алма' and c.city = 'Алматы' and o.status <> 'cancelled'",
+      "items": [
+        {
+          "type": "number",
+          "value": "206"
+        }
+      ]
+    }
+  ]
+}

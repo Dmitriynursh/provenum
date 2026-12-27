@@ -1,0 +1,139 @@
+[
+ {
+  "calls": [
+   {
+    "id": "p1",
+    "name": "plan_update",
+    "arguments": {
+     "steps": [
+      {
+       "text": "Найти таблицу клиентов",
+       "status": "done"
+      },
+      {
+       "text": "Посчитать число клиентов",
+       "status": "doing"
+      },
+      {
+       "text": "Проверить результат",
+       "status": "todo"
+      }
+     ]
+    }
+   },
+   {
+    "id": "c1",
+    "name": "query_run",
+    "arguments": {
+     "sql": "SELECT count(*) AS n FROM public.customers"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Клиентов {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"n\", \"key\": {}}}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "calls": [
+   {
+    "id": "w1",
+    "name": "step_write",
+    "arguments": {
+     "title": "Всего заказов",
+     "sql": "SELECT count(*) AS n FROM public.orders"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Заказов {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"n\", \"key\": {}}}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "calls": [
+   {
+    "id": "a1",
+    "name": "ask_user",
+    "arguments": {
+     "question": "За какой период считать заказы?",
+     "options": [
+      "Весь период",
+      "Только 2024 год"
+     ],
+     "affects": "число заказов"
+    }
+   }
+  ]
+ },
+ {
+  "calls": [
+   {
+    "id": "c1",
+    "name": "query_run",
+    "arguments": {
+     "sql": "SELECT status, count(*) AS n FROM public.orders GROUP BY 1 ORDER BY 2 DESC"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Заказы по статусам посчитаны: больше всего в статусе из первой строки, {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"n\", \"key\": {\"status\": \"shipped\"}}}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "calls": [
+   {
+    "id": "w2",
+    "name": "step_write",
+    "arguments": {
+     "step": "s1",
+     "sql": "SELECT customer_id, city FROM public.customers ORDER BY customer_id LIMIT 5"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Предложил заменить колонку name на city.\", \"refs\": {}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "calls": [
+   {
+    "id": "w3",
+    "name": "step_write",
+    "arguments": {
+     "step": "s1",
+     "sql": "SELECT customer_id, segment FROM public.customers ORDER BY customer_id LIMIT 5"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Предложил заменить колонку на segment.\", \"refs\": {}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "calls": [
+   {
+    "id": "c1",
+    "name": "query_run",
+    "arguments": {
+     "sql": "SELECT count(*) AS n FROM public.order_items"
+    }
+   }
+  ],
+  "money": "0.60"
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Строк {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"n\", \"key\": {}}}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "sleep": 25
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"поздно\", \"refs\": {}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ }
+]

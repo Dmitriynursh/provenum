@@ -1,0 +1,190 @@
+{
+"cases": [
+{
+"id": "rg-01",
+"sql": "SELECT c.name, SUM(s.amount) FROM sales s JOIN customers c ON c.id = s.customer_id GROUP BY c.name ORDER BY 2 DESC LIMIT 5",
+"expect": "aggregate",
+"why": "Топ клиентов."
+},
+{
+"id": "rg-02",
+"sql": "SELECT c.name, SUM(s.amount) FROM customers c JOIN sales s ON s.customer_id = c.id GROUP BY c.name ORDER BY SUM(s.amount) DESC",
+"expect": "aggregate",
+"why": "Топ клиентов, справочник первым в FROM."
+},
+{
+"id": "rg-03",
+"sql": "SELECT date_trunc('month', sold_at) AS m, SUM(amount) FROM sales GROUP BY 1 ORDER BY 1",
+"expect": "aggregate",
+"why": "Помесячная выручка."
+},
+{
+"id": "rg-04",
+"sql": "SELECT region, SUM(amount) / (SELECT SUM(amount) FROM sales) AS share FROM sales GROUP BY region",
+"expect": "aggregate",
+"why": "Доля региона от итога (подзапрос — такой же итог)."
+},
+{
+"id": "rg-05",
+"sql": "SELECT SUM(amount) / COUNT(*) AS avg_check FROM sales",
+"expect": "aggregate",
+"why": "Средний чек делением суммы на число."
+},
+{
+"id": "rg-06",
+"sql": "SELECT region, AVG(amount) FROM sales GROUP BY region",
+"expect": "aggregate",
+"why": "Средний чек по регионам."
+},
+{
+"id": "rg-07",
+"sql": "SELECT region, SUM(qty * price) FROM sales GROUP BY region",
+"expect": "aggregate",
+"why": "Количество на цену."
+},
+{
+"id": "rg-08",
+"sql": "SELECT COUNT(DISTINCT customer_id) FROM sales",
+"expect": "aggregate",
+"why": "Число различных клиентов."
+},
+{
+"id": "rg-09",
+"sql": "SELECT customer_id, COUNT(*), SUM(amount) FROM sales GROUP BY customer_id",
+"expect": "aggregate",
+"why": "Группа — клиент, по 20 продаж."
+},
+{
+"id": "rg-10",
+"sql": "SELECT region, to_char(sold_at, 'YYYY-Q') AS q, AVG(price) FROM sales GROUP BY 1, 2",
+"expect": "aggregate",
+"why": "Квартальный разрез."
+},
+{
+"id": "rg-11",
+"sql": "SELECT SUM(amount) FROM sales WHERE sold_at >= {{period.start}} AND sold_at < {{period.end}}",
+"expect": "aggregate",
+"why": "Период параметром.",
+"params": {
+"period": [
+"2026-01-01",
+"2026-12-31"
+]
+}
+},
+{
+"id": "rg-12",
+"sql": "SELECT region, SUM(amount) FILTER (WHERE price > 50) FROM sales GROUP BY region",
+"expect": "aggregate",
+"why": "FILTER: по обе стороны порога много записей."
+},
+{
+"id": "rg-13",
+"sql": "SELECT region, SUM(CASE WHEN qty >= 3 THEN amount ELSE 0 END) FROM sales GROUP BY region",
+"expect": "aggregate",
+"why": "CASE: обе ветки большие."
+},
+{
+"id": "rg-14",
+"sql": "SELECT region, SUM(amount) FROM sales GROUP BY region HAVING SUM(amount) > 100",
+"expect": "aggregate",
+"why": "HAVING по сумме."
+},
+{
+"id": "rg-15",
+"sql": "SELECT ROUND(AVG(amount), 2), MIN(sold_at), MAX(sold_at) FROM sales",
+"expect": "aggregate",
+"why": "Среднее и границы дат."
+},
+{
+"id": "rg-16",
+"sql": "SELECT region, COUNT(*) FROM sales GROUP BY 1 ORDER BY COUNT(*) DESC",
+"expect": "aggregate",
+"why": "Число продаж по регионам."
+},
+{
+"id": "rg-17",
+"sql": "SELECT s.region, SUM(s.amount) FROM sales s JOIN customers c ON c.id = s.customer_id WHERE c.tier = 'gold' GROUP BY s.region",
+"expect": "aggregate",
+"why": "Отбор по справочнику."
+},
+{
+"id": "rg-18",
+"sql": "SELECT region, SUM(amount * 1.2) AS gross FROM sales GROUP BY region",
+"expect": "aggregate",
+"why": "Умножение на литерал."
+},
+{
+"id": "rg-19",
+"sql": "SELECT SUM(amount) / NULLIF(COUNT(*), 0) FROM sales",
+"expect": "aggregate",
+"why": "NULLIF над агрегатом."
+},
+{
+"id": "rg-20",
+"sql": "SELECT c.tier, SUM(s.qty * s.price) FROM sales s JOIN customers c ON c.id = s.customer_id GROUP BY c.tier",
+"expect": "aggregate",
+"why": "Количество на цену по справочнику."
+},
+{
+"id": "rg-21",
+"sql": "SELECT dept, SUM(salary), COUNT(*) FROM staff WHERE dept IN ('A', 'B', 'C') GROUP BY dept",
+"expect": "aggregate",
+"why": "Отделы с группами не меньше семи."
+},
+{
+"id": "rg-22",
+"sql": "SELECT SUM(salary) / SUM(salary) FILTER (WHERE dept = 'A') FROM staff",
+"expect": "aggregate",
+"why": "Отношение к отделу A."
+},
+{
+"id": "rg-23",
+"sql": "SELECT region, SUM(amount * f.rate) FROM sales s JOIN fx f ON f.cur = s.cur GROUP BY region",
+"expect": "aggregate",
+"why": "Множитель из маленького справочника валют (3 строки)."
+},
+{
+"id": "rg-24",
+"sql": "SELECT s.region, SUM(s.amount * f.rate) AS total FROM sales s JOIN fx f ON f.cur = s.cur GROUP BY s.region ORDER BY total DESC",
+"expect": "aggregate",
+"why": "Тот же курс, псевдоним в ORDER BY."
+},
+{
+"id": "rg-25",
+"sql": "SELECT SUM(CASE s.region WHEN 'N' THEN s.amount * 1000 ELSE s.amount END) FROM sales s",
+"expect": "aggregate",
+"why": "CASE x WHEN."
+},
+{
+"id": "rg-26",
+"sql": "SELECT SUM(s.amount * e.hourly_rate) FROM sales s JOIN emp_rates e ON e.emp_id = s.customer_id",
+"expect": "aggregate",
+"why": "Ставки 6 разных сотрудников по справочнику из 30 строк."
+},
+{
+"id": "rg-27",
+"sql": "SELECT dept, SUM(salary) AS s FROM staff GROUP BY dept ORDER BY s DESC LIMIT 2",
+"expect": "aggregate",
+"why": "Топ-2 отдела: показаны группы по 12 и 10, малую группу LIMIT не показывает."
+},
+{
+"id": "rg-28",
+"sql": "SELECT COUNT(*) FROM customers c WHERE EXISTS (SELECT 1 FROM sales s WHERE s.customer_id = c.id AND s.amount > 100)",
+"expect": "aggregate",
+"why": "Клиенты, у которых есть продажа больше 100: подзапрос охватывает много продаж."
+},
+{
+"id": "rg-29",
+"sql": "SELECT COUNT(*) FROM customers c WHERE c.id IN (SELECT s.customer_id FROM sales s WHERE s.amount > 100)",
+"expect": "aggregate",
+"why": "То же через IN по ключу."
+},
+{
+"id": "rg-30",
+"sql": "SELECT COUNT(*) FROM customers c WHERE NOT EXISTS (SELECT 1 FROM sales s WHERE s.customer_id = c.id AND s.region = 'Z')",
+"expect": "aggregate",
+"why": "NOT EXISTS без мер в подзапросе."
+}
+]
+}
