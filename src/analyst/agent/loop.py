@@ -62,12 +62,14 @@ from analyst.contracts import (
 from analyst.models.base import JournaledGateway, ModelError
 from analyst.models.recorded import RecordedGateway, reply_to_dict, usage_to_dict
 
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.6.0"
 MAX_LOOP_BLOCKS = 3
 # Правила хода, которые менялись между версиями; номер пишется в журнал (`versions.rules`), воспроизведение берёт тот, что в записи.
 # 1 — токены хода считают весь вход вместе с кэшем, отклонённые ответы повторяются до пределов; 2 — только новые токены (вход минус кэш плюс выход),
 # после двух отклонённых окончательных ответов подряд человек получает проверенное с пометкой (раздел 1 спецификации 0.3.0).
-RULES = 2
+# 3 — в длинном ходе модель получает напоминание о пройденных шагах.
+RULES = 3
+PACE_FROM, PACE_EVERY = 8, 5  # с какого шага и как часто напоминать модели, что всё посчитанное уже доступно
 MAX_REJECTED_FINALS = 2
 
 
@@ -271,6 +273,8 @@ async def run_turn(
         notice, st.notices = limit_notice(params.limits, used, st.notices, params.rules)
         if notice:  # дописывается и остаётся в истории; прошлое не меняется
             st.history.append({"role": "user", "content": notice})
+        if params.rules >= 3 and st.steps >= PACE_FROM and (st.steps - PACE_FROM) % PACE_EVERY == 0:  # длинный ход: напомнить, что пора отвечать
+            st.history.append({"role": "user", "content": W("loo_31", e0=st.steps)})
         built = build_context(inputs, st.history)
         reply = None
         for attempt in range(retries + 1):
@@ -499,7 +503,7 @@ def _open_questions(knowledge: Any, params: TurnParams) -> tuple[str, ...]:
     getter = getattr(knowledge, "questions", None)
     if getter is None:
         return ()
-    return tuple(f"{q.question.text}" + (W("loo_22", e0=q.why[:160]) if q.why else "") for q in getter()[:10])
+    return tuple(f"[{q.id}] {q.question.text}" + (W("loo_22", e0=q.why[:160]) if q.why else "") for q in getter()[:10])
 
 
 async def _resolve(value: Any) -> Any:

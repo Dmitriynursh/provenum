@@ -27,6 +27,7 @@ from analyst.service import projects as pj
 from analyst.service import sources as sv
 from analyst.service.errors import ServiceError
 from analyst.service.files import batch
+from analyst.service.presets import today_in
 from analyst.service.i18n import T, unit_name
 from analyst.service.rpc import Context
 from analyst.service.util import now, slug, unique
@@ -74,16 +75,6 @@ def default_period(until: date | None, today: date) -> tuple[date, date]:
     return _add_months(end, -12), end
 
 
-def today_in(tz: str) -> date:
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
-
-    try:
-        return datetime.now(ZoneInfo(tz)).date()
-    except Exception:  # noqa: BLE001
-        return datetime.utcnow().date()
-
-
 def pick_grain(start: date | None, end: date | None) -> str:
     if start is None or end is None or end < start:
         return "month"
@@ -122,6 +113,7 @@ class _Facts:
         facts = [f for f in (st.facts(full) if st is not None else ()) if f.status is not FactStatus.REJECTED and f.table == full]
         self.store, self.facts = st, facts
         self.keys: set[str] = set()
+        self.single: set[str] = set()  # колонка, которая одна находит строку: разбивки по ней не бывает
         self.fk: set[str] = set()
         self.refs: dict[str, str] = {}  # колонка -> таблица, на которую она ссылается
         self.codes: dict[str, int | None] = {}
@@ -132,7 +124,10 @@ class _Facts:
         for f in facts:
             d = f.data
             if f.kind in (FactKind.KEY, FactKind.GRAIN):
-                self.keys.update(str(c) for c in d.get(F.COLUMNS) or ())
+                own_key = [str(c) for c in d.get(F.COLUMNS) or ()]
+                self.keys.update(own_key)
+                if len(own_key) == 1:
+                    self.single.update(own_key)
             elif f.kind is FactKind.RELATION:
                 own = [str(c) for c in d.get(F.FROM) or ()]
                 self.fk.update(own)
@@ -257,11 +252,11 @@ def suggest(root: Path, full: str, t: TableSchema, entry: dict[str, Any], learne
     # разрезы: колонки со знанием о значениях (коды), логические; ключи, даты и сами показатели не предлагаются
     dims: list[dict[str, Any]] = []
     refs = {own[0]: target for own, target, _, _ in t.foreign if len(own) == 1} | fx.refs  # объявленные в базе ссылки и найденные при изучении
-    skip = {c["column"] for c in dates} | fx.keys | {m["column"] for m in measures if m["column"]}
+    skip = {c["column"] for c in dates} | fx.single | {m["column"] for m in measures if m["column"]}
     for c in cols:
         if c.name in skip and c.name not in fx.codes:
             continue
-        if c.name in fx.keys and c.name not in fx.codes:
+        if c.name in fx.single and c.name not in fx.codes:
             continue
         if c.name not in fx.codes and c.family != "bool" and c.name not in refs:
             continue
@@ -274,7 +269,7 @@ def suggest(root: Path, full: str, t: TableSchema, entry: dict[str, Any], learne
         d["suggested"] = True
     # остальные разрезы и колонки для «сколько разных»: сами не предлагаются, но выбрать их на плитке можно
     listed = {d["column"] for d in dims} | {d["column"] for d in dates} | {m["column"] for m in measures}
-    more = [{"column": c.name, "label": _label(c)} for c in cols if c.name not in listed and c.name not in fx.keys and c.family in ("text", "bool", "int")]
+    more = [{"column": c.name, "label": _label(c)} for c in cols if c.name not in listed and c.name not in fx.single and c.family in ("text", "bool", "int")]
     counts = [c.name for c in cols if c.family in ("text", "int") and c.name not in {m["column"] for m in measures}]
     # сомнения
     if fx.duplicates:

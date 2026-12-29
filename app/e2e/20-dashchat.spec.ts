@@ -21,7 +21,7 @@ test("20. чат дашборда: собрать, поправить, отме�
   await addFileAsNewProject(app, "Чат", file);
   await page.getByRole("button", { name: "Добавить файл" }).click();
   await afterAddFile(app, "Чат");
-  const nav = page.getByRole("navigation");
+  const nav = page.locator("#side");
   await nav.getByRole("button", { name: "Новый дашборд" }).click();
   await page.getByLabel("Название", { exact: true }).fill("Продажи");
   await page.getByRole("button", { name: "Создать", exact: true }).click();

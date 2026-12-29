@@ -16,7 +16,7 @@ test("15. пустой дашборд, выбор дашборда, копии, 
   await addFileAsNewProject(app, "Копии", file);
   await page.getByRole("button", { name: "Добавить файл" }).click();
   await afterAddFile(app, "Копии");
-  const nav = page.getByRole("navigation");
+  const nav = page.locator("#side");
 
   // два пустых дашборда: название предлагается своё у каждого
   await nav.getByRole("button", { name: "Новый дашборд" }).click();

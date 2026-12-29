@@ -9,7 +9,7 @@ import { chatKey, getState, putDashTurn, set, useStore } from "../store/store";
 import { KindIcon } from "../ui/KindGrid";
 import { CHART_TYPES as KINDS } from "../lib/panelRules";
 import { Icon } from "../ui/kit";
-import { TurnView } from "./Chat";
+import { Replaced, TurnView, replacedIds } from "./Chat";
 import { Composer } from "./Composer";
 
 const NONE: Turn[] = [];
@@ -35,11 +35,11 @@ async function saved(project: string, dash: string): Promise<boolean> {
 }
 
 /** Отправить описание или правку словами. false — не ушло, текст надо вернуть в поле. */
-export async function askDashboard(dash: string, text: string, tables: { source: string; name: string }[] = [], tile?: string): Promise<boolean> {
+export async function askDashboard(dash: string, text: string, tables: { source: string; name: string }[] = [], tile?: string, replaces?: string): Promise<boolean> {
   const project = getState().project?.path;
   if (!project || !(await saved(project, dash))) return false;
   try {
-    const turn = await call("agent.start", { project, dashboard: dash, text, mode: "work", attach: [...(tile ? [{ kind: "tile" as const, id: tile }] : []), ...tables.map((x) => ({ kind: "table" as const, id: x.name, source: x.source }))] });
+    const turn = await call("agent.start", { project, dashboard: dash, text, mode: "work", ...(replaces ? { replaces } : {}), attach: [...(tile ? [{ kind: "tile" as const, id: tile }] : []), ...tables.map((x) => ({ kind: "table" as const, id: x.name, source: x.source }))] });
     if (!(getState().chats[chatKey(project, dash)] ?? []).some((x) => x.id === turn.id)) putDashTurn(project, turn);
     return true;
   } catch (e) { handleError(e); return false; }
@@ -107,13 +107,13 @@ export function DashChat({ dash, tiles, tile, bare, onShow, onClose, onDropTile 
   const project = useStore((s) => s.project)!;
   const configured = useStore((s) => s.info?.model.configured);
   const turns = useDashTurns(project.path, dash);
-  const live = liveTurn(turns), ask = pendingBoard(live);
+  const live = liveTurn(turns), ask = pendingBoard(live), gone = replacedIds(turns);
   const body = useRef<HTMLDivElement>(null);
   const [steers, setSteers] = useState<Record<string, string[]>>({});
   const [undoing, setUndoing] = useState(false);
   const sig = JSON.stringify(turns.map((x) => [x.id, x.status, x.activity.length, x.boards?.map((b) => b.state), !!x.answer, !!x.question]));
   useEffect(() => { const el = body.current; if (!el) return;
-    const card = el.querySelector<HTMLElement>(".dc-board.proposed");
+    const card = el.querySelector<HTMLElement>(".dc-board.proposed") ?? el.querySelector<HTMLElement>(".ask.wait"); // ждут человека: показать, даже если он листал выше
     if (card) el.scrollTop += card.getBoundingClientRect().top - el.getBoundingClientRect().top - 8; // список на согласование виден с начала
     else if (el.scrollHeight - el.scrollTop - el.clientHeight < 260) el.scrollTop = el.scrollHeight; }, [sig]);
   useEffect(() => { const el = body.current; if (el) el.scrollTop = el.scrollHeight; }, [turns.length]);
@@ -152,7 +152,11 @@ export function DashChat({ dash, tiles, tile, bare, onShow, onClose, onDropTile 
       {!bare && <div className="ph"><span className="grow">{t("dc.title")}</span><button className="ib" aria-label={t("chat.hide")} title={t("chat.hide")} onClick={onClose}><Icon n="x" /></button></div>}
       <div className="pb" ref={body}>
         {turns.length === 0 && <div className="dc-hint"><p className="mut">{t(tile ? "dc.hint.tile" : "dc.hint")}</p></div>}
-        {turns.map((x) => <TurnView key={x.id} turn={x} analysis="" project={project.path} steers={steers[x.id] ?? []} boards={after(x)} foot={foot(x)} onContinue={() => void askDashboard(dash, `${t("chat.continuePrefix")} ${x.text}`, x.tables ?? [])} />)}
+        {turns.map((x) => {
+          const old = gone.has(x.id);
+          const view = <TurnView key={x.id} turn={x} analysis="" project={project.path} steers={steers[x.id] ?? []} boards={after(x)} foot={foot(x)} onContinue={() => void askDashboard(dash, `${t("chat.continuePrefix")} ${x.text}`, x.tables ?? [])} onEdit={!live && !old && configured ? (text) => askDashboard(dash, text, x.tables ?? [], tile?.id, x.id) : undefined} />;
+          return old ? <Replaced key={x.id} turn={x}>{view}</Replaced> : view;
+        })}
       </div>
       <div className="pf">
         {configured && tile && !live && <p className="row sm dc-about"><span className="chip not_checked" title={tile.title}><Icon n="dash" /><span>{t("dc.about", { title: tile.title })}</span></span>{onDropTile && <button className="ib" aria-label={t("dc.about.drop")} title={t("dc.about.drop")} onClick={onDropTile}><Icon n="x" /></button>}</p>}

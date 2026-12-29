@@ -24,7 +24,7 @@ for (const [database, sql] of [["bench_stock", "select count(*) as n from moveme
     await page.getByRole("button", { name: "Подключить", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Что посчитать?" })).toBeVisible({ timeout: 30_000 });
 
-    const nav = page.getByRole("navigation");
+    const nav = page.locator("#side");
     const visit = async (when: string) => {
       for (const name of ["Начало", "Источники", "Знания", "Журнал", "Настройки"]) {
         await nav.getByRole("button", { name }).first().click();

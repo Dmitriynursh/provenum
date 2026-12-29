@@ -22,7 +22,10 @@ def today_of(root: Path) -> date:
     forced = os.environ.get("PROVENUM_TEST_TODAY")  # только в тестах: дата «сегодня»
     if forced:
         return date.fromisoformat(forced)
-    tz = str(pj.load_doc(root).get("timezone") or "UTC")
+    return today_in(str(pj.load_doc(root).get("timezone") or "UTC"))
+
+
+def today_in(tz: str) -> date:
     try:  # база часовых поясов — у DuckDB (в Windows своей базы у Python нет)
         import duckdb
 

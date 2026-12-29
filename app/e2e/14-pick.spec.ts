@@ -53,7 +53,7 @@ for (const [database, table] of [["bench_stock", "movements"], ["bench_clear", "
     await question.fill("");
 
     // «Источники»: действия при наведении, «Посмотреть строки» — первые 100 строк
-    await page.getByRole("navigation").getByRole("button", { name: "Источники" }).click();
+    await page.locator("#side").getByRole("button", { name: "Источники" }).click();
     const row = page.locator("details.st").filter({ has: page.locator("summary b", { hasText: new RegExp(`${table}$`) }) }).first();
     await row.hover();
     await row.getByRole("button", { name: "Посмотреть строки" }).click();
@@ -71,7 +71,7 @@ for (const [database, table] of [["bench_stock", "movements"], ["bench_clear", "
     await expect(question).toBeFocused();
 
     // «Собрать дашборд»: этап изучения, предложение, сборка без модели; число плитки совпадает с независимым запросом
-    await page.getByRole("navigation").getByRole("button", { name: "Источники" }).click();
+    await page.locator("#side").getByRole("button", { name: "Источники" }).click();
     await row.hover();
     await row.getByRole("button", { name: /Ещё действия/ }).click();
     await page.getByRole("menuitem", { name: "Собрать дашборд" }).click();
@@ -93,7 +93,7 @@ for (const [database, table] of [["bench_stock", "movements"], ["bench_clear", "
     await expect.poll(async () => normalizeNumber(await kpi.innerText()), { timeout: 60_000 }).toBe(want);
 
     // смена учётной записи: окно открывается с нынешним логином, та же запись проходит проверку, источник остаётся
-    await page.getByRole("navigation").getByRole("button", { name: "Источники" }).click();
+    await page.locator("#side").getByRole("button", { name: "Источники" }).click();
     await page.locator("main").getByRole("button", { name: "Ещё", exact: true }).first().click();
     await page.getByRole("menuitem", { name: "Сменить учётную запись" }).click();
     const acc = page.getByRole("dialog", { name: /Учётная запись для/ });
@@ -104,7 +104,7 @@ for (const [database, table] of [["bench_stock", "movements"], ["bench_clear", "
     await expect(acc).toHaveCount(0, { timeout: 30_000 });
 
     // «Настройки» → «Помощь»: отчёт читается, названий таблиц и баз в нём нет
-    await page.getByRole("navigation").getByRole("button", { name: "Настройки" }).click();
+    await page.locator("#side").getByRole("button", { name: "Настройки" }).click();
     await page.getByRole("button", { name: "Показать отчёт" }).click();
     const text = (await page.getByRole("dialog", { name: "Отчёт о работе программы" }).locator("pre").textContent()) ?? "";
     expect(text.length).toBeGreaterThan(20);

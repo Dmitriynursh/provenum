@@ -73,6 +73,14 @@ def scrub_text(text: str, known_names: frozenset[str], *, keep_numbers: bool) ->
     return text.replace(HIDDEN, W("pol_0"))  # метка скрытого значения на языке хода
 
 
+_IDENT = re.compile(r"[A-Za-zА-Яа-яЁё_]\w*(?:\.[A-Za-zА-Яа-яЁё_]\w*)*")
+
+
+def sql_names(sql: str) -> frozenset[str]:
+    """Имена из текста запроса, без строк в кавычках: в них могут быть значения."""
+    return frozenset(_IDENT.findall(_SINGLE.sub(" ", sql))) if sql else frozenset()
+
+
 def _txt(value: Any) -> str:
     """Текст из каталога (M) выдаётся на языке хода, а не на языке по умолчанию; обычная строка как есть."""
     from analyst.text import M
@@ -119,6 +127,7 @@ class SendPolicy:
         result: Result,
         shape: Shape,
         preview: list[dict[str, Any]] | None,
+        reason: str = "",
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """(доверенная часть, чужие данные). Строки только если allows_rows."""
         columns = [{"name": c.name, "type": c.type} for c in result.columns]
@@ -131,8 +140,10 @@ class SendPolicy:
         else:
             trusted["note"] = W("pol_4")
         if shape is not Shape.AGGREGATE and self.level is SendLevel.AGGREGATES:
-            # Короткий общий текст. Полная причина (имена ключей, условия) показывается человеку, модели не уходит.
+            # Короткий общий текст. Полная причина (имена ключей, условия) показывается человеку, модели не уходит. Если дело в форме
+            # запроса, модель узнаёт, какая форма годится: запрос она писала сама, о данных это ничего не говорит.
             trusted["shape_note"] = W("pol_5")
+            trusted["shape_fix"] = W("pol_6" if reason.startswith(("[form]", "[parse]")) else "pol_7")
         data: dict[str, Any] = {"columns": columns}
         if self.allows_rows(shape) and preview is not None:
             data["preview"] = preview[:MAX_PREVIEW_ROWS]
@@ -140,16 +151,18 @@ class SendPolicy:
 
     # --- ошибки и проверки ----------------------------------------------------------------
 
-    def error_view(self, err: AnalystError) -> dict[str, Any]:
+    def error_view(self, err: AnalystError, sql: str = "") -> dict[str, Any]:
+        """`sql` — запрос, который модель написала сама: его имена («m.mon») в ошибке базы не скрываются, иначе её не исправить."""
         message, fix = _error_texts(err)
+        names = self.known_names | sql_names(sql)
         if self.level is SendLevel.SCHEMA:  # текст базы может повторять значения из данных: от неё остаётся только код; свои отказы защиты безопасны
             own = err.code is ErrorCode.DENIED
             return {"code": err.code.value, "message": scrub_text(message, self.known_names, keep_numbers=False) if own else "",
                     "fix": scrub_text(fix, self.known_names, keep_numbers=False) if own else "", "retryable": err.retryable}
         return {
             "code": err.code.value,
-            "message": scrub_text(message, self.known_names, keep_numbers=False),
-            "fix": scrub_text(fix, self.known_names, keep_numbers=False),
+            "message": scrub_text(message, names, keep_numbers=False),
+            "fix": scrub_text(fix, names, keep_numbers=False),
             "retryable": err.retryable,
         }
 

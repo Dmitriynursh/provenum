@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +14,7 @@ from analyst.contracts import KnowledgeMode, SendLevel, ToolCall, TurnLimits
 from analyst.service import hidden as hidden_mod
 from analyst.service import agent_source as src
 from analyst.service.agent_svc import project_notes
+from analyst.service.presets import today_of
 from analyst.agent import words
 from analyst.service import i18n
 from analyst.service.errors import ServiceError
@@ -59,7 +59,7 @@ async def preview(ctx: Context, root: Path, source: str, level: int, hidden: lis
     entry = _entry(doc, source)
     su = await src.setup(ctx, root, doc, entry, hidden=hidden, level=level)
     kn = await src.knowledge(ctx, root, doc, su)
-    params = TurnParams("", su.source_id, KnowledgeMode.CONFIRMED, su.level, TurnLimits(), date.today(), project_notes(root, kn, doc, su), su.dialect, i18n.lang())
+    params = TurnParams("", su.source_id, KnowledgeMode.CONFIRMED, su.level, TurnLimits(), today_of(root), project_notes(root, kn, doc, su), su.dialect, i18n.lang())
     words.use(i18n.lang())  # предпросмотр говорит на языке программы, как и ход
     schema = schema_text(context_inputs(params, kn))
     result: str | None = None

@@ -141,11 +141,23 @@ def _render_map(inputs: ContextInputs) -> str:
         lines.append(
             W("con_17")
         )
+        # Карта едет в каждый ход и у большого хранилища дороже всего остального: пустые пометки не пишутся, а таблицы, которые всё равно
+        # нельзя прочитать, названы одними именами. Описание и поиск находят и их.
+        closed = [t for t in tables if not t.readable]
         for t in tables:
+            if not t.readable:
+                continue
             n_facts = sum(1 for f in inputs.facts if f.table == t.name and not _is_rowcount(f)) if knowing else 0
-            extra = W("con_22", e0=n_facts) if knowing else ""
+            extra = W("con_22", e0=n_facts) if n_facts else ""
             note = f" — {t.comment[:80]}" if comments and t.comment else ""
             lines.append(W("con_23", e0=t.name, e1=_rows(t, knowing, inputs.facts), e2=len(t.columns), e3=extra, e4=note))
+        if closed:
+            lines.append(W("con_26", e0=len(closed)))
+            by_schema: dict[str, list[str]] = {}
+            for t in closed:
+                schema, _, name = t.name.rpartition(".")
+                by_schema.setdefault(schema, []).append(name)
+            lines.extend(f"{schema or '—'}: {', '.join(names)}" for schema, names in sorted(by_schema.items()))
     lines.extend(questions)
     return "\n".join(lines)
 

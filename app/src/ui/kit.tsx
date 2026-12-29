@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Cell, RpcError, State, ValueRef } from "../api/types";
 import { errorText, getLang, t } from "../i18n";
-import { compactNumber, formatDateTime, formatDecimalString, splitDecimal } from "../lib/format";
+import { compactNumber, formatDateTime, formatDecimalString, splitDecimal, tidyDecimal } from "../lib/format";
 import { type PassTarget, getState, useStore } from "../store/store";
 import { openPassport } from "../store/actions";
 
@@ -64,6 +64,10 @@ export function IconSprite() {
         <symbol id="filt" viewBox="0 0 16 16"><path d="M2 3.500h12L9.500 8.500V13l-3-1.500v-3z" /></symbol>
         <symbol id="rowsi" viewBox="0 0 16 16"><path d="M2.500 3.500h11v9h-11zM2.500 6.500h11M2.500 9.500h11M6.500 3.500v9" /></symbol>
         <symbol id="show" viewBox="0 0 16 16"><path d="M2.500 3h11v7.500h-11zM6 13.500h4M8 10.500v3" /></symbol>
+        <symbol id="clip" viewBox="0 0 16 16"><path d="M12.500 7.500 7.800 12.200a2.700 2.700 0 0 1-3.800-3.800L9 3.400a1.800 1.800 0 0 1 2.500 2.500L6.700 10.700a.8.8 0 0 1-1.200-1.200L9.700 5.300" /></symbol>
+        <symbol id="plug" viewBox="0 0 16 16"><path d="M6 2v3M10 2v3M4.500 5h7v2.500a3.500 3.500 0 0 1-7 0zM8 11v3" /></symbol>
+        <symbol id="bell" viewBox="0 0 16 16"><path d="M4 11.500V7a4 4 0 0 1 8 0v4.500l1 .5H3zM6.800 13.800h2.400" /></symbol>
+        <symbol id="keys" viewBox="0 0 16 16"><path d="M2 4.500h12v7H2zM4.500 7h.01M7 7h.01M9.500 7h.01M12 7h.01M5 9.500h6" /></symbol>
         <symbol id="min" viewBox="0 0 10 10"><path d="M0 5h10" /></symbol>
         <symbol id="max" viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z" /></symbol>
         <symbol id="clo" viewBox="0 0 10 10"><path d="m0 0 10 10M10 0 0 10" /></symbol>
@@ -196,7 +200,7 @@ export function fmtValue(value: Cell, unit: string | null | undefined, fallback 
       const pc = unit === "%" ? "\u00a0%" : "";
       const compactable = !!unit && unit !== "%" && !/(^|\s)(млн|млрд|тыс|M|B|K)/i.test(unit);
       const full = formatDecimalString(s, lang) + pc + u;
-      return { short: (compactable ? compactNumber(s, lang) : formatDecimalString(s, lang, maxFrac)) + pc + u, full: word ? `${full}, ${word}` : full, unit: word };
+      return { short: (compactable ? compactNumber(s, lang) : maxFrac == null ? tidyDecimal(s, lang) : formatDecimalString(s, lang, maxFrac)) + pc + u, full: word ? `${full}, ${word}` : full, unit: word };
     }
   }
   const text = value == null ? fallback : String(value);
@@ -240,7 +244,7 @@ export function RefText({ text, refs }: { text: string; refs?: Record<string, Va
   for (const m of text.matchAll(MARK)) {
     // открывающая скобка или кавычка перед числом не остаётся одна в конце строки
     const before = text.slice(last, m.index), open = /[(«“"]$/.exec(before)?.[0] ?? "";
-    out.push(open ? before.slice(0, -1) : before);
+    out.push(<Named key={`t${m.index}`} text={open ? before.slice(0, -1) : before} />);
     const r = refs?.[m[1]!];
     // знак или единица сразу после числа («%», «₸», «мин») входят в число: строка не рвётся между ними
     const after = text.slice(m.index + m[0].length);
@@ -249,8 +253,19 @@ export function RefText({ text, refs }: { text: string; refs?: Record<string, Va
     out.push(open ? <span key={m.index} style={{ whiteSpace: "nowrap" }}>{open}{node}</span> : node);
     last = m.index + m[0].length + (unit ? unit[0].length : 0);
   }
-  out.push(text.slice(last));
+  out.push(<Named key="end" text={text.slice(last)} />);
   return <>{out}</>;
+}
+
+/** Имена таблиц и колонок в обратных кавычках — моноширинным, без самих кавычек. */
+export function Named({ text }: { text: string }) {
+  if (!text.includes("`")) return <>{text}</>;
+  return <>{text.split(/(`[^`\n]+`)/).map((x, i) => (i % 2 ? <code key={i} className="nm">{x.slice(1, -1)}</code> : x))}</>;
+}
+
+/** Черновик модели: на месте непроверенных чисел серые заглушки, самих чисел в нём нет. */
+export function DraftText({ text }: { text: string }) {
+  return <>{text.split("{{}}").map((x, i) => <span key={i}>{i > 0 && <span className="blank" role="img" aria-label={t("chat.blank")} title={t("chat.blank")} />}{x}</span>)}</>;
 }
 
 export function ErrorBox({ error, onRetry, retryLabel, children }: { error: RpcError; onRetry?: () => void; retryLabel?: string; children?: ReactNode }) {

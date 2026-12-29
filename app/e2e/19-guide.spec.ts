@@ -24,7 +24,7 @@ for (const lang of ["ru", "en"] as const) {
       await page.screenshot({ path: join(out, `${name}.png`) });
       if (to) copyFileSync(join(out, `${name}.png`), join(pub, to + tail));
     };
-    const nav = page.getByRole("navigation"), go = (name: string) => nav.getByRole("button", { name, exact: true }).first().click();
+    const nav = page.locator("#side"), go = (name: string) => nav.getByRole("button", { name, exact: true }).first().click();
     const quiet = async (p: Page) => { await p.locator("#toasts button").last().click({ timeout: 1500 }).catch(() => {}); await p.mouse.move(700, 8); };
     await app.open();
     if (lang === "en") { await page.getByRole("button", { name: ru["nav.settings"] }).click(); await page.getByRole("button", { name: "English" }).click(); await page.getByRole("button", { name: T("settings.toProjects") }).click(); }
@@ -88,7 +88,7 @@ for (const lang of ["ru", "en"] as const) {
       await app.open();
       if (lang === "en") { await page.getByRole("button", { name: ru["nav.settings"] }).click(); await page.getByRole("button", { name: "English" }).click(); await page.getByRole("button", { name: dict["settings.toProjects"] }).click(); }
       await page.getByRole("button", { name: new RegExp(`^${dict["start.demo"]}`) }).first().click();
-      const nav = page.getByRole("navigation");
+      const nav = page.locator("#side");
       await expect(nav.getByRole("button", { name: n.why, exact: true })).toBeVisible({ timeout: 90_000 });
       await expect(page.locator("#main .spin")).toHaveCount(0, { timeout: 60_000 });
       await nav.getByRole("button", { name: dict["nav.home"], exact: true }).first().click();
@@ -106,6 +106,29 @@ for (const lang of ["ru", "en"] as const) {
       await field.fill(lang === "ru" ? "Сумма по месяцам, первые 10 станций, сравнение с прошлым периодом" : "Amount by month, top 10 stations, comparison with the previous period"); await field.press("Enter");
       await expect(page.getByRole("group", { name: dict["dc.board.ask"] })).toBeVisible({ timeout: 60_000 }); await page.mouse.move(700, 8); await page.waitForTimeout(700);
       await page.screenshot({ path: join(ROOT, "docs", "guide", "img", lang, "chat.png") });
+    });
+  });
+
+  // разговор: ответ, модель под ним, вкладка
+  test.describe(`разговор (${lang})`, () => {
+    test.use({ agent: `talk-guide.${lang}.json` });
+    test(`19. картинка разговора (${lang})`, async ({ app }) => {
+      test.skip(!process.env.GUIDE_SHOTS, "только по просьбе: GUIDE_SHOTS=1");
+      const { page } = app, n = NAMES[lang], dict = (lang === "ru" ? ru : en) as Record<string, string>;
+      await app.open();
+      if (lang === "en") { await page.getByRole("button", { name: ru["nav.settings"] }).click(); await page.getByRole("button", { name: "English" }).click(); await page.getByRole("button", { name: dict["settings.toProjects"] }).click(); }
+      await page.getByRole("button", { name: new RegExp(`^${dict["start.demo"]}`) }).first().click();
+      const nav = page.locator("#side"), talk = page.locator("#right"), ask = lang === "ru" ? ["Сколько принёс прокат за всё время?", "А какая поездка самая дорогая?"] : ["How much did rentals bring in total?", "Which rental was the most expensive?"];
+      await expect(nav.getByRole("button", { name: n.why, exact: true })).toBeVisible({ timeout: 90_000 });
+      await expect(page.locator("#main .spin")).toHaveCount(0, { timeout: 60_000 });
+      await nav.getByRole("button", { name: n.why, exact: true }).click();
+      for (const [i, q] of ask.entries()) {
+        await page.locator("#q-chat").fill(q); await page.locator("#q-chat").press("Enter");
+        await expect(talk.locator(".ans")).toHaveCount(i + 1, { timeout: 60_000 });
+      }
+      await page.locator("#toasts button").last().click({ timeout: 1500 }).catch(() => {});
+      await page.mouse.move(600, 8); await page.waitForTimeout(700);
+      await page.screenshot({ path: join(ROOT, "docs", "guide", "img", lang, "talk.png") });
     });
   });
 }

@@ -87,6 +87,9 @@ def _chart(tile: dict[str, Any], step: dict[str, Any] | None) -> dict[str, Any]:
     return dict(tile.get("view") or (step or {}).get("chart") or {})
 
 
+MAX_SERIES = 5  # больше величин на одном графике не прочитать; таблице можно больше
+
+
 def _range(dash: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
     return next(((str(n), p) for n, p in dash["params"].items() if p.get("type") == "date_range"), None)
 
@@ -227,6 +230,8 @@ def describe(root: Path, dash: dict[str, Any], tile: dict[str, Any]) -> dict[str
     parts = [f"{pick['title']} · {pick['table']}" if pick else str(T("s_chat_own_query"))]
     if chart.get("limit") and chart.get("type") in LIMITED:
         parts.append(str(T("s_chat_top", n=chart["limit"])))
+    if (chart.get("look") or {}).get("names"):
+        parts.append(str(T("s_chat_named", names=", ".join(chart["look"]["names"].values())[:160])))
     if tile.get("compare"):
         parts.append(str(T(f"s_chat_cmp_{tile['compare'].get('with')}")))
     return {**out, "type": chart.get("type") or "table", "detail": "; ".join(parts)}
@@ -243,8 +248,8 @@ def _names(rt: Any, dash: dict[str, Any], c: dict[str, Any], every: list[dict[st
     if rng:
         ok |= {v[:4] for v in _period(rng[1]).values()}
     ok |= {str(x[k])[:4] for x in every for k in ("start", "end") if x.get(k)}
-    for k in ("title", "text"):
-        bad = [f for f in rt.foreign_numbers(c.get(k) or "") if f not in ok]
+    for text in (c.get("title"), c.get("text"), *(n["label"] for n in c.get("names") or [])):
+        bad = [f for f in rt.foreign_numbers(text or "") if f not in ok]
         if bad:
             raise _bad("s_chat_number", "s_chat_number_fix", what=", ".join(bad))
 
@@ -302,6 +307,8 @@ def _result_chart(c: dict[str, Any], cols: list[str]) -> dict[str, Any]:
     if missing:
         raise _bad("s_chat_no_column", columns=", ".join(missing), have=", ".join(cols[:40]))
     kind = c.get("type") or ("number" if len(cols) == 1 else "table")
+    if kind != "table" and len(c.get("y") or []) > MAX_SERIES:
+        raise _bad("s_chat_many_y", n=MAX_SERIES)
     y = list(c.get("y") or ([cols[-1]] if kind == "number" else cols if kind == "table" else []))
     if kind in ("table", "number", "histogram"):
         return look.check_chart({"type": kind, "y": y[:1] if kind != "table" else y})
@@ -395,6 +402,12 @@ def _extras(root: Path, dash: dict[str, Any], tile: dict[str, Any], c: dict[str,
         if kind not in LIMITED or (pick or {}).get("grain"):
             raise _bad("s_chat_limit")
         tile["view"] = look.check_chart({**chart, "limit": c["limit"]})
+    if c.get("names"):
+        if not dsh.is_step(tile):
+            raise _bad("s_chat_names_text")
+        chart = _chart(tile, step)
+        lk = chart.get("look") or {}
+        tile["view"] = look.check_chart({**chart, "look": {**lk, "names": {**(lk.get("names") or {}), **{n["column"]: n["label"].strip() for n in c["names"] if n["label"].strip()}}}})
     if c.get("compare") == "none":
         tile.pop("compare", None)
     elif c.get("compare"):
@@ -429,8 +442,8 @@ async def _one(ctx: Context, root: Path, dash: dict[str, Any], c: dict[str, Any]
         return {"op": op, "title": c["title"].strip()[:80], "was": {"title": was}}
     if op == "set_period":
         rng = _range(dash)
-        if rng is None:
-            raise _bad("s_chat_no_period")
+        if rng is None:  # пустой дашборд: период появляется сразу, плитки встанут уже под него
+            return {"op": op, "title": "", **_new_period(root, dash, c)}
         return {"op": op, "title": "", **_set_period(root, dash, rng[0], c)}
     if op == "add_text":
         if not c.get("text"):
@@ -463,6 +476,26 @@ async def _one(ctx: Context, root: Path, dash: dict[str, Any], c: dict[str, Any]
     if not diff:
         raise _bad("s_chat_same", title=done["title"])
     return {"op": op, "tile": tile["id"], **done, "was": diff}
+
+
+def _new_period(root: Path, dash: dict[str, Any], c: dict[str, Any]) -> dict[str, Any]:
+    """Первый период дашборда. Имя `period`: его модель и пишет в запросах ({{period.start}})."""
+    from analyst.service import build_svc as bs
+    from analyst.service import presets as pr
+
+    name = unique(bs.PERIOD_PARAM, set(dash["params"]))
+    lo, hi = bs.default_period(None, pr.today_of(root))
+    if c.get("preset") or c.get("start"):
+        # запасное значение не должно совпасть с названным: иначе установка сочла бы, что менять нечего
+        lo = lo.replace(year=lo.year - 50)
+    dash["params"].update(an.params_store([{"name": name, "label": str(T("s_bo_param")), "type": "date_range",
+                                            "value": {"start": lo.isoformat(), "end": hi.isoformat()}}]))
+    try:
+        got = _set_period(root, dash, name, c)
+    except ServiceError:
+        dash["params"].pop(name, None)
+        raise
+    return {"period": got["period"], "was": {}}
 
 
 def _set_period(root: Path, dash: dict[str, Any], name: str, c: dict[str, Any]) -> dict[str, Any]:

@@ -6,6 +6,7 @@ import tomllib
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Any
 
 from analyst.models.base import ModelConfigError
 
@@ -22,14 +23,31 @@ class Price:
     output: Decimal
     source: str = ""
     as_of: str = ""
+    long_over: int = 0  # запрос длиннее этого числа токенов (весь вход вместе с кешем) целиком считается по ценам `long`
+    long: Price | None = None
 
     def cost(self, *, uncached: int, cache_read: int, cache_write: int, output: int) -> Decimal:
+        if self.long is not None and uncached + cache_read + cache_write > self.long_over:
+            return self.long.cost(uncached=uncached, cache_read=cache_read, cache_write=cache_write, output=output)
         return (
             self.input * uncached
             + self.cache_read * cache_read
             + self.cache_write * cache_write
             + self.output * output
         ) / _MILLION
+
+
+def _values(name: str, row: dict[str, Any]) -> dict[str, Decimal]:
+    missing = [f for f in _FIELDS if f not in row]
+    if missing:
+        raise ModelConfigError(f"в ценах {name} нет полей: {', '.join(missing)}")
+    try:
+        values = {f: Decimal(str(row[f])) for f in _FIELDS}
+    except InvalidOperation:
+        raise ModelConfigError(f"в ценах {name} не число") from None
+    if any(v < 0 for v in values.values()):
+        raise ModelConfigError(f"в ценах {name} есть отрицательная цена")
+    return values
 
 
 class PriceTable:
@@ -44,16 +62,12 @@ class PriceTable:
             raise ModelConfigError(f"файл цен {path} не прочитан: {type(exc).__name__}") from None
         out: dict[str, Price] = {}
         for name, row in raw.get("models", {}).items():
-            missing = [f for f in _FIELDS if f not in row]
-            if missing:
-                raise ModelConfigError(f"в ценах {name} нет полей: {', '.join(missing)}")
-            try:
-                values = {f: Decimal(str(row[f])) for f in _FIELDS}
-            except InvalidOperation:
-                raise ModelConfigError(f"в ценах {name} не число") from None
-            if any(v < 0 for v in values.values()):
-                raise ModelConfigError(f"в ценах {name} есть отрицательная цена")
-            out[name] = Price(**values, source=str(row.get("source", "")), as_of=str(row.get("as_of", "")))
+            extra: dict[str, Any] = {}
+            if long := row.get("long"):
+                if not isinstance(long.get("over"), int) or long["over"] <= 0:
+                    raise ModelConfigError(f"в ценах {name} нет порога длины (long.over)")
+                extra = {"long_over": long["over"], "long": Price(**_values(f"{name}, long", long))}
+            out[name] = Price(**_values(name, row), source=str(row.get("source", "")), as_of=str(row.get("as_of", "")), **extra)
         return cls(out)
 
     def price_for(self, provider: str, model: str) -> Price:

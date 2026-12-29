@@ -3,9 +3,12 @@ import type { AgentMode, TableCard, TableRef } from "../api/types";
 import { t } from "../i18n";
 import { useDirty } from "../lib/dirty";
 import { mentionAt, sameRef } from "../lib/pick";
-import { go } from "../store/actions";
+import { type Slash, slashAt, slashFind, slashList } from "../lib/slash";
+import { go, toast } from "../store/actions";
 import { getState, set, useStore } from "../store/store";
+import { chooseFiles, composerOn } from "../ui/FileIntake";
 import { Icon, Seg } from "../ui/kit";
+import { ModelPick } from "../ui/ModelPick";
 import { PickPanel, TableChips } from "../ui/TablePicker";
 
 let lastMode: AgentMode = "work";
@@ -33,6 +36,10 @@ export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, i
   const [activeId, setActiveId] = useState<string | undefined>();
   const [room, setRoom] = useState(400);
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
+  const [slash, setSlash] = useState<string | null>(null); // набранное после «/» в начале поля
+  const [slashOn, setSlashOn] = useState(0);
+  const [modelOpen, setModelOpen] = useState(false);
+  const added = useStore((s) => (s.addPick?.to === id ? s.addPick : null));
   const ref = useRef<HTMLTextAreaElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -48,8 +55,18 @@ export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, i
     if (id === "home" && getState().ask) { set({ ask: null }); setTimeout(() => ref.current?.focus(), 0); } // после показа экрана: сразу курсор ещё не ставится
   }, [id]);
   useEffect(() => { if (focus) { const el = ref.current; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => composerOn(id), [id]);
+  // файл, который добавили из этого поля: сразу выбран для вопроса
+  useEffect(() => {
+    if (!added) return;
+    set({ addPick: null });
+    const swap = picked.length > 0 && picked[0]!.source !== added.refs[0]?.source;
+    if (added.refs.length) setPicked((cur) => (cur.length && cur[0]!.source === added.refs[0]!.source ? [...cur, ...added.refs.filter((r) => !cur.some((x) => sameRef(x, r)))] : added.refs));
+    toast(t(swap ? "fi.swapped" : "fi.done"), "ok");
+    setTimeout(() => ref.current?.focus(), 0);
+  }, [added]); // eslint-disable-line react-hooks/exhaustive-deps
   // выбор общий для кнопки и @: список закрывается, когда агент начал работу
-  useEffect(() => { if (locked) { setOpen(false); setMention(null); } }, [locked]);
+  useEffect(() => { if (locked) { setOpen(false); setMention(null); setSlash(null); } }, [locked]);
   // щелчок вне поля закрывает список
   useEffect(() => {
     if (!open) return;
@@ -96,14 +113,17 @@ export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, i
     setMention(null);
   };
   const track = (el: HTMLTextAreaElement) => {
-    if (locked) { setMention(null); return; }
+    if (locked) { setMention(null); setSlash(null); return; }
+    const cmd = slashAt(el.value);
+    if (cmd !== slash) { setSlash(cmd); setSlashOn(0); }
     setMention(mentionAt(el.value, el.selectionStart ?? el.value.length));
   };
   const closeList = () => { setOpen(false); btn.current?.focus(); };
   const mentionOpen = !!mention && !locked;
+  const slashOpen = slash !== null && !locked;
   // сколько места под списком (или над ним): в низком окне список не уходит за край
   useEffect(() => {
-    if (!open && !mentionOpen) return;
+    if (!open && !mentionOpen && !slashOpen) return;
     const calc = () => {
       const r = wrap.current?.getBoundingClientRect();
       if (!r) return;
@@ -114,9 +134,24 @@ export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, i
     calc();
     addEventListener("resize", calc);
     return () => removeEventListener("resize", calc);
-  }, [open, mentionOpen, up]);
+  }, [open, mentionOpen, slashOpen, up]);
   const listId = `${uid}-pk`;
+  const cmds = slash === null || locked ? [] : slashFind(slashList(!!plain), slash);
+  const runSlash = (c: Slash) => {
+    setSlash(null);
+    setText(c.text ?? "");
+    if (c.act === "tables" && !noSources) { setMention(null); setOpen(true); return; }
+    if (c.act === "file") { void chooseFiles(id); return; }
+    if (c.act === "model") { setModelOpen(true); return; }
+    const el = ref.current, n = (c.text ?? "").length;
+    setTimeout(() => { el?.focus(); el?.setSelectionRange(n, n); }, 0);
+  };
   const key = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (slashOpen) {
+      if (e.key === "Escape") { e.preventDefault(); setSlash(null); return; }
+      if (cmds.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setSlashOn((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + cmds.length) % cmds.length); return; }
+      if (cmds.length && !e.nativeEvent.isComposing && ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab")) { e.preventDefault(); runSlash(cmds[slashOn] ?? cmds[0]!); return; }
+    }
     if (mentionOpen && keys.current?.(e)) { e.preventDefault(); return; }
     if (e.key === "Escape" && mentionOpen) { e.preventDefault(); setMention(null); return; }
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
@@ -127,10 +162,10 @@ export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, i
       <TableChips tables={shown} onRemove={locked ? undefined : remove} readOnly={locked} />
       <textarea
         id={`q-${id}`} ref={ref} rows={rows} placeholder={placeholder} aria-label={t("composer.label")} value={text}
-        {...(mentionOpen ? { role: "combobox", "aria-expanded": true, "aria-haspopup": "listbox", "aria-controls": listId, "aria-autocomplete": "list" as const, "aria-activedescendant": activeId } : {})}
+        {...(mentionOpen ? { role: "combobox", "aria-expanded": true, "aria-haspopup": "listbox", "aria-controls": listId, "aria-autocomplete": "list" as const, "aria-activedescendant": activeId } : slashOpen ? { role: "combobox", "aria-expanded": true, "aria-haspopup": "listbox", "aria-controls": listId, "aria-autocomplete": "list" as const, "aria-activedescendant": cmds.length ? `${listId}-${slashOn}` : undefined } : {})}
         onChange={(e) => { setText(e.target.value); track(e.target); }}
         onSelect={(e) => track(e.currentTarget)}
-        onBlur={() => setTimeout(() => { if (document.activeElement !== ref.current) setMention(null); }, 120)}
+        onBlur={() => setTimeout(() => { if (document.activeElement !== ref.current) { setMention(null); setSlash(null); } }, 120)}
         onKeyDown={key}
       />
       <div className="row">
@@ -139,13 +174,23 @@ export function Composer({ id, rows = 2, placeholder, running, onSend, onStop, i
           aria-label={shown.length ? `${t("pick.btn")}: ${shown.length}` : t("pick.btn")} title={locked ? t("pick.locked") : t("pick.btn.title")} onClick={() => { setMention(null); setOpen((v) => !v); }}>
           <Icon n="db" /><span className="lbl">{t("pick.btn")}</span>{shown.length > 0 && <b className="cnt" style={{ marginLeft: 2 }}>{shown.length}</b>}
         </button>
+        <button className="opt" type="button" aria-label={t("fi.btn")} title={t("fi.btn.title")} disabled={locked} onClick={() => void chooseFiles(id)}><Icon n="clip" /></button>
         <button className="opt" aria-label={t(`level.${level}.short` as never)} title={t("composer.level.title")} onClick={() => go({ name: "sources" })}><Icon n="eye" /><span className="lbl">{t(`level.${level}.short` as never)}</span></button>
+        <ModelPick open={modelOpen} setOpen={setModelOpen} up={up} running={running} onClosed={() => ref.current?.focus()} />
         {running && text.trim() === "" ? (
           <button className="go" aria-label={t("composer.stop")} title={t("composer.stop")} onClick={onStop}><Icon n="stop" /></button>
         ) : (
           <button className="go" aria-label={running ? t("composer.steer") : t("composer.send")} title={running ? t("composer.steer") : t("composer.send")} onClick={send}><Icon n="up" /></button>
         )}
       </div>
+      {slashOpen && (
+        <div className={`pkw ${dock}`}>
+          <div className="slash" id={listId} role="listbox" aria-label={t("sl.title")} style={{ maxHeight: room }}>
+            {cmds.map((c, i) => <button type="button" key={c.id} id={`${listId}-${i}`} role="option" aria-selected={i === slashOn} className={i === slashOn ? "on" : ""} tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onMouseMove={() => setSlashOn(i)} onClick={() => runSlash(c)}><b>/{c.name}</b><span>{c.hint}</span></button>)}
+            {cmds.length === 0 && <p className="mut sm">{t("sl.none")}</p>}
+          </div>
+        </div>
+      )}
       {open && !locked && (
         <div className={`pkw ${dock}`} id={listId}>
           <PickPanel mode="button" room={room} picked={shown} onPick={toggle} onClose={closeList} onClear={() => setPicked([])} />

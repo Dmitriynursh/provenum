@@ -10,9 +10,9 @@
 <text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 186)" fill="#5d627a">5</text>
 <text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 108)" fill="#5d627a">10</text>
 <text dominant-baseline="central" text-anchor="end" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" transform="translate(24.44 30)" fill="#5d627a">15</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(137.7 272)" fill="#5d627a">01.01.2025</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(348.22 272)" fill="#5d627a">01.02.2025</text>
-<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(558.74 272)" fill="#5d627a">01.03.2025</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(137.7 272)" fill="#5d627a">янв 2025</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(348.22 272)" fill="#5d627a">фев 2025</text>
+<text dominant-baseline="central" text-anchor="middle" style="font-size:12px;font-family:Segoe UI, system-ui, sans-serif;" y="6" transform="translate(558.74 272)" fill="#5d627a">мар 2025</text>
 <g clip-path="url(#c0-zr0-c0)">
 <path d="M137.7 108L348.2 76.8L558.7 30" fill="none" stroke="#2b43e6" stroke-width="2" stroke-linejoin="bevel"></path>
 </g>

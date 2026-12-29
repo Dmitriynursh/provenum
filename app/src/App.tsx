@@ -12,6 +12,8 @@ import { Dialog, Dot, ErrorBox, Icon, IconSprite, MoreMenu, Skeleton, stateLabel
 import { showFolder } from "./api/client";
 import { Mark } from "./ui/Mark";
 import { Boundary } from "./ui/Boundary";
+import { FileIntake } from "./ui/FileIntake";
+import { Tabs, tabKeyDown } from "./ui/Tabs";
 import { Grip } from "./screens/Frame";
 import { Start } from "./screens/Start";
 import { NewProject } from "./screens/NewProject";
@@ -80,6 +82,7 @@ function Header({ full }: { full: boolean }) {
           <MoreMenu label={`${t("common.more")}: ${project.name}`} items={[{ label: t("nav.showFolder"), run: () => void showFolder(project.path) }, { label: t("nav.guide"), run: () => go({ name: "guide" }) }]} />
         </span>
       )}
+      {!full && project ? <Tabs key={project.path} /> : null}
       <span className="grow" data-tauri-drag-region />
       <button className="find" onClick={() => set({ cmd: true })} aria-label={t("cmd.open")}><Icon n="find" /><span>{t("cmd.find")}</span><kbd>Ctrl K</kbd></button>
       <button className="ib" aria-label={t("theme.toggle")} title={t("theme.toggle")} onClick={toggleTheme}><Icon n={dark ? "sun" : "moon"} /></button>
@@ -322,7 +325,9 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       const st = getState();
       const typing = !!(e.target as HTMLElement | null)?.closest("input,textarea,select,[contenteditable=true],.cm-editor");
-      if (e.ctrlKey && e.code === "KeyK") { e.preventDefault(); set({ cmd: !st.cmd }); }
+      if (!document.querySelector("dialog[open]") && tabKeyDown(e)) e.preventDefault();
+      else if (e.ctrlKey && !e.altKey && e.key === "/" && !document.querySelector("dialog[open]")) { e.preventDefault(); set({ setSec: "keys" }); go({ name: "settings" }); }
+      else if (e.ctrlKey && e.code === "KeyK") { e.preventDefault(); set({ cmd: !st.cmd }); }
       else if (e.ctrlKey && e.code === "KeyB") { e.preventDefault(); if (e.altKey) { if (st.rightKind) toggle("R"); } else toggle("L"); }
       else if (e.ctrlKey && e.code === "KeyJ" && st.route.name === "analysis") { e.preventDefault(); set({ passport: null }); toggle("R"); }
       else if (e.ctrlKey && e.code === "KeyN" && st.project && !typing) { e.preventDefault(); go({ name: "home" }); }
@@ -357,6 +362,7 @@ export function App() {
       <Boundary kind="dialog"><CloseAsk /></Boundary>
       <Boundary kind="dialog" onClose={() => set({ cmd: false })}><Palette /></Boundary>
       <Boundary kind="dialog"><CoreStopped /></Boundary>
+      {!full && <Boundary kind="dialog" onClose={() => set({ filesIn: null })}><FileIntake /></Boundary>}
       <Toasts />
     </div>
   );

@@ -6,7 +6,7 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "analyst"
-DIRS = ("service", "local", "sources", "agent")
+DIRS = ("service", "local", "sources", "agent", "mcp", "models")
 CALLS = {"run", "Popen", "check_output", "check_call", "call", "create_subprocess_exec", "create_subprocess_shell"}
 
 

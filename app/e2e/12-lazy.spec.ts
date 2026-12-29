@@ -29,7 +29,7 @@ test("12. изучение по требованию: подключение б�
   expect(app.frames.some((f) => f.dir === "→" && f.json?.method === "knowledge.scan")).toBe(false);
 
   // «Источники» открываются (не пустой тёмный экран), все таблицы ещё не изучены
-  await page.getByRole("navigation").getByRole("button", { name: "Источники" }).click();
+  await page.locator("#side").getByRole("button", { name: "Источники" }).click();
   await expect(page.getByRole("heading", { name: "Источники", level: 1 })).toBeVisible();
   await expect(page.getByText("ещё не изучена").first()).toBeVisible();
   const total = await page.getByText("ещё не изучена").count();
@@ -38,9 +38,9 @@ test("12. изучение по требованию: подключение б�
   await expect(page.getByRole("button", { name: /Изучить заново/ })).toHaveCount(0);
 
   // шаг с одной таблицей: служба сама изучает её, остальные остаются нетронутыми
-  await page.getByRole("navigation").getByRole("button", { name: "Начало" }).click();
+  await page.locator("#side").getByRole("button", { name: "Начало" }).click();
   await runNewQuery(app, "select count(*) as n from movements", { source: "bench_stock" });
-  await page.getByRole("navigation").getByRole("button", { name: "Источники" }).click();
+  await page.locator("#side").getByRole("button", { name: "Источники" }).click();
   await expect(page.getByText(/^изучена( |$)/)).toHaveCount(1, { timeout: 30_000 });
   await expect(page.getByText("ещё не изучена")).toHaveCount(total - 1);
   const movements = page.locator("details.st").filter({ has: page.getByText("movements", { exact: false }) }).first();

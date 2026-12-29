@@ -33,7 +33,7 @@ test("5. остановка службы: окно сообщает, после 
   await app.reconnect(await startBridge(app.bridge.dataDir));
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await openProject(app, "Продажи рестарт");
-  await page.getByRole("navigation").getByRole("button", { name: "Новый анализ", exact: true }).click();
+  await page.locator("#side").getByRole("button", { name: "Новый анализ", exact: true }).click();
   const again = page.getByRole("table", { name: "Таблица результата" });
   await expect(again).toBeVisible({ timeout: 60_000 });
   expect(normalizeNumber(await cell(again, /^Север/, 1))).toBe(money(want["Север"]!));

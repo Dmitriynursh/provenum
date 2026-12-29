@@ -2,7 +2,7 @@
 // Главное правило: вид не меняет число. Здесь считается только то, как число показать.
 import type { Cell, Chart, ChartType, ColorKey, ColorRule, Look, NumberFormat, ResultColumn } from "../api/types";
 import type { ChartTheme } from "./style";
-import { formatDateValue, formatDecimalString, isNumericType, roundDecimal, splitDecimal, type Lang } from "./format";
+import { formatDateValue, formatDecimalString, tidyDecimal, isNumericType, roundDecimal, splitDecimal, type Lang } from "./format";
 
 // --- цвета ----------------------------------------------------------------
 
@@ -126,7 +126,7 @@ export function formatLook(v: Cell | undefined, unit: string | null | undefined,
     const r = roundDecimal(p, dec);
     const frac = r.frac.padEnd(dec, "0");
     body = formatDecimalString((p.neg ? "-" : "") + r.int + (dec ? "." + frac : ""), lang);
-  } else body = formatDecimalString(x, lang, scale === "auto" && suffix ? 1 : undefined);
+  } else body = scale === "auto" && suffix ? formatDecimalString(x, lang, 1) : tidyDecimal(x, lang);
   if (/^[\u2212-]0([.,]0*)?$/.test(body)) body = body.replace(/^[\u2212-]/, ""); // «−0» не пишем
   const pctMark = pct ? (lang === "ru" ? "\u00a0%" : "%") : "";
   return { short: body + suffix + pctMark, full: pct ? `${full} → ${formatDecimalString(shiftDecimal(d, 2), lang)}${pctMark}` : full, unit: pct ? "" : un };

@@ -3,10 +3,11 @@
 import * as echarts from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 import type { Bins, Cell, Chart, ResultColumn } from "../api/types";
-import { arrangeRows, buildView, needsLook, unitSplit, type View } from "./chartKinds";
+import { arrangeRows, buildView, needsLook, pieFolds, unitSplit, type View } from "./chartKinds";
 import { useKinds } from "./echartsUse";
 import { PALETTE, colorHex, formatLook, goalInfo, isPlainLook, ruleFor } from "./look";
 import { t } from "../i18n";
+import { named } from "./names";
 import { incompleteNote, incompleteSegments, type Span } from "./incomplete";
 import type { StyleId } from "./style";
 import { type Colors, buildOption, makeLabeler, resolveColumns } from "./chartOption";
@@ -155,12 +156,13 @@ function numberSvg(chart: Chart, columns: ResultColumn[], rows: Cell[][], lang: 
 }
 
 /** SVG-картинка графика или null, если вид не рисуется картинкой (число без своего вида, таблица, сводная). Старый график без look рисуется как раньше. */
-export function chartSvg(chart: Chart | undefined, columns: ResultColumn[], rows: Cell[][], lang: Lang, span?: Span, opts?: ExportOpts): string | null {
+export function chartSvg(chart0: Chart | undefined, columns0: ResultColumn[], rows: Cell[][], lang: Lang, span?: Span, opts?: ExportOpts): string | null {
+  const { chart, columns } = chart0 ? named(chart0, columns0) : { chart: chart0, columns: columns0 };
   useFileStyle(opts?.style);
   if (chart?.type === "number") return numberSvg(chart, columns, rows, lang);
   if (!chart || chart.type === "table" || chart.type === "pivot" || (rows.length === 0 && chart.type !== "histogram")) return null;
   const cut = partOf(rows, opts) === "loaded";
-  if ((needsLook(chart) || cut || unitSplit(chart, columns, rows)) && chart.type !== "heat") return chartSvgLook(chart, columns, rows, lang, span, opts);
+  if ((needsLook(chart) || cut || pieFolds(chart, columns, rows, partOf(rows, opts)) || unitSplit(chart, columns, rows)) && chart.type !== "heat") return chartSvgLook(chart, columns, rows, lang, span, opts);
   const r = resolveColumns(chart, columns);
   // неполные отрезки времени: так же, как на экране (бледнее или пунктиром) и одна строка под графиком
   const step = columns[r.x]?.dateStep;

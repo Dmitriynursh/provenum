@@ -89,7 +89,7 @@ The sample project is stored in the `Documents\Provenum` folder next to your own
 
 ### Installing
 
-1. From the release page download two files: the installer `Provenum-0.5.0-setup.exe` and the checksum file `Provenum-0.5.0-setup.exe.sha256`.
+1. From the release page download two files: the installer `Provenum-0.6.0-setup.exe` and the checksum file `Provenum-0.6.0-setup.exe.sha256`.
 2. Check the checksum (below). It takes a minute.
 3. Run the installer. The Provenum setup window opens. You need neither administrator rights nor internet.
 4. Windows may show a blue window, “Windows protected your PC”. More about it below.
@@ -119,13 +119,13 @@ The order:
 Next to the installer on the release page there is a file with the checksum: the same name as the installer plus `.sha256`. Download both files into one folder. Open PowerShell in that folder and run one command (use your own file name):
 
 ```powershell
-(Get-FileHash .\Provenum-0.5.0-setup.exe -Algorithm SHA256).Hash -eq (Get-Content .\Provenum-0.5.0-setup.exe.sha256).Split(' ')[0]
+(Get-FileHash .\Provenum-0.6.0-setup.exe -Algorithm SHA256).Hash -eq (Get-Content .\Provenum-0.6.0-setup.exe.sha256).Split(' ')[0]
 ```
 
 - `True`: the file matches what the author published. You can install it.
 - `False`: do not run the file. Download it again.
 
-If there is no `.sha256` file, print the sum with `Get-FileHash .\Provenum-0.5.0-setup.exe -Algorithm SHA256` and compare it with the sum on the release page.
+If there is no `.sha256` file, print the sum with `Get-FileHash .\Provenum-0.6.0-setup.exe -Algorithm SHA256` and compare it with the sum on the release page.
 
 This protects you from a damaged or swapped file during download. If the release page itself was swapped, the comparison cannot help. So download only from the official project page.
 
@@ -147,7 +147,7 @@ Good to know:
 
 ### Silent install (for administrators)
 
-`Provenum-0.5.0-setup.exe /S /D=folder` installs without a window (`/D=` goes last, without quotes). `/NS` creates no shortcuts, `/VERIFY` only checks the file.
+`Provenum-0.6.0-setup.exe /S /D=folder` installs without a window (`/D=` goes last, without quotes). `/NS` creates no shortcuts, `/VERIFY` only checks the file.
 
 ### Removing
 
@@ -361,7 +361,7 @@ Clicking a number in a table or a bar in a chart opens its passport. The button 
 
 ### An incomplete week or month on a chart
 
-If the period runs past the date where data ends, the last week or month is incomplete, and such a “dip” is easy to take for a decline. On a chart such a point is marked: the dot is empty, the line to it is dashed, and a line of explanation stands under the chart. Next to the period the program also says “data is available only until …”.
+If the period runs past the date where data ends, the last week or month is incomplete, and such a “dip” is easy to take for a decline. On a chart such a point is marked: the dot is empty, the line to it is dashed, and a line of explanation stands under the chart. If the period has not ended yet (it is December and you look at months), the bar is pale and labelled “in progress”. Future periods, such as next year’s plan, are not marked. Next to the period the program also says “data is available only until …”.
 
 ### The result is too large
 
@@ -425,7 +425,7 @@ The “Knowledge” screen shows what the program has understood about your data
 
 ### Questions
 
-When the program cannot decide, it asks. The number of questions waiting for you is shown on the “Knowledge” button on the left. Questions come one at a time: “Question 1 of N”.
+When the program cannot decide, it asks. The number of questions waiting for you is shown on the “Knowledge” button on the left. Questions come one at a time: “Question 1 of N”. The model can also ask such a question right in the conversation: your answer is saved here and you are not asked again.
 
 1. Open “Knowledge”.
 2. Pick an answer. Under the options the program shows how each one changes the number: the total for every option.
@@ -556,6 +556,7 @@ Changes show at once and are saved by themselves; “Undo” brings back the pre
 |---|---|
 | Data | the chart type, which columns to show, the order, “Show no more than”, “Other” |
 | Size | “Small”, “Medium”, “Large”, “Full width”; “Main tile” makes the most important one stand out |
+| Column labels | your own words instead of technical names in the legend, the tooltip and table headers. The database name is shown when you hover over the header |
 | Appearance | color sets and the color of each series, value labels, the legend, axis titles and limits, horizontal bars |
 | Numbers | decimal places, abbreviation to thousands and millions, a share as a percentage, your own unit if the program does not know it |
 | Goal and coloring | a goal line and the rules “greater”, “less”, “between” with a color and a sign |
@@ -673,17 +674,27 @@ The model answers questions in words and builds an analysis for you. It works on
 
 ### Connect a model
 
-1. Open “Settings”, the “Model” block. The screen hints at the order: pick the provider, type the model name from its account, paste the key, save and check the connection.
-2. Choose the “Provider”: “Anthropic” or “Other, OpenAI-compatible”. For the second, enter the “Address of your model server”, for example `https://api.example.com/v1`. The server must understand OpenAI-style requests.
-3. Enter the “Model name” and the “Key”. You create the key in the provider’s account, in the section for access keys. It is kept in Windows and never shown again. “Forget the key” removes it.
-4. **Set the spending limits first** (below).
-5. If the model is not on the program’s price list, open “Model prices” and enter three prices in dollars per million tokens: “Input tokens”, “From cache”, “Output tokens”. Without prices the program cannot count spending, and the model counts as not connected. For your own server you can enter 0.
-6. Click “Save”.
-7. Click “Check the connection”. **This is a real paid request.** It is small and contains no project data, but it is not free. The program asks you to confirm: “Paid check”. Success is shown as “The connection works”.
+1. Open “Settings”, the “Model” block. Choose whose model to use:
+
+   | Card | What you need |
+   |---|---|
+   | “Anthropic”, “OpenAI”, “DeepSeek” | A key from the provider’s account. The address is filled in for you |
+   | “On my computer” | A running program with a model: Ollama, LM Studio and similar. No key and no prices, and data stays on the computer |
+   | “Another address” | The address of a server that understands OpenAI-style requests, for example `https://api.example.com/v1`. A key if the server asks for one |
+
+2. Enter the “Key”. It is kept in the Windows credential store, one per connection, and never shown again. For a model on your computer click “Find on this computer” instead.
+3. Click “Show provider’s models” and tick the ones you will use. This is free: only the key is sent. You can also type a name yourself.
+4. If the program does not know the price of a model, it asks for three prices in dollars per million tokens: “Input tokens”, “From cache”, “Output tokens”. Without prices spending cannot be counted and the model does not work. For your own server there is “It is my own server, nothing to pay”.
+5. Click “Save” and **set the spending limits** (below).
+6. Click “Check” next to the model. **For a paid model this is a real paid request.** It is small and contains no project data. The program asks you to confirm: “Paid check”.
 
    ![Model settings](img/en/settings-model.png)
 
-Statuses: “Not connected”, “Connected, not checked”, “Connected and checked”.
+You can have several connections, each with several models. The setting and the key of the previous version carry over by themselves. “Edit” changes a connection; the “⋯” menu deletes it together with its key. If you change the address to another server, enter the key again: the saved one is not sent there.
+
+### Choose the model for a question
+
+The model name is shown next to the question field. Click it and pick another one: it will answer the next questions. Below each answer you see which model answered.
 
 ### Spending limits
 
@@ -703,9 +714,30 @@ You pay the model provider. The program counts spending from its price list or f
    - “Ask”: the agent only answers.
    - “Work”: the agent adds steps to the analysis.
 3. If the project has both a database and files, the agent works with one source per question and asks which one.
-4. The agent may propose a change to your step. It stays in the conversation until you click “Accept” or “Reject”. Nothing changes unless you accept it.
-5. The agent may ask you a “Question from the agent”. Answer with an option or in your own words.
-6. You can stop a run with “Stop”. What was done is saved.
+4. While the model writes, you see a draft. Numbers in it are replaced by grey bars: they appear once the program has checked them. After the answer the work log folds into the line “Done in …”, which you can open.
+5. The agent may propose a change to your step. It stays in the conversation until you click “Accept” or “Reject”. Nothing changes unless you accept it.
+6. The agent may ask you a “Question from the agent”. Answer with an option or in your own words.
+7. You can stop a run with “Stop”. What was done is saved.
+
+The model remembers the conversation: after an answer you can simply write “now by month”. It sees up to six earlier questions and answers of this conversation. It does not repeat numbers of earlier answers from memory, it calculates them again.
+
+![The conversation](img/en/talk.png)
+
+**Edit a question.** Point at your question and click the pencil. The earlier version folds, it does not disappear. Steps added by the earlier answer stay in the analysis: delete the ones you do not need.
+
+**Ask about the answer itself.** You can write “why did you take this date?” or “what does this measure mean?”. The model answers without a calculation, and a note above the answer says that the data was not queried.
+
+**Copy an answer.** The button below an answer copies it as plain text together with the numbers.
+
+**Several questions at once.** Open analyses and dashboards are shown as tabs at the top. You can ask in one and move to another: the tab shows that an answer is in progress, ready or waiting for you. The model answers one question at a time. If one answer waits for your decision, the others go on.
+
+### Commands in the question field
+
+Type `/` at the start of the field. The commands “overview”, “compare”, “why” and “check” insert a ready question that you can edit before sending. “tables”, “file” and “model” open a choice. On a dashboard there is its own command, “build”.
+
+### Ask about a file
+
+Drag an Excel, CSV or Parquet file into the window or click the paper clip next to the question field. The usual [file wizard](#3-your-own-files) opens. After it the file is a source of the project and is already selected for the question.
 
 ### Say which tables to use
 
@@ -732,7 +764,7 @@ Everything that is sent goes to the model provider (or to the address of your se
 
 At the “Totals” level the following is sent:
 
-- your question and the course of the conversation;
+- your question and the course of the conversation, including up to six earlier questions and answers. Earlier answers are sent only if they were made at the same or a stricter send level and the source has no hidden columns;
 - in the dashboard chat: titles and settings of tiles, pages and the period. The numbers shown are not among them;
 - the schema: table and column names, types, an approximate row count, comments, plus the knowledge about the data and the questions to you that have no answer yet (at the “Schema only” level these are left out);
 - the result of the model’s query: **only** if the program proved that it is totals by group with at least 5 records in each group (up to 50 rows). Otherwise the model gets only the number of rows and the column names;
@@ -740,6 +772,20 @@ At the “Totals” level the following is sent:
 - messages of checks (numbers stay in them only for such totals) and errors without values from the data.
 
 The real text of a send is visible on the “Sources” screen: the block “An example of what will be sent” is built by the same code as a real send. Nothing is sent when you look at it. If the example could not be built, the reason is shown instead.
+
+### External tools
+
+You can connect programs and services to the agent over the MCP protocol: a reference book, a wiki, a task tracker. Nothing is connected at first.
+
+1. “Settings”, the “External tools” block, “Connect”. Enter the command of a program on this computer or the address of a service.
+2. Click “Check and show tools” and turn on the ones you need. All new tools are off.
+3. When the agent wants to call a tool, the program shows what will be sent and asks for consent: once, until the end of the answer, or not at all.
+
+A program on your computer runs with your rights, so connect only what you trust. Keys are kept in the Windows credential store. At the “Schema only” level external tools do not work. Numbers from them do not count as verified and do not get into answers. If a server changes the description of a tool, the tool turns off until you turn it on again.
+
+### Notifications
+
+If the program window is not in view, Windows tells you that an answer is ready or that the agent is waiting for your decision. The notification contains no question text and no numbers. Turn it off in “Settings”, the “Notifications” block.
 
 ### The journal
 
@@ -774,6 +820,9 @@ This guide opens without a network. The “⋯” menu next to the project name 
 |---|---|
 | `Ctrl+K` | “Find or run”: search for a screen, an analysis, a project or an action |
 | `Ctrl+N` | New question (the project start) |
+| `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next and previous tab |
+| `Ctrl+W` | Close the tab |
+| `Ctrl+/` | The list of shortcuts in “Settings” |
 | `Ctrl+B` | Show or hide the left panel |
 | `Ctrl+Alt+B` | Show or hide the right panel |
 | `Ctrl+J` | In an analysis: show or hide the conversation |
@@ -782,6 +831,7 @@ This guide opens without a network. The “⋯” menu next to the project name 
 | `Ctrl+Shift+Z` or `Ctrl+Y` | Redo |
 | `Ctrl+Enter` | In the query editor: run the selection or the whole query |
 | `Enter` / `Shift+Enter` | In the question field: send / new line |
+| `/` and `@` | In the question field: commands and choosing a table |
 | `Ctrl+C` | In a table: copy the selected rows |
 | `Esc` on a dashboard | Shrink a tile, leave presenting |
 | Arrows, `Shift` with arrows | On a dashboard, when a tile handle is focused: move a tile / resize it |
@@ -981,7 +1031,7 @@ The texts are given as the program shows them.
 - **One sheet at a time.** Each sheet of a workbook is added as a separate source.
 - **There is no automatic dashboard refresh and no schedules.** A dashboard refreshes with a button.
 - **Export is HTML and Excel only.** HTML has up to 5000 rows per table.
-- **Models:** “Anthropic” and “Other, OpenAI-compatible”. There are no other ways to connect.
+- **Models:** Anthropic, OpenAI, DeepSeek, a model on your own computer, and servers you connect to the same way as OpenAI. Signing in with a subscription is not supported, you need a key.
 - **Questions to the model do not work on a PostgreSQL role that is allowed to change data.**
 - **It does not update itself.** A new version is installed with a new installer.
 - **There is no teamwork:** projects live on your computer, with no accounts and no cloud.

@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.6.0
+
+A more comfortable conversation with the model:
+
+- The answer appears while it is being written. Numbers stay hidden until the program has checked them
+- The model remembers the conversation, so "now by month" works
+- Edit a question and ask again, copy an answer, see which model answered
+- Drop an Excel, CSV or Parquet file into the window and ask about it
+- Commands with `/`, tables with `@`
+- Ask why the model counted something a certain way, without a new calculation
+- Tabs for open analyses and dashboards, with a mark when an answer is ready or waits for you
+
+Models:
+
+- Cards for Anthropic, OpenAI, DeepSeek, a model on your computer (Ollama, LM Studio) and any other compatible address
+- Pick models from the provider's own list; several connections; switch models next to the question box
+- A model on your computer needs no key and no prices
+
+Also new:
+
+- External tools over MCP. Nothing is connected by default, every call needs your consent and shows exactly what will be sent
+- Windows notifications when the window is not in view, without question text or numbers
+- Search in Settings, a list of keyboard shortcuts, first-run hints
+
+Fixed:
+
+- "Today" and "this month" in a question now follow the time zone of the project, not UTC
+- A table that could not be studied because of missing rights is studied again once the rights are there
+- "Is it a stock balance or turnover?" can be answered right in the chat; the answer is saved to Knowledge
+- Correct answers were sometimes sent back because of words like "two steps"; that cost extra model calls
+- The model is told why it cannot see a result, instead of trying queries blindly
+- Large databases: a shorter list of tables is sent with each question
+- A long main number no longer runs over the edge of its tile, and titles of small tiles are shown in full
+- An unfinished month or week is marked "in progress" on the chart, so it does not look like a collapse
+- Column labels in plain words on charts and tables, from the model or typed by you
+- A correct paragraph no longer disappears from an answer because of one stray number: only that number is covered
+- Assumptions come as one short list instead of a stack of cards, and months on an axis read "Jan 2026"
+- Fewer needless model calls: the program adds check warnings to an answer itself, and a long turn reminds the model to answer
+- A pie of many slices keeps the largest ones and adds up the rest, and long decimal tails in tables are rounded (the exact value is in the tooltip)
+- A question from the model scrolls into view, answers keep their paragraphs, and buttons under the question box no longer overlap in a narrow panel
+- "There is no such data" is no longer shown in red, like an error
+
+Projects, model settings and keys from 0.2.x to 0.5.0 carry over.
+
 ## 0.5.0
 
 Dashboards are now built where you look at them:

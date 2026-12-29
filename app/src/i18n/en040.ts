@@ -26,6 +26,7 @@ export const en040 = {
   "ed.horizontal": "Direction", "ed.horizontal.on": "Horizontal bars",
   "ed.legend": "Legend", "ed.legend.auto": "Auto", "ed.legend.bottom": "Bottom", "ed.legend.right": "Right", "ed.legend.none": "None",
   "ed.labels": "Value labels", "ed.labels.none": "None", "ed.labels.last": "Last", "ed.labels.all": "All", "ed.labels.allHint": "If they do not fit, as many as fit without overlap are shown and a note says so.",
+  "ed.names": "Column labels",
   "ed.xTitle": "X axis title", "ed.yTitle": "Y axis title", "ed.yMin": "Y axis from", "ed.yMax": "Y axis to", "ed.axis.auto": "auto",
   "ed.hint.zero": "Bars, area and waterfall must include zero on the axis.", "ed.hint.noZero": "Not starting at zero is allowed; a note appears under the chart.",
   "ed.colors": "Colors", "ed.colors.hint": "A color belongs to a value, not to a position: filtering does not recolor the rest.", "ed.colors.more": "{n} more values: colors are assigned automatically.",

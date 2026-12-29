@@ -24,7 +24,7 @@ PLAN = obj({"id": str, "text": str, "status": enum("todo", "doing", "done", "rem
 
 
 @rpc("agent.start", obj({"project": str, "text": str, "mode": enum("ask", "work"),
-                          "attach": list_of(obj({"kind": enum("step", "table", "source", "tile"), "id": str}, {"source": str}))}, {"analysis": str, "dashboard": str}), op=True)
+                          "attach": list_of(obj({"kind": enum("step", "table", "source", "tile"), "id": str}, {"source": str}))}, {"analysis": str, "dashboard": str, "replaces": str}), op=True)
 async def agent_start(ctx: Context, p: dict[str, Any]) -> Any:
     root = pj.norm(p["project"])
     pj.load_doc(root)
@@ -36,7 +36,7 @@ async def agent_start(ctx: Context, p: dict[str, Any]) -> Any:
     dash = p.get("dashboard") or ""
     if bool(dash) == bool(p.get("analysis")) or any((a["kind"] == "tile") != bool(dash) for a in p["attach"] if a["kind"] in ("tile", "step")):
         raise ServiceError("bad_request", T("s_chat_where"))  # ход живёт либо в анализе, либо на дашборде
-    turn = await ag.start(ctx, root, p.get("analysis") or "", p["text"].strip(), p["mode"], p["attach"], dash)
+    turn = await ag.start(ctx, root, p.get("analysis") or "", p["text"].strip(), p["mode"], p["attach"], dash, p.get("replaces") or "")
     return turn.view()
 
 

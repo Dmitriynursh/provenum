@@ -115,6 +115,22 @@ class _Net:
         return out
 
     @staticmethod
+    def born(pid: int) -> int | None:
+        """Время создания процесса. None — узнать нельзя (уже закрыт или нет прав)."""
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype, k32.OpenProcess.argtypes = wt.HANDLE, [wt.DWORD, wt.BOOL, wt.DWORD]
+        k32.GetProcessTimes.argtypes = [wt.HANDLE, *[ctypes.POINTER(wt.FILETIME)] * 4]
+        k32.CloseHandle.argtypes = [wt.HANDLE]
+        h = k32.OpenProcess(0x1000, False, pid)
+        if not h:
+            return None
+        try:
+            t = [wt.FILETIME() for _ in range(4)]
+            return (t[0].dwHighDateTime << 32 | t[0].dwLowDateTime) if k32.GetProcessTimes(h, *map(ctypes.byref, t)) else None
+        finally:
+            k32.CloseHandle(h)
+
+    @staticmethod
     def parent_map() -> dict[int, int]:
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
@@ -162,6 +178,11 @@ class NetWatch(threading.Thread):
             changed = False
             for pid, par in pm.items():
                 if par in got and pid not in got:
+                    # Номер закрытого процесса Windows выдаёт снова: чужая программа с «родителем» под этим номером старше его и нашей быть не может.
+                    # Время неизвестно — считаем своим: проверка не должна пропустить настоящее соединение.
+                    mine, up = _Net.born(pid), _Net.born(par)
+                    if mine is not None and up is not None and mine < up:
+                        continue
                     got.add(pid)
                     changed = True
         return got

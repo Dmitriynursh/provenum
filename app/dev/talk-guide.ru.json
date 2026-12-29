@@ -1,0 +1,38 @@
+[
+ {
+  "text": "Сначала посчитаю сумму по всем поездкам.",
+  "calls": [
+   {
+    "id": "g1",
+    "name": "query_run",
+    "arguments": {
+     "sql": "SELECT sum(amount) AS amount FROM rentals"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"За всё время прокат принёс {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"amount\", \"key\": {}}}}], \"assumptions\": [\"Повторные строки в прокате посчитаны: пока на вопрос о них нет ответа, сумма и число строк завышены.\"], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"За всё время прокат принёс {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"amount\", \"key\": {}}}}], \"assumptions\": [\"Повторные строки в прокате посчитаны: пока на вопрос о них нет ответа, сумма и число строк завышены.\"], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "text": "Теперь самая дорогая поездка.",
+  "calls": [
+   {
+    "id": "g2",
+    "name": "query_run",
+    "arguments": {
+     "sql": "SELECT max(amount) AS amount FROM rentals"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Самая дорогая поездка стоила {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"amount\", \"key\": {}}}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ }
+]

@@ -280,14 +280,25 @@ async def catalog(ctx: Context, root: Path, pdoc: dict[str, Any], source: str, *
 # --- изучение -----------------------------------------------------------------------------------------------------
 
 
-def _todo(root: Path, want: set[str], cat: dict[str, TableSchema], key: str, local_ids: set[str]) -> tuple[set[str], bool]:
-    """Какие таблицы изучать заново и есть ли пара, которая ещё не встречалась в одном запросе."""
+_RETRY_CODES = {"permission", "no_access", "connection"}  # помеха снаружи: её могли убрать, пока программа была закрыта
+
+
+def _retry(ctx: Context, root: Path) -> set[str]:
+    """Таблицы, которые в этом запуске программы уже пробовали изучить повторно: второй раз без кнопки не пробуем."""
+    return ctx.services.setdefault("learn_retried", {}).setdefault(str(root), set())
+
+
+def _todo(root: Path, want: set[str], cat: dict[str, TableSchema], key: str, local_ids: set[str], tried: set[str] = frozenset()) -> tuple[set[str], bool]:  # type: ignore[assignment]
+    """Какие таблицы изучать заново и есть ли пара, которая ещё не встречалась в одном запросе. Таблица, изученная не полностью из-за прав
+    или связи, изучается ещё раз при первом же обращении после запуска программы: права могли выдать."""
     st = state(root)
     auto = _auto_tables(root)
     fresh = set()
     for t in want:
         rec = st["tables"].get(t)
         if not _mine(rec, key, local_ids) or rec["state"] == "no" or (t in auto and auto[t].get("fingerprint") != cat[t].fingerprint):  # type: ignore[index]
+            fresh.add(t)
+        elif t not in tried and rec["state"] == "partial" and any(s.get("code") in _RETRY_CODES for s in rec.get("skipped") or ()):  # type: ignore[index]
             fresh.add(t)
     names = sorted(want)
     pairs = any(not _together(st["groups"], a, b) for i, a in enumerate(names) for b in names[i + 1 :])
@@ -355,16 +366,18 @@ async def learn(ctx: Context, root: Path, source: str, names: Iterable[str], say
         want = resolve(names, cat)
     if key != LOCAL:
         cat, want = await _without_blocked(ctx, root, pdoc, key, cat, want, manual, say)
-    if not want or (not manual and not any(_todo(root, want, cat, key, local_ids))):
+    tried = _retry(ctx, root)
+    if not want or (not manual and not any(_todo(root, want, cat, key, local_ids, tried))):
         return want
     lock = _lock(ctx, root, key)
     async with lock:
-        fresh, pairs = _todo(root, want, cat, key, local_ids)  # пока ждали, эти таблицы мог изучить другой запрос
+        fresh, pairs = _todo(root, want, cat, key, local_ids, tried)  # пока ждали, эти таблицы мог изучить другой запрос
         if manual:
             fresh = set(want)
             drop_cache(ctx, root, key)
         if not fresh and not pairs:
             return want
+        tried |= fresh
         diag.count(tables=len(want))
         scanning: set[str] = ctx.services.setdefault("scanning", set())
         owner_ids = {key} if key != LOCAL else {e["id"] for e in sv.entries(pdoc) if e.get("type") == "file" and f"main.{e['table']}" in want}

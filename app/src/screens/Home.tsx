@@ -9,6 +9,7 @@ import { go, handleError, loadAnalysis, putAnalysis, putProject } from "../store
 import { getState, set, useStore } from "../store/store";
 import { SourceBadge, Dot, Empty, Icon } from "../ui/kit";
 import { show as showPanel } from "../lib/panels";
+import { FirstSteps } from "../ui/FirstSteps";
 import { Composer } from "./Composer";
 import { BuildFromTable } from "./BuildDashboard";
 import { NewDashboardDialog } from "../ui/Items";
@@ -26,9 +27,9 @@ export function ModelNeeded() {
   );
 }
 
-export async function startQuestion(text: string, mode: AgentMode, existing?: string, attachStep?: string, tables: TableRef[] = []): Promise<void> {
+export async function startQuestion(text: string, mode: AgentMode, existing?: string, attachStep?: string, tables: TableRef[] = [], replaces?: string): Promise<boolean> {
   const project = getState().project?.path;
-  if (!project) return;
+  if (!project) return false;
   try {
     let id = existing;
     if (!id) {
@@ -40,12 +41,14 @@ export async function startQuestion(text: string, mode: AgentMode, existing?: st
     set({ passport: null });
     go({ name: "analysis", id });
     await loadAnalysis(id);
-    const turn = await call("agent.start", { project, analysis: id, text, mode, attach: [...(attachStep ? [{ kind: "step" as const, id: attachStep }] : []), ...tables.map((x) => ({ kind: "table" as const, id: x.name, source: x.source }))] });
+    const turn = await call("agent.start", { project, analysis: id, text, mode, ...(replaces ? { replaces } : {}), attach: [...(attachStep ? [{ kind: "step" as const, id: attachStep }] : []), ...tables.map((x) => ({ kind: "table" as const, id: x.name, source: x.source }))] });
     const cur = (await call("analysis.get", { project, analysis: id }));
     putAnalysis(cur.conversation.some((x) => x.id === turn.id) ? cur : { ...cur, conversation: [...cur.conversation, turn] });
     putProject(await call("project.get", { project }));
+    return true;
   } catch (e) {
     handleError(e);
+    return false;
   }
 }
 export function Home() {
@@ -78,6 +81,7 @@ export function Home() {
       <div className="home">
         <h1>{t("home.title")}</h1>
         <NoticeCard />
+        <FirstSteps />
         {!project.trusted && (
           <div className="note warning" style={{ marginBottom: 16 }}>
             <Icon n="warning" />

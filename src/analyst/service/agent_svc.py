@@ -22,10 +22,13 @@ from analyst.service import dash_chat as dc
 from analyst.service import dashboards as dsh
 from analyst.service import hidden as hidden_mod
 from analyst.service import knowledge_svc as ks
+from analyst.service import mcp_svc
 from analyst.service import model_svc as ms
 from analyst.service import notes_svc
+from analyst.service import presets as pr
 from analyst.service import projects as pj
 from analyst.service import sources as sv
+from analyst.service import talk
 from analyst.service.dbs import JournalDb, TurnJournal
 from analyst.service.errors import ServiceError, from_exception, model_error, model_reason
 from analyst.service.files import write_json_atomic
@@ -96,6 +99,15 @@ class TurnState:
     asked: bool = False  # изменение уже было: следующее новое — только с согласия
     deciding: asyncio.Future[tuple[bool, list[str], str]] | None = None
     waited: float = 0.0  # сколько ждали человека: в предел времени хода не входит
+    model: str = ""  # какая модель отвечает на этот вопрос
+    replaces: str = ""  # ответ на исправленный вопрос: какой ход он заменил (тот остаётся в журнале)
+    level: int | None = None  # что модель видела в этом ходе: по нему решается, можно ли показать ответ следующему ходу
+    allowed: Any = None  # числа, которые черновик может показать: из вопроса и имён таблиц
+    draft_at: float = 0.0
+    seq: int = field(default_factory=time.time_ns)
+    holds: bool = False  # ход занял очередь к модели; пока ждём человека, она свободна для других ответов
+    reserved: Decimal = Decimal(0)  # сколько этот ход ещё может потратить: другой ход не займёт эти деньги из предела на месяц
+    labels: dict[str, str] = field(default_factory=dict)  # подписи внешних инструментов в ходе работы
 
     def view(self) -> dict[str, Any]:
         return {
@@ -104,6 +116,7 @@ class TurnState:
             **({"reasonCode": self.reason_code} if self.reason_code else {}), "usage": usage_view(self.usage),
             **({"tables": self.tables} if self.tables else {}),
             **({"dashboard": self.dashboard} if self.dashboard else {}), **({"boards": self.boards} if self.boards else {}),
+            **({"model": self.model} if self.model else {}), **({"replaces": self.replaces} if self.replaces else {}),
         }
 
 
@@ -132,6 +145,9 @@ def save_turn(t: TurnState) -> None:
         data["_reasonMsg"] = i18n.stored(t.reason_msg)  # причина хранится ключом: смена языка меняет её слова без повтора хода
     if t.undo:
         data["_undo"] = t.undo
+    if t.level is not None:
+        data["_level"] = t.level
+    data["_seq"] = t.seq
     write_json_atomic(turns_dir(t.root, t.analysis) / f"{t.id}.json", data)
 
 
@@ -145,11 +161,14 @@ def load_turns(root: Path, analysis: str) -> list[dict[str, Any]]:
             except ValueError:
                 continue
             data.pop("_undo", None)
+            data.pop("_level", None)
+            data["_seq"] = data.get("_seq", 0)
             msg = data.pop("_reasonMsg", None)
             if msg:
                 data["reason"] = i18n.render_stored(msg)
             out.append(data)
-    return sorted(out, key=lambda x: (x["startedAt"], x["id"]))
+    out.sort(key=lambda x: (x["startedAt"], x["_seq"], x["id"]))  # два вопроса в одну секунду идут в том порядке, в каком заданы
+    return [{k: v for k, v in x.items() if k != "_seq"} for x in out]
 
 
 def active(ctx: Context) -> dict[str, TurnState]:
@@ -197,30 +216,72 @@ def recover(ctx: Context, root: Path) -> None:
 # --- ход ---------------------------------------------------------------------------------------------------------------
 
 
+def _give(ctx: Context, t: TurnState) -> None:
+    if t.holds:
+        t.holds = False
+        ctx.services["agent_lock"].release()
+
+
+async def _take(ctx: Context, t: TurnState) -> None:
+    """Модель отвечает по очереди. Другой ответ ещё идёт — человек видит, чего ждёт этот."""
+    lock: asyncio.Lock = ctx.services.setdefault("agent_lock", asyncio.Lock())
+    if lock.locked():
+        t.activity.append({"id": "queue", "kind": "wait", "title": T("s_agent_queued"), "detail": "", "status": "running", "seconds": None})
+        emit_turn(ctx, t, force=True)
+    try:
+        await lock.acquire()
+        t.holds = True
+    finally:
+        t.activity = [a for a in t.activity if a["id"] != "queue"]
+
+
 class ServiceHuman:
     def __init__(self, ctx: Context, turn: TurnState) -> None:
         self._ctx, self._turn = ctx, turn
+        self.settle_with: Any = None  # как записать ответ в знания: известно, когда выбран источник
         self._n = 0
 
-    async def answer(self, question: Any) -> str:
+    async def confirm(self, server: str, tool: str, arguments: str) -> str:
+        """Согласие на вызов внешнего инструмента: once — один раз, all — до конца ответа, иначе слова отказа. Видно всё, что уйдёт наружу."""
+        from analyst.contracts import Question
+
+        labels = {str(T("s_mcp_once")): "once", str(T("s_mcp_all")): "all", str(T("s_mcp_no")): "no"}
+        reply = (await self.answer(Question(str(T("s_mcp_q", server=server, tool=tool)), tuple(labels), "external"), arguments)).strip()
+        return labels.get(reply, reply)
+
+    async def answer(self, question: Any, basis: str = "") -> str:
         t = self._turn
         self._n += 1
         t.question = {
-            "id": f"q{self._n}", "text": question.text, "basis": "", "affects": question.affects,
+            "id": f"q{self._n}", "text": question.text, "basis": basis, "affects": question.affects,
             "options": [{"id": str(i), "label": label} for i, label in enumerate(question.options)],
         }
         t.status = "waiting"
         t.waiting = asyncio.get_running_loop().create_future()
         emit_turn(self._ctx, t, force=True)
         since = time.monotonic()
+        _give(self._ctx, t)
         try:
-            return await t.waiting
+            reply = await t.waiting
+            t.waiting, t.question, t.status = None, None, "running"
+            await _take(self._ctx, t)
+            return reply
         finally:
             t.waited += time.monotonic() - since
             t.waiting = None
             t.question = None
             t.status = "running"
             emit_turn(self._ctx, t, force=True)
+
+    async def settle(self, question: str, option: str) -> bool:
+        """Ответ на вопрос программы, данный в разговоре, записывается в знания так же, как на экране вопросов. Не записался — разговор идёт дальше."""
+        if self.settle_with is None:
+            return False
+        try:
+            self.settle_with(question, option)
+        except ServiceError:
+            return False
+        return True
 
     async def decide(self) -> tuple[bool, list[str], str]:
         """Согласие на показанные изменения дашборда: (да или нет, снятые строки, что поменять)."""
@@ -229,8 +290,12 @@ class ServiceHuman:
         t.deciding = asyncio.get_running_loop().create_future()
         emit_turn(self._ctx, t, force=True)
         since = time.monotonic()
+        _give(self._ctx, t)
         try:
-            return await t.deciding
+            reply = await t.deciding
+            t.deciding, t.status = None, "running"
+            await _take(self._ctx, t)
+            return reply
         finally:
             t.waited += time.monotonic() - since
             t.deciding = None
@@ -249,6 +314,15 @@ def emit_turn(ctx: Context, t: TurnState, force: bool = False) -> None:
     ctx.emit({"type": "agent.turn", "project": str(t.root), "analysis": "" if t.dashboard else t.analysis, **({"dashboard": t.dashboard} if t.dashboard else {}), "turn": t.view()})
 
 
+def show_draft(ctx: Context, t: TurnState, raw: str) -> None:
+    """Текст, который модель пишет сейчас. Ответом он станет после проверок и придёт вместе с ходом."""
+    mono = time.monotonic()
+    if raw and mono - t.draft_at < EMIT_EVERY:
+        return
+    t.draft_at = mono if raw else 0.0
+    ctx.emit({"type": "agent.text", "project": str(t.root), "turn": t.id, "text": talk.draft_view(raw, t.allowed), "draft": True})
+
+
 def _activity(t: TurnState, aid: str) -> dict[str, Any] | None:
     return next((a for a in t.activity if a["id"] == aid), None)
 
@@ -264,6 +338,8 @@ def observe(ctx: Context, t: TurnState, rec: dict[str, Any]) -> None:
         for a in t.activity:
             if a["kind"] == "think" and a["status"] == "running":
                 a.update(status="done", seconds=round(mono - t.marks.get("think", mono), 1))
+                if rec.get("calls") and t.allowed is not None and (note := talk.note_view(rec.get("text") or "", t.allowed)):
+                    a["note"] = note
     elif kind == "model.call":
         t.usage = _add_usage(t.usage, rec.get("usage") or {}, t)
         _budget_warnings(ctx, t)
@@ -275,7 +351,7 @@ def observe(ctx: Context, t: TurnState, rec: dict[str, Any]) -> None:
             args = rec["arguments"]
             detail = str(args.get("sql") or json.dumps(args, ensure_ascii=False))[:2000]
             t.marks[rec["id"]] = mono
-            t.activity.append({"id": rec["id"], "kind": KIND.get(name, "read"), "title": T(TITLE_KEYS[name]) if name in TITLE_KEYS else name, "detail": detail, "status": "running", "seconds": None})
+            t.activity.append({"id": rec["id"], "kind": KIND.get(name, "read"), "title": T(TITLE_KEYS[name]) if name in TITLE_KEYS else T("s_agent_title_ext", name=t.labels[name]) if name in t.labels else name, "detail": detail, "status": "running", "seconds": None})
     elif kind == "tool.result":
         a = _activity(t, rec["id"])
         if a is not None:
@@ -326,7 +402,7 @@ def _json_params(doc_params: dict[str, Any], sql: str) -> dict[str, Any]:
     return out
 
 
-async def start(ctx: Context, root: Path, analysis: str, text: str, mode: str, attach: list[dict[str, str]], dashboard: str = "") -> TurnState:
+async def start(ctx: Context, root: Path, analysis: str, text: str, mode: str, attach: list[dict[str, str]], dashboard: str = "", replaces: str = "") -> TurnState:
     pj.require_trusted(ctx, root)
     pdoc = pj.load_doc(root)
     if dashboard:
@@ -338,6 +414,8 @@ async def start(ctx: Context, root: Path, analysis: str, text: str, mode: str, a
         adoc = dc.steps_doc(root, dash, tile)
     else:
         adoc = an.load(root, analysis)
+    if replaces and (replaces in active(ctx) or replaces not in {x["id"] for x in load_turns(root, analysis)}):
+        raise ServiceError("conflict", T("s_agent_cant_replace"))
     st = ms.status(ctx)
     if not st["configured"] and "PROVENUM_TEST_MODEL_MODULE" not in __import__("os").environ:
         raise ServiceError("model_not_ready", T("s_agent_svc_008"), T("s_model_open_settings") + " " + ms.missing_words(st))
@@ -350,14 +428,14 @@ async def start(ctx: Context, root: Path, analysis: str, text: str, mode: str, a
     if entry is not None and entry["id"] != src.LOCAL:
         sv.pg_config(ctx, pdoc, entry)
     turn_id = f"t-{now().replace(':', '').replace('-', '')}-{__import__('secrets').token_hex(3)}"
-    t = TurnState(turn_id, root, analysis, text, mode, now(), dashboard=dashboard)
+    t = TurnState(turn_id, root, analysis, text, mode, now(), dashboard=dashboard, model=ms.model_label(ctx), replaces=replaces)
     for a in attach:
         ref = {"source": a.get("source") or (entry["id"] if entry else ""), "name": a["id"]}
         if a["kind"] == "table" and ref not in t.tables:
             t.tables.append(ref)
     t.marks["start"] = time.monotonic()
-    active(ctx)[t.id] = t
     gateway = ms.gateway(ctx)
+    active(ctx)[t.id] = t
     t.task = asyncio.get_running_loop().create_task(_run(ctx, t, pdoc, adoc, entry, gateway, attach))
     save_turn(t)
     return t
@@ -426,114 +504,153 @@ def project_notes(root: Path, kn: Any, doc: dict[str, Any], su: Any) -> str:
 
 async def _run(ctx: Context, t: TurnState, pdoc: dict[str, Any], adoc: dict[str, Any], entry: dict[str, Any], gateway: Any, attach: list[dict[str, str]]) -> None:
     root = t.root
-    lock: asyncio.Lock = ctx.services.setdefault("agent_lock", asyncio.Lock())
-    async with lock:
-        db = get_journal(ctx, root)
-        journal = TurnJournal(db, t.id, lambda: datetime.now(timezone.utc), lambda rec: observe(ctx, t, rec))
-        journal.append("service.turn", analysis="" if t.dashboard else t.analysis, **({"dashboard": t.dashboard} if t.dashboard else {}), mode=t.mode, text=t.text, source=entry["id"] if entry else None,
-                       **({"tables": [x["name"] for x in t.tables]} if t.tables else {}))
-        try:
-            human = ServiceHuman(ctx, t)
-            if entry is None:
-                entry = await _ask_source(human, pdoc)
-            su = await src.setup(ctx, root, pdoc, entry)
-            ex, hidden_list, env, tcols = su.ex, su.hidden, su.env, su.tcols
-            journal.append("service.source", source=su.source_id, dialect=su.dialect, level=int(su.level))
-            kn = await src.knowledge(ctx, root, pdoc, su)
-            selected = src.selected_tables(kn, attach)  # нет таблицы или права: отказ до обращения к модели
-            if selected:
-                local = su.source_id == src.LOCAL  # у файлов окно знает таблицу без «main.» и источник `local`
-                t.tables = [{"source": src.LOCAL if local else su.source_id, "name": n.removeprefix("main.") if local else n} for n in selected]
-            from analyst.agent import Agent
-            from analyst.agent.scope import TableScope
-            from analyst.agent.tools import specs_for
-            from analyst.app import AutoShapeClassifier
-            from analyst.checks import SqlChecker, SqlPassportBuilder
-            from analyst.guard import SqlGuard
+    try:
+        await _take(ctx, t)
+    except asyncio.CancelledError:
+        active(ctx).pop(t.id, None)
+        t.status, t.reason, t.activity = "stopped", T("s_agent_svc_015"), []
+        emit_turn(ctx, t, force=True)
+        return
+    try:
+        t.marks["start"] = time.monotonic()
+        await _run_locked(ctx, t, pdoc, adoc, entry, gateway, attach)
+    finally:
+        _give(ctx, t)
 
-            notes = project_notes(root, kn, pdoc, su)
-            work = t.mode == "work" and not t.dashboard
-            default_params = lambda sql: _json_params((dsh.load(root, t.dashboard) if t.dashboard else an.load(root, t.analysis))["params"], sql)  # noqa: E731
 
-            def say(text: Any) -> None:
-                """Первое чтение таблицы видно в ходе работы отдельной строкой: оно может занять время."""
-                last = t.activity[-1] if t.activity else None
-                if last is None or last["title"] != text:
-                    _close_learning(t)
-                    t.activity.append({"id": f"learn-{len(t.activity)}", "kind": "read", "title": text, "detail": "", "status": "running", "seconds": None})
-                    t.marks["learn"] = time.monotonic()
-                    emit_turn(ctx, t)
+async def _run_locked(ctx: Context, t: TurnState, pdoc: dict[str, Any], adoc: dict[str, Any], entry: dict[str, Any], gateway: Any, attach: list[dict[str, str]]) -> None:
+    root = t.root
+    close_external: Any = None
+    db = get_journal(ctx, root)
+    journal = TurnJournal(db, t.id, lambda: datetime.now(timezone.utc), lambda rec: observe(ctx, t, rec))
+    journal.append("service.turn", analysis="" if t.dashboard else t.analysis, **({"dashboard": t.dashboard} if t.dashboard else {}), mode=t.mode, text=t.text, source=entry["id"] if entry else None, **({"replaces": t.replaces} if t.replaces else {}),
+                   **({"tables": [x["name"] for x in t.tables]} if t.tables else {}))
+    try:
+        from analyst.agent import Agent
+        from analyst.agent.answer import AllowedNumbers
 
-            learn = src.preparer(ctx, root, su, kn, say)
+        human = ServiceHuman(ctx, t)
+        if entry is None:
+            entry = await _ask_source(human, pdoc)
+        su = await src.setup(ctx, root, pdoc, entry)
+        ex, hidden_list, env, tcols = su.ex, su.hidden, su.env, su.tcols
+        journal.append("service.source", source=su.source_id, dialect=su.dialect, level=int(su.level))
+        t.level = int(su.level)
+        kn = await src.knowledge(ctx, root, pdoc, su)
 
-            async def prepare(**what: Any) -> list[Any]:
-                try:
-                    return await learn(**what)
-                finally:
-                    _close_learning(t)
+        def settle(question: str, option: str) -> None:
+            pj.require_trusted(ctx, root)
+            ks.answer(ctx, root, pj.load_doc(root), question, option)
+            kn.refresh()
 
-            def on_result(rec: ResultRecord) -> None:
-                _persist_agent_run(root, entry, rec, t, env, tcols)
+        human.settle_with = settle
+        t.allowed = AllowedNumbers.from_question(t.text).with_names([n for x in kn.tables() for n in (x.name, *(c.name for c in x.columns))])
+        if callable(show := getattr(gateway, "show_text", None)):
+            show(lambda raw: show_draft(ctx, t, raw))
+        past, questions = talk.history(turns_dir(root, t.analysis), t.id, t.replaces, t.level, {str(h).rsplit(".", 1)[-1].lower() for h in hidden_list})
+        selected = src.selected_tables(kn, attach)  # нет таблицы или права: отказ до обращения к модели
+        if selected:
+            local = su.source_id == src.LOCAL  # у файлов окно знает таблицу без «main.» и источник `local`
+            t.tables = [{"source": src.LOCAL if local else su.source_id, "name": n.removeprefix("main.") if local else n} for n in selected]
+        from analyst.agent.scope import TableScope
+        from analyst.agent.tools import specs_for
+        from analyst.app import AutoShapeClassifier
+        from analyst.checks import SqlChecker, SqlPassportBuilder
+        from analyst.guard import SqlGuard
 
-            options: dict[str, Any] = {
-                "hidden_for": lambda q, r: hidden_mod.hidden_positions(q.sql, env, len(r.columns), su.sql_dialect, tcols),
-                "before_query": lambda q: hidden_mod.agent_needs_human(q.sql, env, su.sql_dialect, tcols),
-                "hidden_columns": hidden_list, "on_result": on_result, "default_params": default_params, "run_limits": su.run_limits,
-                "prepare": prepare, "sql_tables": src.sql_tables(kn, su.sql_dialect),
-            }
-            if selected:
-                options["scope"] = TableScope(selected, _scope_ask(human))
-            if work:
-                options["extra_tools"] = {"step_write": lambda rt, args: _step_write(ctx, t, entry, rt, args, tcols, env)}
-            tile = next((a["id"] for a in attach if a["kind"] == "tile"), None)
-            if t.dashboard:
-                options["uncited_ok"] = True
-                options["extra_tools"] = {"dashboard_change": lambda rt, args: _dashboard_change(ctx, t, human, su.source_id, rt, args, say)}
+        notes = project_notes(root, kn, pdoc, su)
+        work = t.mode == "work" and not t.dashboard
+        default_params = lambda sql: _json_params((dsh.load(root, t.dashboard) if t.dashboard else an.load(root, t.analysis))["params"], sql)  # noqa: E731
 
-            async def extra(rt: Any) -> str:
-                """То, что модель должна знать до первого шага: дашборд и выбранные человеком таблицы."""
-                out = dc.task_text(root, t.dashboard, tile, int(su.level), rt) if t.dashboard else ""
-                return out + (await _selected_task(rt, selected) if selected else "")
+        def say(text: Any) -> None:
+            """Первое чтение таблицы видно в ходе работы отдельной строкой: оно может занять время."""
+            last = t.activity[-1] if t.activity else None
+            if last is None or last["title"] != text:
+                _close_learning(t)
+                t.activity.append({"id": f"learn-{len(t.activity)}", "kind": "read", "title": text, "detail": "", "status": "running", "seconds": None})
+                t.marks["learn"] = time.monotonic()
+                emit_turn(ctx, t)
 
-            agent = Agent(
-                gateway=gateway, executor=ex, knowledge_for=lambda s, m: kn, checker=SqlChecker(SqlGuard()),
-                classifier=AutoShapeClassifier(lambda _s: root), passports=SqlPassportBuilder(), journal_dir=root / ".local" / "journals",
-                project_notes=notes, today=lambda: datetime.now(timezone.utc).date(), new_turn_id=lambda: t.id,
-                tools=specs_for(su.dialect, work, i18n.lang(), bool(t.dashboard)), stopwatch=lambda: time.monotonic() - t.waited, journal_factory=lambda _id: journal,
-                steering=lambda: _take_steer(t), runtime_options=lambda: options, dialect=su.dialect, lang=i18n.lang(),
-                task_extra=extra if selected or t.dashboard else None,
-            )
-            st = ms.status(ctx)
-            left = Decimal(st["monthLimit"]) - Decimal(st["monthSpent"])
-            turn_money = Decimal(st["turnLimit"])
-            t.month_bound = left < turn_money  # упрёмся в месяц раньше, чем в предел хода
-            limits = TurnLimits(steps=30, tokens=400_000, money=min(turn_money, max(left, Decimal("0.0001"))), seconds=600.0)
-            task = t.text + attach_text(root, adoc, attach)
-            if len(src.candidates(pdoc)) > 1:  # в проекте и база, и файлы: один источник за ход, и человеку об этом сказано
-                task += "\n\n" + str(T("s_agent_one_source", name=su.entry["name"] if su.entry["id"] != src.LOCAL else T("s_agent_local_name")))
-            result = await agent.run(task, source=su.source_id, knowledge=KnowledgeMode.CONFIRMED, level=su.level,
-                                     human=human, limits=limits)
-            await _finish(ctx, t, result, entry, work)
-        except asyncio.CancelledError:
-            journal.append("turn.end", status="stopped", reason=T("s_agent_svc_014"), usage=t.usage, not_done=[])
-            t.status, t.reason = "stopped", T("s_agent_svc_015")
-            close_plan(t)
-            for a in t.activity:
-                if a["status"] == "running":
-                    a["status"] = "failed"
-            t.question = None
-            ms.ledger(ctx).add(t.id, Decimal(str(t.usage.get("money", "0"))))
-            emit_turn(ctx, t, force=True)
-        except Exception as exc:  # noqa: BLE001
-            err = from_exception(exc)
-            log(f"turn {t.id} error {err.code} {type(exc).__name__} {str(exc)[:160]}")
-            journal.append("error", where="service", code=err.code, message=err.message)
-            journal.append("turn.end", status="error", reason=err.message, usage=t.usage, not_done=[])
-            t.status, t.reason = "error", err.message
-            close_plan(t)
-            emit_turn(ctx, t, force=True)
-        finally:
-            active(ctx).pop(t.id, None)
+        learn = src.preparer(ctx, root, su, kn, say)
+
+        async def prepare(**what: Any) -> list[Any]:
+            try:
+                return await learn(**what)
+            finally:
+                _close_learning(t)
+
+        def on_result(rec: ResultRecord) -> None:
+            _persist_agent_run(root, entry, rec, t, env, tcols)
+
+        options: dict[str, Any] = {
+            "hidden_for": lambda q, r: hidden_mod.hidden_positions(q.sql, env, len(r.columns), su.sql_dialect, tcols),
+            "before_query": lambda q: hidden_mod.agent_needs_human(q.sql, env, su.sql_dialect, tcols),
+            "hidden_columns": hidden_list, "on_result": on_result, "default_params": default_params, "run_limits": su.run_limits,
+            "prepare": prepare, "sql_tables": src.sql_tables(kn, su.sql_dialect),
+        }
+        if selected:
+            options["scope"] = TableScope(selected, _scope_ask(human))
+        if work:
+            options["extra_tools"] = {"step_write": lambda rt, args: _step_write(ctx, t, entry, rt, args, tcols, env)}
+        tile = next((a["id"] for a in attach if a["kind"] == "tile"), None)
+        external, handlers, t.labels, close_external = mcp_svc.tools_for_turn(ctx, human.confirm) if t.level > 1 else ((), {}, {}, None)
+        if t.dashboard:
+            options["uncited_ok"] = True
+            options["extra_tools"] = {"dashboard_change": lambda rt, args: _dashboard_change(ctx, t, human, su.source_id, rt, args, say)}
+
+        options["extra_tools"] = {**options.get("extra_tools", {}), **handlers}
+
+        async def extra(rt: Any) -> str:
+            """То, что модель должна знать до первого шага: прошлые вопросы, дашборд и выбранные человеком таблицы."""
+            for q in questions:
+                rt.allow_text(q)  # «топ-5» из прошлого вопроса сказал человек: повторить это можно
+            out = talk.history_text(past)
+            out += dc.task_text(root, t.dashboard, tile, int(su.level), rt) if t.dashboard else ""
+            return out + (await _selected_task(rt, selected) if selected else "")
+
+        agent = Agent(
+            gateway=gateway, executor=ex, knowledge_for=lambda s, m: kn, checker=SqlChecker(SqlGuard()),
+            classifier=AutoShapeClassifier(lambda _s: root), passports=SqlPassportBuilder(), journal_dir=root / ".local" / "journals",
+            project_notes=notes, today=lambda: pr.today_of(root), new_turn_id=lambda: t.id,
+            tools=(*specs_for(su.dialect, work, i18n.lang(), bool(t.dashboard)), *external), stopwatch=lambda: time.monotonic() - t.waited, journal_factory=lambda _id: journal,
+            steering=lambda: _take_steer(t), runtime_options=lambda: options, dialect=su.dialect, lang=i18n.lang(),
+            task_extra=extra if selected or t.dashboard or past else None,
+        )
+        st = ms.status(ctx)
+        others = sum((x.reserved for x in active(ctx).values() if x is not t), Decimal(0))  # ответы, которые ждут человека, ещё не потратили своё
+        left = Decimal(st["monthLimit"]) - Decimal(st["monthSpent"]) - others
+        turn_money = Decimal(st["turnLimit"])
+        t.month_bound = left < turn_money  # упрёмся в месяц раньше, чем в предел хода
+        limits = TurnLimits(steps=30, tokens=400_000, money=min(turn_money, max(left, Decimal("0.0001"))), seconds=600.0)
+        t.reserved = limits.money
+        task = t.text + attach_text(root, adoc, attach)
+        if len(src.candidates(pdoc)) > 1:  # в проекте и база, и файлы: один источник за ход, и человеку об этом сказано
+            task += "\n\n" + str(T("s_agent_one_source", name=su.entry["name"] if su.entry["id"] != src.LOCAL else T("s_agent_local_name")))
+        result = await agent.run(task, source=su.source_id, knowledge=KnowledgeMode.CONFIRMED, level=su.level,
+                                 human=human, limits=limits)
+        await _finish(ctx, t, result, entry, work)
+    except asyncio.CancelledError:
+        journal.append("turn.end", status="stopped", reason=T("s_agent_svc_014"), usage=t.usage, not_done=[])
+        t.status, t.reason = "stopped", T("s_agent_svc_015")
+        close_plan(t)
+        for a in t.activity:
+            if a["status"] == "running":
+                a["status"] = "failed"
+        t.question = None
+        ms.ledger(ctx).add(t.id, Decimal(str(t.usage.get("money", "0"))))
+        emit_turn(ctx, t, force=True)
+    except Exception as exc:  # noqa: BLE001
+        err = from_exception(exc)
+        log(f"turn {t.id} error {err.code} {type(exc).__name__} {str(exc)[:160]}")
+        journal.append("error", where="service", code=err.code, message=err.message)
+        journal.append("turn.end", status="error", reason=err.message, usage=t.usage, not_done=[])
+        t.status, t.reason = "error", err.message
+        close_plan(t)
+        emit_turn(ctx, t, force=True)
+    finally:
+        active(ctx).pop(t.id, None)
+        if close_external is not None:
+            await close_external()
 
 
 def _limit_money(ctx: Context, t: TurnState) -> Decimal:
@@ -608,8 +725,8 @@ def _answer_view(root: Path, entry: dict[str, Any], answer: Any) -> dict[str, An
             refs[name] = {"result": gref, "column": r.column, "key": dict(r.key), "value": _cell(value.value) if value else None,
                           "display": format_value(value.value) if value else "", "unit": unit_name(value.passport.unit) if value else None, "state": state}
         texts.append(text)
-    return {"text": "\n\n".join(texts), "refs": refs, "assumptions": list(answer.assumptions), "notDone": list(answer.not_done),
-            **({"catalogOnly": True} if getattr(answer, "catalog_only", False) else {})}
+    return {"text": "\n\n".join(texts), "refs": refs, "assumptions": [an.human_text(root, x) for x in answer.assumptions], "notDone": list(answer.not_done),
+            **({"catalogOnly": True} if getattr(answer, "catalog_only", False) else {}), **({"talkOnly": True} if getattr(answer, "talk_only", False) else {})}
 
 
 def _cell(v: Any) -> Any:
@@ -619,7 +736,7 @@ def _cell(v: Any) -> Any:
 
 
 def _save_answer_step(ctx: Context, t: TurnState) -> None:
-    if not t.answer or not t.answer["refs"] and not t.answer["text"] or t.answer.get("catalogOnly"):
+    if not t.answer or not t.answer["refs"] and not t.answer["text"] or t.answer.get("catalogOnly") or t.answer.get("talkOnly"):
         return  # ответ о составе данных не результат расчёта: шагом анализа не становится
     doc, step = an.apply_draft(ctx, t.root, t.analysis, {"kind": "text", "title": t.text[:60], "text": t.answer["text"]}, "agent")
     step["refs"] = {k: {"result": v["result"], "column": v["column"], "key": v["key"]} for k, v in t.answer["refs"].items()}

@@ -25,7 +25,7 @@ OPS = ("gt", "gte", "lt", "lte", "between")
 TONES = ("good", "warn", "bad", "accent")
 ZERO_TYPES = ("bar", "stacked", "area", "waterfall", "combo", "histogram")  # у них ноль на оси обязателен
 CHART_KEYS = ("type", "x", "key", "y", "series", "limit", "other", "sort", "lines", "total", "bins", "place", "lat", "lon", "rows", "cols", "look")
-LOOK_KEYS = ("colors", "labels", "legend", "xTitle", "yTitle", "yMin", "yMax", "format", "horizontal", "goal", "rules", "shade")
+LOOK_KEYS = ("colors", "names", "labels", "legend", "xTitle", "yTitle", "yMin", "yMax", "format", "horizontal", "goal", "rules", "shade")
 
 
 def _bad(path: str, key: str, **params: Any) -> ServiceError:
@@ -139,6 +139,10 @@ def check_look(look: Any, ctype: str, chart: dict[str, Any], columns: list[dict[
             _text(key, "chart.look.colors", 200)
             _enum(val, COLORS, f"chart.look.colors.{key}")
         out["colors"] = dict(colors)
+    if "names" in lk:
+        if not isinstance(lk["names"], dict) or len(lk["names"]) > 40:
+            raise _bad("chart.look.names", "s_look_obj")
+        out["names"] = {_text(k, "chart.look.names", 200): _text(v, f"chart.look.names.{k}", 80).strip() for k, v in lk["names"].items() if v != ""}
     if "labels" in lk:
         _enum(lk["labels"], LABELS, "chart.look.labels")
         out["labels"] = lk["labels"]

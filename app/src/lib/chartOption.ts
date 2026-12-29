@@ -1,6 +1,7 @@
 // Описание графика для ECharts из ограниченного описания Chart. Кода от модели здесь нет.
 import type { Cell, Chart, ColumnType, ResultColumn } from "../api/types";
 import { formatDateValue, formatDecimalString, isNumericType, type Lang } from "./format";
+import { stepByDates } from "./incomplete";
 
 const rgbOf = (c: string): [number, number, number] => {
   const h = /^#([0-9a-f]{6})$/i.exec(c);
@@ -67,10 +68,13 @@ export function mixedUnits(chart: Chart, columns: ResultColumn[]): boolean {
 const num = (c: Cell | undefined): number => (c == null || c === "" ? NaN : Number(c));
 
 /** Подпись значения колонки: даты по языку; шаг («янв 2025») только если ядро доказало его полем dateStep, иначе полная дата. */
-export function makeLabeler(columns: ResultColumn[], _rows: Cell[][], ci: number, lang: Lang): (v: Cell | undefined) => string {
+export function makeLabeler(columns: ResultColumn[], rows: Cell[][], ci: number, lang: Lang): (v: Cell | undefined) => string {
   const col = columns[ci];
   if (!col || (col.type !== "date" && col.type !== "datetime")) return (v) => String(v ?? "");
-  return (v) => (typeof v === "string" ? formatDateValue(v, col.type, col.dateStep, lang) : String(v ?? ""));
+  // Шаг не доказан, но каждая дата — первое число и месяцы идут подряд: «янв 2025» говорит то же, что «01.01.2025», и короче.
+  // Квартал и год по самим датам не называем: это могли быть и снимки на первое число.
+  const step = col.dateStep ?? (stepByDates(rows.map((r) => r[ci] as string | null)) === "month" ? "month" : undefined);
+  return (v) => (typeof v === "string" ? formatDateValue(v, col.type, step, lang) : String(v ?? ""));
 }
 
 /** Столбики строками (одна мера, без разбивки): единственный вид, который рисуется списком. */

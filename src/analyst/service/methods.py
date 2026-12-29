@@ -8,6 +8,7 @@ from analyst.service import (  # noqa: F401
     m_file,
     m_app,
     m_knowledge,
+    m_mcp,
     m_model,
     m_source,
     m_stubs,

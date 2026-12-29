@@ -207,3 +207,41 @@ def test_tool_answer_is_not_longer_than_8k_tokens(rig):
     assert len(content) <= 16000
     head = json.loads(content.splitlines()[0])
     assert head["total"]["preview"] == 50 and 0 < head["shown"]["preview"] < 50 and head["rows"] == 2000
+
+
+def test_the_model_learns_which_form_of_a_query_proves_totals():
+    """Раньше модель видела только «не доказано» и перебирала запросы вслепую. Имён и условий из полной причины совет не содержит."""
+    from datetime import UTC, datetime
+    from pathlib import Path
+
+    from analyst.contracts import Author, Column, Query, Result, Shape
+
+    result = Result("r-1", Query("select 1", "s", Author.AGENT), (Column("n", "integer"),), 3, False, datetime.now(UTC), 1, "f", Path("x"))
+    policy = SendPolicy(SendLevel.AGGREGATES)
+    form, _ = policy.result_view(result, Shape.ROWS, None, "[form] dm.secret_table: нет ключа")
+    size, _ = policy.result_view(result, Shape.ROWS, None, "[size] мало записей")
+    good, _ = policy.result_view(result, Shape.AGGREGATE, [], "[ok]")
+    assert "WITH" in form["shape_fix"] and "secret_table" not in json.dumps(form, ensure_ascii=False)
+    assert size["shape_fix"] != form["shape_fix"] and "shape_fix" not in good
+
+
+def test_names_written_by_the_model_stay_in_a_database_error():
+    policy = SendPolicy(SendLevel.AGGREGATES, {"mon"})
+    err = AnalystError(ErrorCode.SQL, 'column "m.mon" must appear in GROUP BY, value "Иванов" and \'секрет\'')
+    sql = "select m.mon from t m where x = 'Иванов'"
+    text = policy.error_view(err, sql)["message"]
+    assert '"m.mon"' in text and "Иванов" not in text and "секрет" not in text
+    assert '"m.mon"' not in policy.error_view(err)["message"]
+
+
+def test_the_map_of_a_big_source_is_short_and_names_closed_tables():
+    """Карта едет в каждый ход: таблицы без права на чтение — одними именами, пустых пометок нет, ни одно имя не потеряно."""
+    from analyst.agent import context as cx
+    from analyst.contracts import Column, KnowledgeMode, Table
+
+    cols = tuple(Column(f"column_{i}", "numeric") for i in range(12))
+    tables = tuple(Table(f"{'ods' if i % 2 else 'dm'}.table_{i}", cols, "Описание", 10, "f", i % 2 == 0) for i in range(600))
+    inputs = cx.ContextInputs(instructions="", source="s", dialect="postgres", level=SendLevel.AGGREGATES, mode=KnowledgeMode.AUTO, tables=tables, facts=(), project_notes="", task="")
+    text = cx._render_map(inputs)  # noqa: SLF001
+    assert all(t.name.split(".")[1] in text for t in tables) and "dm.table_0 " in text and "ods.table_1" not in text and "ods: table_1, " in text
+    assert "знаний 0" not in text and "(300)" in text

@@ -151,6 +151,15 @@ def test_stock_needs_persistence_not_only_a_grid(k3) -> None:
     assert not [f for f in of(st, "sensor_day", FactKind.TABLE) if f.data.get("role") == "остатки"]
 
 
+def test_likeness_of_values_is_an_open_question_and_a_surrogate_key_is_no_measure(k3) -> None:
+    """Величина за месяц похожа на прошлый месяц не хуже остатка: по данным их не различить, решает человек. Номер строки справочника — не величина."""
+    st, _ = k3
+    got = {f.data["name"] for f in of(st, "mart_output_month", FactKind.MEASURE) if f.data.get("additive") == "не по времени"}
+    assert "shop_sk" not in got and "stock_t" in got, got
+    q = next(q for q in st.questions() if q.kind == "stock_or_flow" and q.table.endswith("mart_output_month"))
+    assert "flow" in q.option_ids
+
+
 # --- 5. несуммируемое --------------------------------------------------------------------------------------------------
 
 

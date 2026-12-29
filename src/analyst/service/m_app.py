@@ -57,12 +57,12 @@ ZOOMS = (80, 90, 100, 110, 125, 150)
 
 
 @rpc("app.settings", obj(optional={"language": enum("ru", "en"), "theme": enum("light", "dark", "system"), "textSize": enum("normal", "large", "larger"),
-                                  "style": enum(*STYLES), "followDark": bool, "zoom": enum(*ZOOMS)}, required={}), op=True)
+                                  "style": enum(*STYLES), "followDark": bool, "zoom": enum(*ZOOMS), "notify": bool, "hintsOff": bool}, required={}), op=True)
 async def app_settings(ctx: Context, p: dict[str, Any]) -> Any:
     s = _settings(ctx)
     if "theme" in p:  # окно прежней версии знает только тему
         s["style"], s["followDark"] = "night" if p["theme"] == "dark" else "signal", p["theme"] == "system"
-    s.update({k: v for k, v in p.items() if k in ("language", "theme", "textSize", "style", "followDark", "zoom")})
+    s.update({k: v for k, v in p.items() if k in ("language", "theme", "textSize", "style", "followDark", "zoom", "notify", "hintsOff")})
     write_json_atomic(ctx.paths.settings, s)
     i18n.sync(ctx.paths.settings)  # новый язык действует сразу, в том числе для уже посчитанных результатов
     return s

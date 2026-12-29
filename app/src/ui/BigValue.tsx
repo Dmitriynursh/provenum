@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Cell, ResultColumn, Tile } from "../api/types";
 import { getLang, t } from "../i18n";
 import { formatCell } from "../lib/format";
@@ -25,7 +26,7 @@ export function BigValue({ tile, c, k, big }: { tile: Tile; c: ResultColumn; k: 
   return (
     <>
       <div className="v">
-        <button className={`n ${big ? "bign " : ""}${st}`} title={f.full} onClick={() => openPassport({ ref: tile.result!.ref, column: c.name, row: 0 })}>
+        <button className={`n ${big ? "bign " : ""}${st}`} style={{ "--len": Math.max(f.short.length, 4) } as CSSProperties} title={f.full} onClick={() => openPassport({ ref: tile.result!.ref, column: c.name, row: 0 })}>
           {mark && <span className={`rule ${mark.tone}`} role="img" aria-label={t(`ed.tone.${mark.tone}` as never)}>{mark.icon} </span>}{f.short}<Dot state={st} />
         </button>
         {f.unit && <span className="mut sm"> {f.unit}</span>}

@@ -9,7 +9,7 @@ import { getLang } from "../i18n";
 import { chartSvg } from "../lib/exportChart";
 import { unitSplit } from "../lib/chartKinds";
 import { loadWorld } from "../lib/worldMap";
-import { type Span, spanOf } from "../lib/incomplete";
+import { type Span, dayOf, spanOf } from "../lib/incomplete";
 import { latestDataUntil } from "../lib/params";
 import { mixedUnits } from "../lib/chartOption";
 import { go, handleError, toast } from "../store/actions";
@@ -38,7 +38,7 @@ async function buildCharts(project: string, what: { analysis?: string; dashboard
     const wf = it.chart.type === "waterfall" ? await call("result.waterfall", { project, ref: it.result.ref, x: it.chart.x ?? "", value: it.chart.y[0] ?? "", ...(it.chart.total ? { total: it.chart.total } : {}) }).catch(() => null) : null;
     if (it.chart.type === "waterfall" && !wf) continue; // без ответа службы водопад не рисуем: в файле таблица
     if (it.chart.type === "map") await loadWorld().catch(() => undefined); // контуры стран лежат внутри программы
-    const svg = chartSvg(it.chart, it.result.columns, page.rows, getLang(), it.span, { bins, wf, truncated: it.result.truncated, total: page.total, style: currentStyle() });
+    const svg = chartSvg(it.chart, it.result.columns, page.rows, getLang(), { ...it.span, today: dayOf(it.result.executedAt) }, { bins, wf, truncated: it.result.truncated, total: page.total, style: currentStyle() });
     if (svg) out.push({ id: it.id, svg });
   }
   return out;

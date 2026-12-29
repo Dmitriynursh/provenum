@@ -66,6 +66,7 @@
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | берём: контуры букв, зависимость rustybuzz |
 | sha2 (с digest, block-buffer, crypto-common, generic-array, typenum, cpufeatures, cfg-if) | 0.10.9 | MIT OR Apache-2.0 | берём: SHA-256 файла установки |
 | windows-sys (с windows-link) | 0.61.2 | MIT OR Apache-2.0 | берём: окно и системные вызовы Windows |
+| windows (с windows-core, windows-future, windows-collections и др.) | 0.62.2 | MIT OR Apache-2.0 | берём: уведомления Windows в оболочке программы; пакет и раньше входил в состав Tauri |
 | bitflags, smallvec, bytemuck, arrayref, arrayvec, strict-num, log, libm, core_maths, version_check | см. `Cargo.lock` | MIT, Apache-2.0, BSD-2-Clause, Zlib; все допустимые | берём: зависимости рисования и разметки |
 | unicode-bidi-mirroring, unicode-ccc, unicode-script, unicode-properties | 0.4.0, 0.4.0, 0.5.9, 0.1.5 | MIT OR Apache-2.0; у unicode-properties к ним добавлена лицензия данных Unicode-3.0 (разрешающая, как MIT) | берём: таблицы Unicode для разметки текста |
 | Onest (статические начертания 400 и 600, получены из переменного шрифта и урезаны до латиницы, кириллицы и знаков) | 2021, The Onest Project Authors | OFL-1.1 (`app/installer/assets/OFL.txt`) | берём: шрифт лежит внутри exe установки; название шрифта сохранено, исходные файлы шрифта не переименованы |

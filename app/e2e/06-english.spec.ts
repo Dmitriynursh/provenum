@@ -111,7 +111,7 @@ test("6. английский язык: нет русских слов на по
   await page.getByRole("button", { name: T("step.pin") }).click();
   await visit("на какой дашборд");
   await page.getByRole("button", { name: T("common.create"), exact: true }).click();
-  await page.getByRole("navigation").getByRole("button", { name: T("dash.defaultTitle"), exact: true }).click();
+  await page.locator("#side").getByRole("button", { name: T("dash.defaultTitle"), exact: true }).click();
   await page.getByRole("button", { name: T("add.title"), exact: true }).click();
   await visit("дашборд: меню добавления");
   await page.getByRole("menuitem", { name: T("dash.addPeriod") }).click();
@@ -138,7 +138,7 @@ test("6. английский язык: нет русских слов на по
 
   // остальные экраны проекта и палитра команд
   for (const [key, label] of [["nav.sources", "источники"], ["nav.knowledge", "знания"], ["nav.journal", "журнал"], ["nav.settings", "настройки проекта"]] as const) {
-    await page.getByRole("navigation").getByRole("button", { name: new RegExp(`^${T(key)}`) }).click();
+    await page.locator("#side").getByRole("button", { name: new RegExp(`^${T(key)}`) }).click();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await visit(label);
   }

@@ -143,6 +143,46 @@ fn reveal_path(path: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Последнее показанное уведомление.
+#[derive(Default)]
+struct Shown(Mutex<Option<windows::UI::Notifications::ToastNotification>>);
+
+/// Уведомление Windows. Показывается, только если окно не на виду: сидящему перед ответом человеку оно не нужно.
+/// Имя отправителя — то же, что у ярлыка установщика; без ярлыка (разработка) Windows откажет, и остаётся мигание на панели задач.
+#[tauri::command]
+async fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    let Some(window) = app.get_webview_window("main") else { return Ok(()) };
+    if window.is_focused().unwrap_or(false) {
+        return Ok(());
+    }
+    let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+    toast(&app, &title, &body).map_err(|e| e.message().to_string())
+}
+
+fn toast(app: &AppHandle, title: &str, body: &str) -> windows::core::Result<()> {
+    use windows::core::{IInspectable, HSTRING};
+    use windows::Foundation::TypedEventHandler;
+    use windows::UI::Notifications::{ToastNotification, ToastNotificationManager, ToastTemplateType};
+    let xml = ToastNotificationManager::GetTemplateContent(ToastTemplateType::ToastText02)?;
+    let lines = xml.GetElementsByTagName(&HSTRING::from("text"))?;
+    for (i, text) in [title, body].into_iter().enumerate() {
+        // текст кладётся узлом, а не строкой разметки: угловые скобки в нём ничего не меняют
+        lines.Item(i as u32)?.AppendChild(&xml.CreateTextNode(&HSTRING::from(text))?)?;
+    }
+    let toast = ToastNotification::CreateToastNotification(&xml)?;
+    let handle = app.clone();
+    toast.Activated(&TypedEventHandler::<ToastNotification, IInspectable>::new(move |_, _| {
+        if let Some(window) = handle.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+        Ok(())
+    }))?;
+    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app.config().identifier.as_str()))?.Show(&toast)?;
+    *app.state::<Shown>().0.lock().unwrap() = Some(toast); // пока хранится, щелчок по нему открывает окно
+    Ok(())
+}
+
 fn is_project_dir(dir: &std::path::Path) -> bool {
     dir.is_absolute() && dir.join("project.yaml").is_file()
 }
@@ -188,6 +228,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(core::Core::default())
         .manage(Closing::default())
+        .manage(Shown::default())
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
@@ -206,7 +247,8 @@ fn main() {
             close_answer,
             pick_files,
             pick_save,
-            reveal_path
+            reveal_path,
+            notify
         ])
         .run(tauri::generate_context!())
         .expect("окно не запустилось");

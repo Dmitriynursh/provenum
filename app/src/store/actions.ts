@@ -1,6 +1,6 @@
 // Действия окна: загрузка, события ядра, переходы. Экраны вызывают их, а не меняют состояние сами.
-import { CoreError, call, initClient, onEvent, restartCore, toRpcError } from "../api/client";
-import type { Analysis, CoreEvent, Dashboard, Param, Project, RpcError, Settings } from "../api/types";
+import { CoreError, call, notify, initClient, onEvent, restartCore, toRpcError } from "../api/client";
+import type { Analysis, CoreEvent, Dashboard, ModelStatus, Param, Project, RpcError, Settings } from "../api/types";
 import { setLang, t } from "../i18n";
 import { analysisKey, isBlocking, saves } from "../lib/queue";
 import { dirtyLabels, flushAll, hasPendingFlush } from "../lib/dirty";
@@ -11,7 +11,7 @@ import { periodProblem } from "./edits";
 import { applyStyle } from "../lib/style";
 import { setZoom } from "../lib/zoom";
 import { systemZone } from "../ui/TimeZoneSelect";
-import { type PassTarget, type Route, type Toast, getState, putDashTurn, putTurn, set } from "./store";
+import { type PassTarget, type Route, type Toast, getState, putDashTurn, putTurn, set, tabKey } from "./store";
 
 let toastId = 0;
 export function toast(text: string, kind: Toast["kind"] = "info", action?: Toast["action"]): void {
@@ -72,6 +72,27 @@ export async function refreshAll(): Promise<void> {
   }
 }
 
+export function setModel(model: ModelStatus): void {
+  set((s) => (s.info ? { info: { ...s.info, model } } : {}));
+}
+
+/** Что происходит в разговоре: отметка на вкладке и уведомление, если окно не на виду. Повторы того же состояния молчат. */
+const told = new Map<string, string>();
+function talkNews(e: Extract<CoreEvent, { type: "agent.turn" }>): void {
+  const st = getState(), { turn } = e;
+  if (told.get(turn.id) === turn.status) return;
+  const first = !told.has(turn.id);
+  told.set(turn.id, turn.status);
+  const live = turn.status === "running" || turn.status === "waiting";
+  if (st.project?.path === e.project) {
+    const key = turn.dashboard ? tabKey("dashboard", turn.dashboard) : tabKey("analysis", e.analysis);
+    set((s) => { const x = { ...s.talks }; if (turn.status === "running") x[key] = "run"; else if (turn.status === "waiting") x[key] = "wait"; else if (turn.status === "stopped") delete x[key]; else x[key] = "ready"; return { talks: x }; });
+  }
+  if ((first && !live) || turn.status === "running" || turn.status === "stopped") return; // старый законченный ответ — не новость
+  if (st.info?.settings.notify === false || (document.visibilityState === "visible" && document.hasFocus())) return;
+  notify(t(turn.status === "waiting" ? "nt.wait" : turn.status === "error" || turn.status === "limit" ? "nt.fail" : "nt.ready"), t("nt.body")); // ни вопроса, ни чисел
+}
+
 function onCore(e: CoreEvent): void {
   const s = getState();
   switch (e.type) {
@@ -104,6 +125,7 @@ function onCore(e: CoreEvent): void {
       break;
     case "agent.turn": {
       const a = s.analyses[e.analysis];
+      talkNews(e);
       if (e.turn.dashboard) putDashTurn(e.project, e.turn);
       else if (a) set({ analyses: { ...s.analyses, [e.analysis]: putTurn(a, e.turn) } });
       if (e.turn.status !== "running") set((st) => { const d = { ...st.drafts }; delete d[e.turn.id]; return { drafts: d }; });

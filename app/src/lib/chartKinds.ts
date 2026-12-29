@@ -53,6 +53,15 @@ export function needsAllRows(chart: Chart): boolean {
 /** Просят ли у графика порядок или «Прочее», для которых нужны все строки. */
 const ranks = (chart: Chart): boolean => ["bar", "stacked", "pie"].includes(chart.type) && (!!chart.other || normSort(chart.sort) !== "query");
 
+/** Круг из многих долей не читается: без своих настроек остаются самые большие, остальные складываются в «Прочее (n)».
+ *  Доли круга и так считаются от суммы всех строк, поэтому итог не меняется. Отрицательные, разные единицы и часть строк — не складываем. */
+export const PIE_MAX = 8;
+export function pieFolds(chart: Chart, columns: ResultColumn[], rows: Cell[][], partial?: ViewCtx["partial"]): boolean {
+  if (chart.type !== "pie" || chart.limit || chart.other || partial || rows.length <= PIE_MAX || normSort(chart.sort) !== "query") return false;
+  const r = resolveColumns(chart, columns);
+  return r.y.length === 1 && r.series < 0 && !mixedUnits(chart, columns) && rows.every((row) => row[r.y[0]!] == null || Number(row[r.y[0]!]) >= 0);
+}
+
 /** Строки после сортировки, предела и «Прочее». order — номера строк результата, по ним открывается паспорт. */
 export function arrangeRows(chart: Chart, columns: ResultColumn[], rows: Cell[][], ctx?: Pick<ViewCtx, "otherLabel" | "partial">): { rows: Cell[][]; order: number[]; arranged: Arranged | null } {
   const r = resolveColumns(chart, columns);
@@ -64,16 +73,17 @@ export function arrangeRows(chart: Chart, columns: ResultColumn[], rows: Cell[][
     return { rows: shown, order: shown.map((_, i) => i), arranged: lim && rows.length > lim ? { rows: shown, order: shown.map((_, i) => i), hidden: rows.length - lim, other: null } : null };
   }
   const av = sortAvailability(chart, columns, r.x);
+  const fold = pieFolds(chart, columns, rows, ctx?.partial);
   const sort = normSort(chart.sort);
   const part = !!ctx?.partial && ranks(chart); // порядок и остаток по части строк не считаем: оставляем порядок запроса
-  const arranged = arrange(rows, {
+  const arranged = fold ? arrange(rows, { x: r.x, y: yi, sort: "value_desc", limit: PIE_MAX - 1, other: true, additive: true }) : arrange(rows, {
     x: r.x, y: yi, sort: !part && (av.value || (sort === "label" && av.label)) ? sort : "query", limit: chart.limit, other: part ? undefined : chart.other,
     additive: !!columns[yi]?.additive, mixedUnits: mixedUnits(chart, columns), sortable: av.value || av.label,
   });
   const out = arranged.rows.slice(), order = arranged.order.slice();
   if (arranged.other) {
     const o: Cell[] = columns.map(() => null);
-    o[r.x] = ctx?.otherLabel ?? "Прочее";
+    o[r.x] = (ctx?.otherLabel ?? "Прочее") + (fold ? ` (${arranged.other.count})` : "");
     o[yi] = arranged.other.value;
     out.push(o); order.push(-1); // -1: строки в результате нет, паспорт не открывается
   }
@@ -273,9 +283,10 @@ function comboOption(chart: Chart, columns: ResultColumn[], rows: Cell[][], col:
     return {
       name: nm, type: s.type, xAxisIndex: gi, yAxisIndex: gi, color: colorOf(nm), symbol: "circle", symbolSize: 6,
       ...(s.type === "bar" ? { itemStyle: { borderRadius: [3, 3, 0, 0] } } : { lineStyle: { width: 2 } }),
-      data: rows.map((row, k) => { const v = num(row[s.i]); return lbl[k] && Number.isFinite(v) ? { value: v, label: { show: true, position: "top", color: col.ink, fontSize: 12, formatter: labelText(row[s.i], unit, look.format, lang) } } : v; }),
+      data: rows.map((row, k) => { const v = num(row[s.i]); const pale = inc[k] && s.type === "bar" ? { itemStyle: { opacity: 0.35, borderRadius: [3, 3, 0, 0] } } : inc[k] ? { itemStyle: { color: col.card, borderColor: colorOf(nm), borderWidth: 2 }, symbolSize: 8 } : null; return !(lbl[k] && Number.isFinite(v)) ? (pale ? { value: v, ...pale } : v) : { ...pale, value: v, label: { show: true, position: "top", color: col.ink, fontSize: 12, formatter: labelText(row[s.i], unit, look.format, lang) } }; }),
     };
   };
+  const inc = ctx.incompleteFor?.(rows) ?? [];
   const fullTip = (ps: { dataIndex: number; seriesName: string; marker: string }[] | { dataIndex: number; seriesName: string; marker: string }) => {
     const list = Array.isArray(ps) ? ps : [ps];
     const i = list[0]!.dataIndex;
@@ -541,6 +552,20 @@ export function pointAt(chart: Chart, columns: ResultColumn[], rows: Cell[][], q
 }
 
 // --- вход ---------------------------------------------------------------------------------
+
+/** Подпись «ещё идёт» у незаконченного периода: один раз, над самым высоким значением. У точки, где уже подписано число, ничего не меняем. */
+export function markRunning(view: View, cats: Set<string>, text: string, mut: string, width: number): void {
+  const o = view.option as { xAxis?: { type?: string; data?: unknown[] } | unknown[]; series?: { type: string; data?: unknown[]; stack?: string }[] } | null;
+  if (!cats.size || width < 260 || !o?.xAxis || Array.isArray(o.xAxis) || o.xAxis.type !== "category" || !o.xAxis.data || !o.series) return;
+  const at = o.xAxis.data.findIndex((c) => cats.has(String(c)));
+  const val = (d: unknown): number => Number(d != null && typeof d === "object" ? (d as { value?: unknown }).value ?? NaN : d ?? NaN);
+  const here = o.series.map((s, i) => ({ i, d: s.data?.[at], v: val(s.data?.[at]) })).filter((q) => Number.isFinite(q.v));
+  if (at < 0 || !here.length || here.some((q) => (q.d as { label?: unknown })?.label)) return;
+  const top = o.series.some((s) => s.stack) ? here[here.length - 1]! : here.reduce((a, b) => (b.v > a.v ? b : a));
+  const s = o.series[top.i]!, right = at > o.xAxis.data.length / 2;
+  const item = { ...(typeof top.d === "object" ? (top.d as object) : { value: top.d }), label: { show: true, position: "top", ...(s.type === "line" ? { align: right ? "right" : "left" } : {}), color: mut, fontSize: 11, formatter: text } };
+  o.series = o.series.map((q, i) => (i === top.i ? { ...q, data: q.data!.map((d, k) => (k === at ? item : d)) } : q));
+}
 
 /** Единая сборка: описание графика, показанные строки, обязательные пометки. null в option — этот код ничего не рисует (число, таблица). */
 export function buildView(chart: Chart, columns: ResultColumn[], rows: Cell[][], col0: Colors, lang: Lang, ctx: ViewCtx): View {

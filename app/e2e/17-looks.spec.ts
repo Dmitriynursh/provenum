@@ -19,7 +19,7 @@ test("17. виды графиков и оформление на настоящ�
   await addFileAsNewProject(app, "Виды", file);
   await page.getByRole("button", { name: "Добавить файл" }).click();
   await afterAddFile(app, "Виды");
-  const nav = page.getByRole("navigation");
+  const nav = page.locator("#side");
   const queries = [
     "SELECT date_trunc('month', day) AS month, sum(amount) AS total, count(*) AS n FROM main.sales GROUP BY 1 ORDER BY 1",
     "SELECT 'Визит' AS stage, 1000 AS people UNION ALL SELECT 'Заявка', 250 UNION ALL SELECT 'Оплата', 100",

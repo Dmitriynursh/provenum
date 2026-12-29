@@ -18,6 +18,7 @@ from analyst.contracts import ModelReply, ToolCall, ToolSpec
 from analyst.models.base import ModelError, ModelProtocolError
 from analyst.models.keys import Secret, get_key
 from analyst.models.pricing import PriceTable
+from analyst.models.stream import AnthropicCollector
 from analyst.models.wire import HttpGateway, usage_with_money
 
 DEFAULT_BASE_URL = "https://api.anthropic.com"
@@ -99,6 +100,7 @@ class AnthropicGateway(HttpGateway):
         timeout: float = 600.0,
         version: str = DEFAULT_VERSION,
         client: httpx.AsyncClient | None = None,
+        stream: bool = False,
     ) -> None:
         if key is None:
             if key_name is None:
@@ -106,10 +108,13 @@ class AnthropicGateway(HttpGateway):
             name = key_name
             key = lambda: get_key(name)  # noqa: E731
         price = (prices or PriceTable.load()).price_for(self.provider, model)
-        super().__init__(model=model, price=price, base_url=base_url, key=key, timeout=timeout, client=client)
+        super().__init__(model=model, price=price, base_url=base_url, key=key, timeout=timeout, client=client, stream=stream)
         self._max_tokens = max_tokens
         self._effort = effort  # output_config.effort; None — по умолчанию модели
         self._version = version
+
+    def _collector(self) -> AnthropicCollector:
+        return AnthropicCollector()
 
     def _url(self) -> str:
         return f"{self._base_url}/v1/messages"
@@ -131,11 +136,6 @@ class AnthropicGateway(HttpGateway):
         if self._effort:
             payload["output_config"] = {"effort": self._effort}
         return payload
-
-    def _error_text(self, data: Any) -> str:
-        if isinstance(data, dict) and isinstance(data.get("error"), dict):
-            return str(data["error"].get("message", ""))
-        return ""
 
     def _is_unretryable_429(self, data: Any) -> bool:
         try:

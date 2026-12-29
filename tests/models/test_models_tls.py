@@ -65,8 +65,8 @@ def test_gateway_default_client_comes_from_new_client(monkeypatch):
     created = []
     original = wire.new_client
 
-    def spy():
-        c = original()
+    def spy(url=""):
+        c = original(url)
         created.append(c)
         return c
 

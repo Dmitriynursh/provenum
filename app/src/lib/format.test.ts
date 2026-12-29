@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactNumber, formatCell, formatDate, formatDateTime, formatDateValue, formatDecimalString, formatDuration, formatMoney, formatWhen, splitDecimal } from "./format";
+import { compactNumber, formatCell, formatDate, formatDateTime, formatDateValue, formatDecimalString, formatDuration, formatMoney, formatWhen, splitDecimal, tidyDecimal } from "./format";
 declare const process: { env: Record<string, string | undefined> };
 
 describe("formatDecimalString", () => {
@@ -114,5 +114,14 @@ describe("время с поясом показывается как напис�
   });
   it("служебная отметка переводится в пояс проекта", () => {
     expect(formatDateTime("2025-01-01T00:00:00Z", "ru", "Asia/Almaty")).toBe("01.01.2025 05:00");
+  });
+});
+
+describe("tidyDecimal", () => {
+  it("длинный хвост дроби округляется, короткий и малые числа остаются", () => {
+    const t = (x: string) => tidyDecimal(x, "ru").replace(/\u00a0/g, " ");
+    expect([t("19791.200751445087"), t("50.7000000000000000"), t("49.0000000000000000")]).toEqual(["19 791,20", "50,70", "49,00"]);
+    expect([t("3423877.73"), t("1.2345"), t("12"), t("-0.0001234567")]).toEqual(["3 423 877,73", "1,2345", "12", "\u22120,000123"]);
+    expect([t("0.0000000"), t("не число")]).toEqual(["0,00", "не число"]);
   });
 });

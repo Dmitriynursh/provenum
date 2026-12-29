@@ -273,3 +273,62 @@ def test_a_restart_while_waiting_leaves_nothing_applied_and_undo_survives_it(mk)
     assert [t["title"] for t in get(svc, proj, did)["tiles"]] == ["Первая"]
     r = svc.op("agent.undo", {"project": proj, "dashboard": did, "turn": first["id"]})
     assert r["dashboard"]["tiles"] == [] and "_undo" not in r["turn"]
+
+
+def test_a_period_can_be_set_on_an_empty_dashboard_before_its_tiles(mk):
+    """Модель ставит период первым: прежде это отклонялось, пока нет плитки с датой, и весь список приходилось слать заново."""
+    svc, proj, did = mk([change({"op": "set_period", "start": "2024-01-01", "end": "2024-12-31"}, add("Продажи")), say()])
+    turn = ask(svc, proj, did, "Собери дашборд за год")
+    t = wait(svc, turn, "waiting")
+    assert t["boards"][0]["items"][0]["period"] == {"start": "2024-01-01", "end": "2024-12-31"}
+    svc.op("agent.decide", {"project": proj, "turn": turn["id"], "accept": True})
+    done(svc, turn)
+    d = get(svc, proj, did)
+    assert [x["title"] for x in d["tiles"]] == ["Продажи"] and [p["name"] for p in d["params"]] == ["period"]
+    assert d["params"][0]["value"]["start"] == "2024-01-01" and d["params"][0]["value"]["end"] == "2025-01-01"
+
+
+def test_the_model_can_name_the_columns_and_a_number_in_a_label_is_refused(mk):
+    """Подписи даёт модель словами человека: на графике больше нет технических имён; настоящая колонка остаётся в виде."""
+    q = {"calls": [{"id": "q1", "name": "query_run", "arguments": {"sql": "SELECT region, sum(amount) AS amt_sum FROM main.sales GROUP BY region"}}]}
+    tile = {"op": "add_tile", "title": "По регионам", "result": "r-0001", "type": "bar", "x": "region", "y": ["amt_sum"]}
+    svc, proj, did = mk([q, change({**tile, "names": [{"column": "amt_sum", "label": "Рост на 87 %"}]}), change({**tile, "names": [{"column": "amt_sum", "label": "Выручка"}]}, cid="d2"),
+                         change({"op": "change_tile", "tile": "t1", "names": [{"column": "region", "label": "Регион"}]}, cid="d3"), say()])
+    turn = ask(svc, proj, did)
+    done(svc, turn)
+    assert '"error"' in results(proj, turn)[1] and "87" in results(proj, turn)[1]
+    [x] = get(svc, proj, did)["tiles"]
+    assert x["chart"]["y"] == ["amt_sum"] and x["chart"]["look"]["names"] == {"amt_sum": "Выручка", "region": "Регион"}
+
+
+def test_a_person_answer_to_the_programs_question_is_saved_to_knowledge(tmp_path):
+    """Вопрос программы, заданный в разговоре: слова и варианты её, ответ остаётся в знаниях, и второй раз не спросят."""
+    from analyst.knowledge.answers import question_id
+
+    qid = question_id("main_date", "main.plant")
+    items = [{"calls": [{"id": "q1", "name": "query_run", "arguments": {"sql": "SELECT sum(volume) AS v FROM main.plant"}}]},
+             {"calls": [{"id": "b1", "name": "table_describe", "arguments": {"table": "main.plant"}}]},
+             {"calls": [{"id": "a0", "name": "ask_user", "arguments": {"question": "Что это?", "options": ["Да", "Нет"], "affects": "сумма", "about": "нет-такого"}}]},
+             {"calls": [{"id": "a1", "name": "ask_user", "arguments": {"question": "Что это?", "options": ["Да", "Нет"], "affects": "сумма", "about": qid}}]}, say()]
+    svc = Service(tmp_path, write_script(tmp_path, items))
+    try:
+        proj = svc.op("project.create", {"name": "Чат", "parent": str(tmp_path / "docs"), "timezone": "Asia/Almaty"})["path"]
+        rows = [f"{i};2024-{1 + i % 12:02d}-{1 + i % 27:02d};2024-{1 + i % 12:02d}-{2 + i % 27:02d};{(i * 37) % 900}" for i in range(1, 301)]
+        f = write_csv(tmp_path / "plant.csv", rows, header="doc;ordered;shipped;volume")
+        insp = svc.call("file.inspect", {"path": str(f)}, timeout=120)
+        svc.op("file.import", {"project": proj, **spec(insp, "plant")}, timeout=300)
+        did = svc.op("dashboard.create", {"project": proj, "title": "Цеха"})["id"]
+        turn = ask(svc, proj, did, "Сколько всего?")
+        t = wait(svc, turn, "waiting", "answered", "declined", "error", timeout=60)
+        assert t["status"] == "waiting", (t["reason"], results(proj, turn), [(q["id"], q["text"]) for q in svc.call("knowledge.list", {"project": proj})["questions"]], qid)
+        assert t["question"]["text"] != "Что это?" and len(t["question"]["options"]) >= 2, t["question"]
+        pick_ = next(o for o in t["question"]["options"] if "shipped" in o["label"])
+        svc.op("agent.answer", {"project": proj, "turn": turn["id"], "option": pick_["id"]})
+        done(svc, turn)
+        got = results(proj, turn)
+        assert "open_questions" in got[1] and qid in got[1]  # модель видит вопрос там же, где читает таблицу
+        assert "not_found" in got[2] and '"saved"' in got[3]
+        kn = svc.call("knowledge.list", {"project": proj})
+        assert next(q for q in kn["questions"] if q["id"] == qid)["answer"]
+    finally:
+        svc.close()

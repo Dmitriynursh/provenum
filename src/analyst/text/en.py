@@ -197,7 +197,7 @@ CATALOG: dict[str, str] = {
     "stock_note": "{col}: {text}",
     "measure_stock": "{col} looks like a balance on date {date}: not additive over dates",
     "table_stock": "Looks like balances on date {date}",
-    "q_stock": "{t}: columns {cols} are balances on date {date} (not added over dates) or daily turnover?",
+    "q_stock": "{t}: columns {cols} are balances on date {date} (not added over dates) or turnover for the period?",
     "opt_stock_stock": "Balances on a date",
     "opt_stock_flow": "Turnover over a period",
     "opt_stock_mixed": "Differs by column",

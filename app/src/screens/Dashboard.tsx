@@ -1,6 +1,7 @@
 import { defaultPeriod, latestDataUntil, periodBeyondData } from "../lib/params";
 import { CaveatLine, useOpenQuestion } from "../ui/AnswerHere";
 import { incompleteSegments, lastDay, spanOf } from "../lib/incomplete";
+import { namer } from "../lib/names";
 import { ParamMenu } from "../ui/ParamMenu";
 import { useItemMenu } from "../ui/Items";
 import { drafts } from "../lib/draft";
@@ -10,7 +11,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { call, toRpcError } from "../api/client";
 import type { Analysis, Cell, DashFilter, DashPage, Dashboard, TilePick, DrillRef, Live, Param, PickRef, State, Tile } from "../api/types";
 import { getLang, paramLabel, t, tp } from "../i18n";
-import { formatCell, formatDate, formatDateValue, isNumericType } from "../lib/format";
+import { formatCell, formatDate, formatDateValue, isNumericType, tidyCell } from "../lib/format";
 import { COLS, clampBox, resolve } from "../lib/grid";
 import { firstFree, toSave } from "../lib/tiles";
 import { addDays } from "../lib/params";
@@ -455,7 +456,7 @@ export function DashboardScreen({ id }: { id: string }) {
   const head = (
     <div className="top">
       <h1>{d.title}</h1>
-      <StateChips state={d.state} stale={tiles.some((x) => x.stale)} />
+      {tiles.some((x) => x.result || x.error || x.stale) && <StateChips state={d.state} stale={tiles.some((x) => x.stale)} />}
       <div className="row wrap tright">
       {dparams.some((p) => periodBeyondData(p.value, d.dataUntil)) && <span className="stat" style={{ color: "var(--warn)" }} role="note"><Dot state="warning" />{t("params.dataOnlyUntil", { date: formatDate(d.dataUntil!, lang) })}</span>}
       <FilterBar variant="button" onAdded={setNewFilter} project={project.path} dashboard={d.id} filters={dfilters} onChange={changeFilters} canEdit={!present} editing={false} />
@@ -552,7 +553,7 @@ export function DashboardScreen({ id }: { id: string }) {
             const ns: State | "stale" = x.error ? "blocked" : x.stale && x.state !== "blocked" ? "stale" : x.state;
             const text = isText(x);
             return (
-              <section key={x.id} data-tile={x.id} className={`tile ${sel === x.id ? "sel" : ""} ${drag.current?.id === x.id ? "mv" : ""} ${x.kind === "title" ? "ttl" : ""} ${x.main ? "main" : ""} ${isNumberTile(x) ? "kpi" : ""}`} aria-label={x.title}
+              <section key={x.id} data-tile={x.id} className={`tile ${sel === x.id ? "sel" : ""} ${drag.current?.id === x.id ? "mv" : ""} ${x.kind === "title" ? "ttl" : ""} ${x.main ? "main" : ""} ${isNumberTile(x) || (x.chart.type === "number" && x.result?.rows === 1) ? "kpi" : ""}`} aria-label={x.title}
                 aria-current={sel === x.id ? "true" : undefined}
                 style={{ gridColumn: `${x.at.x + 1} / span ${x.at.w}`, gridRow: `${x.at.y + 1} / span ${x.at.h}` }}
                 onDoubleClick={editable && text ? () => setSel(x.id) : undefined}>
@@ -697,7 +698,7 @@ function PointsDialog({ project, tile, actions, onClose }: { project: string; ti
               const pt: Point = { row: idx, column: cols[yi]!.name, xColumn: cols[xi]!.name, xValue: r[xi] ?? null, label: formatCell(r[xi] ?? null, cols[xi]!.type, lang), value: r[yi] ?? null };
               return (
                 <tr key={i}>
-                  <td>{formatCell(r[xi] ?? null, cols[xi]!.type, lang)}</td><td className="r num">{formatCell(r[yi] ?? null, cols[yi]!.type, lang)}</td>
+                  <td>{formatCell(r[xi] ?? null, cols[xi]!.type, lang)}</td><td className="r num" title={formatCell(r[yi] ?? null, cols[yi]!.type, lang)}>{tidyCell(r[yi] ?? null, cols[yi]!.type, lang)}</td>
                   <td className="r"><span className="mw"><button className="btn sm" aria-haspopup="menu" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{t("ed.points.actions")}</button>
                     {open === i && <div className="menu" role="menu">{actions(pt).map((a) => <button key={a.label} role="menuitem" disabled={a.disabled} onClick={() => { setOpen(null); onClose(); a.run(); }}>{a.label}</button>)}</div>}</span></td>
                 </tr>);
@@ -764,7 +765,7 @@ function BigNumbers({ tile }: { tile: Tile }) {
     <div className="row wrap" style={{ gap: "10px 28px", alignItems: "flex-start", padding: "6px 8px" }}>
       {bigColumns(tile).map(({ c, k }) => (
         <div key={c.name}>
-          {bigColumns(tile).length > 1 && <div className="mut sm">{c.name}</div>}
+          {bigColumns(tile).length > 1 && <div className="mut sm">{namer(tile.chart, tile.result!.columns)(c.name)}</div>}
           <BigValue tile={tile} c={c} k={k} big />
         </div>
       ))}
@@ -773,16 +774,16 @@ function BigNumbers({ tile }: { tile: Tile }) {
 }
 
 /** Плитка-таблица: первые строки целиком, без прокрутки, остальное счётчиком. */
-function TilePreview({ tile, max }: { tile: Tile; max: number }) {
-  const cols = tile.result!.columns, lang = getLang();
+export function TilePreview({ tile, max }: { tile: Tile; max: number }) {
+  const cols = tile.result!.columns, lang = getLang(), label = namer(tile.chart, cols);
   const rows = tile.preview.slice(0, max), rest = tile.result!.rows - rows.length;
   return (
     <div>
       <table style={{ fontSize: 13 }}>
-        <thead><tr>{cols.map((c) => <th key={c.name} className={isNumericType(c.type) ? "r" : ""}>{c.name}</th>)}</tr></thead>
+        <thead><tr>{cols.map((c) => <th key={c.name} className={isNumericType(c.type) ? "r" : ""} title={label(c.name) === c.name ? undefined : c.name}>{label(c.name)}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => (
           <tr key={i}>{cols.map((c, k) => isNumericType(c.type) && r[k] != null
-            ? <td key={k} className="r" style={{ padding: "3px 8px" }}><button className={`n ${tile.state}`} onClick={() => openPassport({ ref: tile.result!.ref, column: c.name, row: i })}>{formatCell(r[k]!, c.type, lang)}<Dot state={tile.stale && tile.state !== "blocked" ? "stale" : tile.state} /></button></td>
+            ? <td key={k} className="r" style={{ padding: "3px 8px" }}><button className={`n ${tile.state}`} title={formatCell(r[k]!, c.type, lang)} onClick={() => openPassport({ ref: tile.result!.ref, column: c.name, row: i })}>{tidyCell(r[k]!, c.type, lang)}<Dot state={tile.stale && tile.state !== "blocked" ? "stale" : tile.state} /></button></td>
             : <td key={k} style={{ padding: "3px 8px" }}>{formatCell(r[k] ?? null, c.type, lang)}</td>)}</tr>))}</tbody>
       </table>
       {rest > 0 && <p className="mut sm" style={{ padding: "2px 8px" }}>{t("dash.more", { n: rest })}</p>}

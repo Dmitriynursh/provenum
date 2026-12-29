@@ -311,7 +311,10 @@ def test_a_model_without_a_price_says_so_before_any_spending(tmp_path):
     svc, proj, a = start_project(tmp_path)
     stub = Stub("openai_compat", [])
     try:
-        svc.op("model.configure", {"provider": "openai_compat", "model": "model-without-price", "baseUrl": stub.url, "turnLimit": "0.5", "monthLimit": "20", "key": KEY})
+        svc.op("model.configure", {"provider": "openai_compat", "model": "local-model", "baseUrl": stub.url, "turnLimit": "0.5", "monthLimit": "20"})
+        assert svc.call("model.status")["missing"] == []  # модель на этом компьютере: платить некому, цену не спрашиваем
+        # адрес из набора для документации: такого сервера нет, и обращаться к нему программа не должна
+        svc.op("model.configure", {"provider": "openai_compat", "model": "model-without-price", "baseUrl": "http://192.0.2.1/v1", "turnLimit": "0.5", "monthLimit": "20", "key": KEY})
         assert "price" in svc.call("model.status")["missing"]
         with pytest.raises(RpcFailure) as e:
             ask(svc, proj, a)

@@ -70,7 +70,7 @@ function NumField({ value, onValue, problem, empty, label, id, placeholder }: { 
 
 const setLook = (c: Chart, patch: Partial<Look>): Chart => {
   const look: Look = { ...c.look, ...patch };
-  for (const k of Object.keys(look) as (keyof Look)[]) if (look[k] === undefined || look[k] === "" || (k === "colors" && Object.keys(look.colors ?? {}).length === 0)) delete look[k];
+  for (const k of Object.keys(look) as (keyof Look)[]) if (look[k] === undefined || look[k] === "" || ((k === "colors" || k === "names") && Object.keys(look[k] ?? {}).length === 0)) delete look[k];
   const next: Chart = { ...c, look };
   if (isPlainLook(look) && look.horizontal !== false) delete next.look; // «не горизонтально» — это выбор: без вида одиночные столбцы ложатся набок
   return next;
@@ -99,6 +99,7 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
   const av = availability(chart, columns);
   const look = chart.look ?? {};
   const names = columns.map((c) => c.name);
+  const nameCols = chart.type === "table" ? names.slice(0, 40) : [...new Set([...chart.y, ...(chart.lines ?? [])])].filter((n) => names.includes(n));
   const numeric = columns.filter((c) => isNumericType(c.type)).map((c) => c.name);
   const hist = useRef<Chart[]>([]);
   const [, bump] = useState(0);
@@ -194,6 +195,16 @@ export function ChartPanel({ heading, chart, columns, seriesValues, scope, canRe
       </Group>}
 
       {part !== "data" && (<>
+      {nameCols.length > 0 && (
+        <Group title={t("ed.names")} open={false}>
+          {nameCols.map((n, i) => (
+            <Row key={n} label={n} id={id(`nm${i}`)}><input id={id(`nm${i}`)} className="inp" maxLength={80} placeholder={n} value={look.names?.[n] ?? ""} onChange={(e) => {
+              const { [n]: _old, ...rest } = cur.current.look?.names ?? {};
+              apply(setLook(cur.current, { names: e.target.value ? { ...rest, [n]: e.target.value } : rest }));
+            }} /></Row>
+          ))}
+        </Group>
+      )}
       {type !== "number" && type !== "table" && type !== "pivot" && (
         <Group title={t("ed.g.look")}>
           <Row label={t("ed.horizontal")} why={av.horizontal.ok ? undefined : why(av.horizontal)}>

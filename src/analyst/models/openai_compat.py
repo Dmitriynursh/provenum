@@ -17,12 +17,14 @@ from analyst.contracts import ModelReply, ToolCall, ToolSpec
 from analyst.models.base import ModelConfigError, ModelError, ModelProtocolError
 from analyst.models.keys import Secret, get_key
 from analyst.models.pricing import PriceTable
+from analyst.models.stream import ChatCollector
 from analyst.models.wire import HttpGateway, usage_with_money
 
 _FINISH = {"stop": "end_turn", "length": "max_tokens", "tool_calls": "tool_use"}
 
 
-def convert_messages(system: str, messages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+def convert_messages(system: str, messages: Sequence[Mapping[str, Any]], *, echo_reasoning: bool = False) -> list[dict[str, Any]]:
+    """`echo_reasoning` — вернуть модели её рассуждения (`reasoning_content`): DeepSeek без них отвечает отказом 400 на втором шаге с инструментами."""
     out: list[dict[str, Any]] = [{"role": "system", "content": system}]
     for msg in messages:
         role = msg["role"]
@@ -45,6 +47,10 @@ def convert_messages(system: str, messages: Sequence[Mapping[str, Any]]) -> list
                     item["content"] = None
             elif not item["content"]:
                 item["content"] = "[пустой ответ]"
+            if echo_reasoning:
+                for block in msg.get("raw") or ():
+                    if block.get("type") == "reasoning" and block.get("field") == "reasoning_content":
+                        item["reasoning_content"] = block["text"]
             out.append(item)
         elif role == "tool":
             out.append({"role": "tool", "tool_call_id": msg["tool_call_id"], "content": msg["content"]})
@@ -71,6 +77,8 @@ class OpenAICompatGateway(HttpGateway):
         max_tokens_field: str = "max_tokens",
         timeout: float = 600.0,
         client: httpx.AsyncClient | None = None,
+        stream: bool = False,
+        echo_reasoning: bool = False,
     ) -> None:
         if not base_url:
             raise ModelConfigError("не задан адрес сервера (base_url)")
@@ -78,9 +86,20 @@ class OpenAICompatGateway(HttpGateway):
             name = key_name
             key = lambda: get_key(name)  # noqa: E731
         price = (prices or PriceTable.load()).price_for(self.provider, model)
-        super().__init__(model=model, price=price, base_url=base_url, key=key, timeout=timeout, client=client)
+        super().__init__(model=model, price=price, base_url=base_url, key=key, timeout=timeout, client=client, stream=stream)
+        self._echo_reasoning = echo_reasoning
         self._max_tokens = max_tokens
         self._max_tokens_field = max_tokens_field  # у новых серверов OpenAI — max_completion_tokens
+
+    def _collector(self) -> ChatCollector:
+        return ChatCollector()
+
+    def _stream_fields(self) -> dict[str, Any]:
+        return {"stream": True, "stream_options": {"include_usage": True}}
+
+    def _usage_missing(self, data: Mapping[str, Any]) -> bool:
+        usage = data.get("usage")
+        return not isinstance(usage, Mapping) or "prompt_tokens" not in usage or "completion_tokens" not in usage
 
     def _url(self) -> str:
         return f"{self._base_url}/chat/completions"
@@ -95,7 +114,7 @@ class OpenAICompatGateway(HttpGateway):
         payload: dict[str, Any] = {
             "model": self.model,
             self._max_tokens_field: self._max_tokens,
-            "messages": convert_messages(system, messages),
+            "messages": convert_messages(system, messages, echo_reasoning=self._echo_reasoning),
         }
         if tools:
             payload["tools"] = [
@@ -103,11 +122,6 @@ class OpenAICompatGateway(HttpGateway):
                 for t in tools
             ]
         return payload
-
-    def _error_text(self, data: Any) -> str:
-        if isinstance(data, dict) and isinstance(data.get("error"), dict):
-            return str(data["error"].get("message", ""))
-        return ""
 
     def _parse(self, data: Mapping[str, Any]) -> ModelReply:
         choice = data["choices"][0]
@@ -137,8 +151,8 @@ class OpenAICompatGateway(HttpGateway):
         stop = _FINISH.get(finish, finish)
         if broken:  # вызов с обрезанными или битыми аргументами выполнять нельзя
             stop = "max_tokens"
-        # Рассуждения сервера (vLLM: поле reasoning, раньше reasoning_content) пишутся в журнал, но обратно не
-        # отправляются: документация vLLM этого не требует, а разбирает вызовы только из content.
+        # Рассуждения сервера (vLLM: поле reasoning, раньше reasoning_content) пишутся в журнал. Обратно они уходят только
+        # тому, кто этого требует (`echo_reasoning`): документация vLLM не требует, а разбирает вызовы только из content.
         raw: tuple[dict[str, Any], ...] = ()
         for field in ("reasoning", "reasoning_content"):
             if message.get(field):

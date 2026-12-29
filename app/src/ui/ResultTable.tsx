@@ -3,7 +3,7 @@ import { resultPage } from "../api/pages";
 import { toRpcError } from "../api/client";
 import type { Cell, ResultInfo, RpcError } from "../api/types";
 import { getLang, t, tp } from "../i18n";
-import { formatCell, formatDateValue, formatDecimalString, isNumericType, sumDecimals } from "../lib/format";
+import { formatCell, formatDateValue, formatDecimalString, tidyCell, isNumericType, sumDecimals } from "../lib/format";
 import { PAGE_SIZE, ROW_H, contentHeight, pagesFor, toTsv, visibleRange } from "../lib/table";
 import { openPassport, toast } from "../store/actions";
 import { fmtValue, Dot, ErrorBox, Icon } from "./kit";
@@ -11,7 +11,7 @@ import { fmtValue, Dot, ErrorBox, Icon } from "./kit";
 /** Копирование таблицы из меню «…» шага: каждая открытая таблица записывает сюда свою функцию. */
 export const copyTable = new Map<string, () => void>();
 
-export function ResultTable({ result, project, onRerun, height = 420, state }: { result: ResultInfo; project: string; onRerun?: () => void; height?: number; state?: "clean" | "warning" | "blocked" | "not_checked" | "accepted" | "stale" }) {
+export function ResultTable({ result, project, onRerun, height = 420, state, label = (n) => n }: { label?: (name: string) => string; result: ResultInfo; project: string; onRerun?: () => void; height?: number; state?: "clean" | "warning" | "blocked" | "not_checked" | "accepted" | "stale" }) {
   const lang = getLang();
   const [sort, setSort] = useState<{ column: string; desc: boolean } | null>(null);
   const [filter, setFilter] = useState("");
@@ -76,7 +76,7 @@ export function ResultTable({ result, project, onRerun, height = 420, state }: {
   }, [first, last, fetchPage, total]);
 
   // шаг дат только из dateStep колонки; нет поля — полная дата. При копировании всегда исходное (ISO) значение
-  const cellText = (v: Cell, k: number) => ((cols[k]!.type === "date" || cols[k]!.type === "datetime") && typeof v === "string" ? formatDateValue(v, cols[k]!.type, cols[k]!.dateStep, lang) : formatCell(v, cols[k]!.type, lang));
+  const cellText = (v: Cell, k: number) => ((cols[k]!.type === "date" || cols[k]!.type === "datetime") && typeof v === "string" ? formatDateValue(v, cols[k]!.type, cols[k]!.dateStep, lang) : tidyCell(v, cols[k]!.type, lang));
   const copyText = (v: Cell, k: number) => ((cols[k]!.type === "date" || cols[k]!.type === "datetime") && v != null ? String(v) : formatCell(v, cols[k]!.type, lang));
   const rowAt = (i: number): Cell[] | undefined => pages.current.get(Math.floor(i / PAGE_SIZE))?.rows[i % PAGE_SIZE];
   const sourceRow = (i: number): number => pages.current.get(Math.floor(i / PAGE_SIZE))?.index[i % PAGE_SIZE] ?? i;
@@ -121,7 +121,7 @@ export function ResultTable({ result, project, onRerun, height = 420, state }: {
           return (
             <span key={k} role="cell" className={num ? "r num" : ""} title={num && v != null ? fmtValue(v, c.unit).full : text}>
               {num && v != null ? (
-                <button className={`n ${state ?? "clean"}`} style={{ fontWeight: 500 }} title={t("passport.open")}
+                <button className={`n ${state ?? "clean"}`} style={{ fontWeight: 500 }} title={text === formatCell(v, c.type, lang) ? t("passport.open") : `${fmtValue(v, c.unit).full} · ${t("passport.open")}`}
                   onClick={(e) => { e.stopPropagation(); openPassport({ ref: result.ref, column: c.name, row: sourceRow(i) }); }}>{text}<Dot state={state ?? "clean"} /></button>
               ) : text}
             </span>
@@ -161,7 +161,7 @@ export function ResultTable({ result, project, onRerun, height = 420, state }: {
         <div className="hd" role="row" aria-rowindex={1} style={grid}>
           {cols.map((c) => (
             <button key={c.name} role="columnheader" className={isNumericType(c.type) ? "r" : ""} aria-sort={sort?.column === c.name ? (sort.desc ? "descending" : "ascending") : "none"} onClick={() => sortBy(c.name)} title={t("table.sort")}>
-              {c.hidden && <span title={t("table.hidden")} aria-label={t("table.hidden")} role="img" style={{ display: "inline-flex" }}><Icon n="eyeoff" /></span>}<span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{c.name}{c.unit && c.unit !== "%" ? `, ${c.unit}` : c.unit === "%" ? ", %" : ""}</span>
+              {c.hidden && <span title={t("table.hidden")} aria-label={t("table.hidden")} role="img" style={{ display: "inline-flex" }}><Icon n="eyeoff" /></span>}<span style={{ overflow: "hidden", textOverflow: "ellipsis" }} title={label(c.name) === c.name ? undefined : c.name}>{label(c.name)}{c.unit && c.unit !== "%" ? `, ${c.unit}` : c.unit === "%" ? ", %" : ""}</span>
               {sort?.column === c.name && <Icon n={sort.desc ? "sortd" : "sorta"} />}
             </button>
           ))}

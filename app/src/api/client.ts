@@ -13,7 +13,9 @@ export interface Transport {
   pickSave(name: string, extension: string): Promise<string | null>;
   /** Показать папку в проводнике (команда оболочки reveal_path); у других способов связи её нет. */
   reveal?(path: string): Promise<void>;
-  onFileDrop?(cb: (paths: string[]) => void): () => void;
+  onFileDrop?(cb: (paths: string[]) => void, over?: (on: boolean) => void): () => void;
+  /** Уведомление Windows; оболочка покажет его, только если окно не на виду. */
+  notify?(title: string, body: string): Promise<void>;
   /** Человек закрывает программу: ask решает, можно ли. Оболочка ждёт ответа. */
   onCloseRequest?(ask: () => Promise<boolean>): () => void;
   closeNow?(): Promise<void>;
@@ -35,7 +37,7 @@ export const MUTATING: ReadonlySet<string> = new Set([
   "source.connect", "source.password", "source.update", "source.remove", "file.import", "file.replace",
   "knowledge.scan", "knowledge.prepare", "knowledge.answer", "knowledge.unanswer", "knowledge.resolve", "knowledge.note", "knowledge.noteDelete",
   "analysis.create", "analysis.update", "analysis.copy", "analysis.delete", "step.save", "step.move", "step.delete", "step.run",
-  "edit.undo", "edit.redo", "check.accept", "model.configure", "model.forget",
+  "edit.undo", "edit.redo", "check.accept", "model.configure", "model.forget", "model.save", "model.use", "model.remove", "model.limits", "mcp.save", "mcp.remove", "mcp.tools",
   "agent.start", "agent.steer", "agent.plan", "agent.stop", "agent.answer", "agent.decide", "agent.undo", "edit.accept", "edit.reject",
   "dashboard.create", "dashboard.save", "dashboard.tile", "dashboard.refresh", "dashboard.copy", "dashboard.delete", "export.create",
   "dashboard.options", "dashboard.build", "diag.save",
@@ -128,8 +130,12 @@ export async function pickSave(name: string, extension: string): Promise<string 
   return transport!.pickSave(name, extension);
 }
 
-export function onFileDrop(cb: (paths: string[]) => void): () => void {
-  return transport?.onFileDrop?.(cb) ?? (() => {});
+export function notify(title: string, body: string): void {
+  void transport?.notify?.(title, body).catch(() => { /* уведомления выключены в Windows: ответ всё равно виден в окне */ });
+}
+
+export function onFileDrop(cb: (paths: string[]) => void, over?: (on: boolean) => void): () => void {
+  return transport?.onFileDrop?.(cb, over) ?? (() => {});
 }
 
 /** Оболочка сначала спрашивает окно, можно ли закрыть программу. */

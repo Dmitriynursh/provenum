@@ -12,7 +12,7 @@ vi.mock("../api/client", () => {
   return {
     CoreError, initClient: async () => ({ name: "test" }), onEvent: () => () => {}, restartCore: async () => {},
     toRpcError: (e: unknown) => e as never,
-    call: async (method: string) => (method === "app.info" ? { settings: { language: "ru", theme: "light" }, projects: [], model: modelStatus } : {}),
+    call: async (method: string) => (method === "app.info" ? { settings: { language: "ru", theme: "light" }, projects: [], model: modelStatus } : method === "model.save" ? modelStatus : {}),
   };
 });
 
@@ -88,13 +88,15 @@ describe("открытая правка называется при закрыт
     const { SettingsScreen } = await import("../screens/Settings");
     render(<SettingsScreen />);
     expect(dirtyLabels()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /^Anthropic/ }));
     const secret = "sk-ant-ОЧЕНЬ-СЕКРЕТНО-12345";
     fireEvent.change(document.getElementById("m-key")!, { target: { value: secret } });
     const left = await labels();
     expect(left).toEqual(["настройки модели"]);
     expect(JSON.stringify([...left, ...dirtyLabels()])).not.toContain(secret);
+    fireEvent.change(document.getElementById("m-name")!, { target: { value: "claude" } });
     fireEvent.submit(document.getElementById("m-key")!.closest("form")!);
-    await waitFor(() => expect((document.getElementById("m-key") as HTMLInputElement).value).toBe(""));
+    await waitFor(() => expect(document.getElementById("m-key")).toBeNull()); // сохранено: форма закрылась
     await waitFor(() => expect(dirtyLabels()).toEqual([]));
   });
 

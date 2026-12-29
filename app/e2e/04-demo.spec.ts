@@ -16,7 +16,7 @@ test("4. учебный проект: числа в анализе и на да�
   await expect(page.getByRole("heading", { name: "Что посчитать?" })).toBeVisible({ timeout: 120_000 });
 
   // файлы и анализ грузятся заданием: ждём, как человек, пока уйдёт «Подождите…» и в списке появится анализ
-  await expect(page.getByRole("navigation").getByRole("button", { name: "Прокат: первый анализ", exact: true })).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator("#side").getByRole("button", { name: "Прокат: первый анализ", exact: true })).toBeVisible({ timeout: 180_000 });
   await expect(page.getByText("Подождите…")).toHaveCount(0);
 
   // независимый расчёт по файлам проекта; пути берём из последнего ответа службы о проекте
@@ -35,7 +35,7 @@ test("4. учебный проект: числа в анализе и на да�
   for (const r of rows) byStation[names[r.station_code!]!] = (byStation[names[r.station_code!]!] ?? 0) + amount(r);
 
   // анализ: числа уже посчитаны
-  await page.getByRole("navigation").getByRole("button", { name: "Прокат: первый анализ", exact: true }).click();
+  await page.locator("#side").getByRole("button", { name: "Прокат: первый анализ", exact: true }).click();
   const total = page.getByRole("region", { name: "Всего за период" }).getByRole("row").nth(1);
   await expect.poll(async () => normalizeNumber(await total.getByRole("cell").nth(0).innerText())).toBe(String(all.rides));
   await expect.poll(async () => normalizeNumber(await total.getByRole("cell").nth(1).innerText())).toBe(String(all.revenue));
@@ -44,7 +44,7 @@ test("4. учебный проект: числа в анализе и на да�
   expect(all.rides - dedup.rides, "в файле есть повторы, ради них учебный анализ").toBeGreaterThan(0);
 
   // дашборд: те же числа и выручка по станциям
-  await page.getByRole("navigation").getByRole("button", { name: "Прокат за период", exact: true }).click();
+  await page.locator("#side").getByRole("button", { name: "Прокат за период", exact: true }).click();
   // одна строка из двух чисел показана крупно: каждое число — кнопка паспорта, подпись над ним
   const tile = page.locator(".tile.kpi"); // главные числа: каждое в своей плитке
   const big = async () => (await tile.allInnerTexts()).join("\n").split("\n").map((x) => normalizeNumber(x).toLowerCase()).filter(Boolean);

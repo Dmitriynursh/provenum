@@ -19,7 +19,7 @@ test("18. плитка собирается на дашборде, страни�
   await page.getByRole("radio", { name: "Исключить такие строки" }).check();
   await page.getByRole("button", { name: "Добавить файл" }).click();
   await afterAddFile(app, "Сборка");
-  const nav = page.getByRole("navigation");
+  const nav = page.locator("#side");
   await nav.getByRole("button", { name: "Новый дашборд" }).click();
   await page.getByLabel("Название", { exact: true }).fill("Продажи");
   await page.getByRole("button", { name: "Создать", exact: true }).click();

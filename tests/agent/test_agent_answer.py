@@ -11,6 +11,7 @@ import pytest
 from agent_stubs import GROUPED, PLAIN, StubChecker, StubExecutor, call, final, reply
 
 from analyst.agent.answer import AllowedNumbers, find_foreign_numbers, parse_final
+from analyst.agent.policy import SendLevel
 from analyst.agent.journal import read_journal
 from analyst.contracts import CheckState, TurnLimits, TurnStatus
 
@@ -269,13 +270,18 @@ def test_truncated_result_cannot_be_a_total(rig):
     assert '"shape":"rows"' in sent and "Альфа" not in sent  # обрезанное не считается итогами
 
 
-def test_warnings_are_returned_twice_then_released(rig):
+def test_a_warning_is_added_by_the_program_and_returns_the_answer_only_without_assumptions(rig):
     checker = StubChecker({GROUPED: {"Ч-07": (CheckState.WARNING, "главная дата — предположение")}})
-    text = ans("Итого {{n1}}.", TOTAL, assumptions=["дата заказа"])
-    r = rig([reply(call("query_run", sql=GROUPED)), final(text), final(text), final(text)], checker=checker)
+    named, silent = ans("Итого {{n1}}.", TOTAL, assumptions=["дата заказа"]), ans("Итого {{n1}}.", TOTAL)
+    r = rig([reply(call("query_run", sql=GROUPED)), final(named), final(named)], checker=checker)
+    result = r.ask()
+    assert result.status is TurnStatus.ANSWERED and remarks(result) == []  # возврата нет, а предупреждение человек видит
+    assert result.answer.assumptions == ("дата заказа", "Ч-07: главная дата — предположение")
+    r = rig([reply(call("query_run", sql=GROUPED)), final(silent), final(silent), final(silent)], checker=checker)
     result = r.ask()
     assert result.status is TurnStatus.ANSWERED
-    assert len(remarks(result)) == 2 and "Ч-07" in remarks(result)[0]
+    assert len(remarks(result)) == 1 and "Ч-07" in remarks(result)[0]
+    assert result.answer.assumptions == ("Ч-07: главная дата — предположение",)
     assert result.answer.values[0].passport.state is CheckState.WARNING  # предупреждение остаётся в паспорте
 
 
@@ -305,3 +311,53 @@ def test_agent_never_gets_a_number_through_result_text(rig):
     r = rig([reply(call("query_run", sql=GROUPED)), final(ans("Итого 1200.50", {})), final(ans("Итого {{n1}}.", TOTAL))])
     result = r.ask()
     assert "1200.50" in remarks(result)[0]
+
+
+@pytest.mark.parametrize("text", ["Предупреждение Ч-09 снял запросом.", "Warning C-09 is about the balance.", "Дашборд собран за два шага.", "Данные на трёх плитках.", "Built in three steps."])
+def test_the_make_up_of_an_answer_is_not_a_number_about_data(text):
+    assert not find_foreign_numbers(text, AllowedNumbers())
+
+
+@pytest.mark.parametrize("text", ["Три линии простаивали.", "В таблице 25 колонок.", "Пять запросов клиентов.", "Рост 9% за два года.", "Ч-095 тонн."])
+def test_a_number_about_data_is_still_caught(text):
+    assert find_foreign_numbers(text, AllowedNumbers()), text
+
+
+def test_words_that_point_back_and_the_percent_factor_are_not_numbers_about_data():
+    empty = AllowedNumbers()
+    for text in ("оно совпадает с этими двумя числами", "равно этим двум", "сумма факта / сумма плана × 100", "делённая на план и умноженная на сто",
+                 "it equals these two values", "fact divided by plan, multiplied by 100"):
+        assert find_foreign_numbers(text, empty) == [], text
+    for text in ("два цеха стояли", "выросло в два раза", "план выполнен на 100 %", "умноженная на 1000", "просрочен один платёж", "продано 100 штук"):
+        assert find_foreign_numbers(text, empty), text
+
+
+def test_covering_leaves_the_words_and_the_references():
+    from analyst.agent.answer import cover_numbers
+
+    text, n = cover_numbers("Сошлось: {{a1}} т за 30 дней, в одну группу попали все.", AllowedNumbers(), "[?]")
+    assert text == "Сошлось: {{a1}} т за [?] дней, в [?] группу попали все." and n == 2
+    assert cover_numbers("Итог {{a1}} т", AllowedNumbers(), "[?]") == ("Итог {{a1}} т", 0)
+
+
+def test_a_phrase_before_the_answer_is_dropped_and_the_answer_is_still_checked():
+    body = '{"blocks":[{"text":"Итог {{n}}","refs":{"n":{"result":"r-0001","column":"c"}}}],"assumptions":[],"not_done":[]}'
+    for text in ("Даю итоговый ответ.\n\n" + body, "Готово:\n```json\n" + body + "\n```"):
+        got = parse_final(text)
+        assert got == parse_final(body), text
+    for text in (body + " и ещё 25", body + body, "Ответ {не json}", 'Смотри {"blocks": [оборвано'):
+        assert type(parse_final(text)).__name__ == "ParseFailure", text
+
+
+def test_a_result_number_is_a_name():
+    assert find_foreign_numbers("Предупреждение у r-0170 и r-0173.", AllowedNumbers()) == []
+    assert find_foreign_numbers("потеря r-0170 и ещё 173", AllowedNumbers()) == ["173"]
+
+
+def test_a_warning_added_by_the_program_is_masked_for_the_model_and_full_for_the_person(rig):
+    checker = StubChecker({GROUPED: {"Ч-07": (CheckState.WARNING, "90 из 2490 строк записаны дважды")}})
+    r = rig([reply(call("query_run", sql=GROUPED)), final(ans("Итого {{n1}}.", TOTAL, assumptions=["дата заказа"]))], checker=checker)
+    result = r.ask(level=SendLevel.SCHEMA)
+    sent = next(x["content"] for x in read_journal(result.journal) if x["kind"] == "tool.result")
+    assert "2490" not in sent
+    assert result.answer.assumptions[-1] == "Ч-07: 90 из 2490 строк записаны дважды"

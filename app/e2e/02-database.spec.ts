@@ -70,7 +70,7 @@ test("2. база: подключение → блок по валютам → �
   await page.getByRole("button", { name: "На дашборд" }).click();
   await page.getByRole("button", { name: "Создать", exact: true }).click(); // дашбордов ещё нет: сразу предлагается новый с названием «Дашборд»
   await expect(page.getByText(/Плитка добавлена на дашборд/)).toBeVisible();
-  await page.getByRole("navigation").getByRole("button", { name: "Дашборд", exact: true }).click();
+  await page.locator("#side").getByRole("button", { name: "Дашборд", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Дашборд", level: 1 })).toBeVisible();
   const tile = page.getByRole("region", { name: "Новый запрос" });
   await addToDash(page, "Добавить период");
@@ -91,14 +91,14 @@ test("2. база: подключение → блок по валютам → �
   await check("2025-01-01", "2025-07-01", tile.getByRole("table"));
 
   // смена часового пояса в настройках проекта → «устарело»
-  await page.getByRole("navigation").getByRole("button", { name: "Настройки" }).click();
+  await page.locator("#side").getByRole("button", { name: "Настройки" }).click();
   await page.getByRole("button", { name: /^Часовой пояс:/ }).click();
   await page.getByRole("searchbox", { name: "Найти пояс по названию или смещению" }).fill("Pacific/Auckland");
   await page.getByRole("option", { name: /Pacific\/Auckland/ }).first().click();
   await page.getByRole("button", { name: "Сменить часовой пояс" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Сменить", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Позже" }).click();
-  await page.getByRole("navigation").getByRole("button", { name: "Дашборд", exact: true }).click();
+  await page.locator("#side").getByRole("button", { name: "Дашборд", exact: true }).click();
   await expect(page.getByText("Устарело").first()).toBeVisible();
 
   // пересчёт: «устарело» уходит, числа те же (колонка с датой без времени, пояс на неё не влияет)
@@ -107,7 +107,7 @@ test("2. база: подключение → блок по валютам → �
   await check("2025-01-01", "2025-07-01", tile.getByRole("table"));
 
   // первый запрос изучил свои таблицы: у изучения есть вопросы к человеку, в том числе про валюты
-  await page.getByRole("navigation").getByRole("button", { name: "Начало" }).click();
+  await page.locator("#side").getByRole("button", { name: "Начало" }).click();
   await expect(page.getByRole("heading", { name: "Ждёт вашего решения" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("button", { name: /лежат в 3 валютах.*Как считать итог/ })).toBeVisible();
 });

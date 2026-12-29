@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Bins, Cell, Chart, ResultColumn, Waterfall } from "../api/types";
 import { buildOption } from "./chartOption";
-import { buildView, arrangeRows, roundEdges, type ViewCtx } from "./chartKinds";
+import { buildView, arrangeRows, pieFolds, roundEdges, type ViewCtx } from "./chartKinds";
 import { LIGHT } from "./exportChart";
 import { switchType } from "./panelRules";
 
@@ -26,6 +26,18 @@ describe("buildView", () => {
     expect(a.order).toEqual([1, 3, -1]);
     const v = buildView(ch, cols, rows, LIGHT, "ru", ctx);
     expect(v.other).toEqual({ value: "160.5", count: 3 });
+  });
+  it("круг из многих долей: семь самых больших и «Прочее (n)», сумма та же; свои настройки не трогаем", () => {
+    const many: Cell[][] = Array.from({ length: 12 }, (_, i) => [`г${i}`, String(i + 0.5), 1]);
+    const ch: Chart = { type: "pie", x: "филиал", y: ["выручка"] };
+    const a = arrangeRows(ch, cols, many, { otherLabel: "Прочее" });
+    expect(a.rows.map((r) => r[0])).toEqual(["г11", "г10", "г9", "г8", "г7", "г6", "г5", "Прочее (5)"]);
+    expect(a.rows.reduce((s, r) => s + Number(r[1]), 0)).toBeCloseTo(many.reduce((s, r) => s + Number(r[1]), 0));
+    expect(a.order.at(-1)).toBe(-1);
+    expect(arrangeRows(ch, cols, many.slice(0, 8)).rows).toHaveLength(8);
+    expect(pieFolds({ ...ch, limit: 3 }, cols, many)).toBe(false);
+    expect(pieFolds(ch, cols, many, "loaded")).toBe(false);
+    expect(pieFolds(ch, cols, [...many, ["минус", "-1", 1]])).toBe(false);
   });
   it("«Прочее» не складывает не складываемое: остальное не показано, пометка", () => {
     const cs = cols.map((x) => ({ ...x, additive: false }));

@@ -1,0 +1,38 @@
+[
+ {
+  "text": "First I will add up all rentals.",
+  "calls": [
+   {
+    "id": "g1",
+    "name": "query_run",
+    "arguments": {
+     "sql": "SELECT sum(amount) AS amount FROM rentals"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Rentals brought in {{n1}} in total.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"amount\", \"key\": {}}}}], \"assumptions\": [\"Repeated rows in rentals are counted: until the question about them is answered, the total is too high.\"], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Rentals brought in {{n1}} in total.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"amount\", \"key\": {}}}}], \"assumptions\": [\"Repeated rows in rentals are counted: until the question about them is answered, the total is too high.\"], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "text": "Now the most expensive rental.",
+  "calls": [
+   {
+    "id": "g2",
+    "name": "query_run",
+    "arguments": {
+     "sql": "SELECT max(amount) AS amount FROM rentals"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"The most expensive rental cost {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"amount\", \"key\": {}}}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ }
+]

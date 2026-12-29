@@ -77,11 +77,11 @@ describe("даты на оси и в легенде", () => {
     const e = buildOption({ type: "line", x: "месяц", y: ["сумма"] }, withStep("month"), monthly, col, "en") as unknown as { xAxis: { data: string[] } };
     expect(e.xAxis.data).toEqual(["Jan 2025", "Feb 2025", "Mar 2025"]);
   });
-  it("без dateStep даже первые числа показываются полной датой", () => {
+  it("без dateStep месяцы подряд подписаны месяцем: первые числа говорят то же самое", () => {
     const o = buildOption({ type: "line", x: "месяц", y: ["сумма"] }, withStep(), monthly, col, "ru") as unknown as { xAxis: { data: string[] } };
-    expect(o.xAxis.data).toEqual(["01.01.2025", "01.02.2025", "01.03.2025"]);
+    expect(o.xAxis.data).toEqual(["янв 2025", "фев 2025", "мар 2025"]);
     const e = buildOption({ type: "line", x: "месяц", y: ["сумма"] }, withStep(), monthly, col, "en") as unknown as { xAxis: { data: string[] } };
-    expect(e.xAxis.data).toEqual(["1 Jan 2025", "1 Feb 2025", "1 Mar 2025"]);
+    expect(e.xAxis.data).toEqual(["Jan 2025", "Feb 2025", "Mar 2025"]);
   });
   it("первая страница из первых чисел, дальше обычные дни: день не теряется", () => {
     const rows = [["2025-01-01", "1", "a"], ["2025-02-01", "2", "a"], ["2025-01-17", "3", "a"]];

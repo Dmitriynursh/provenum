@@ -181,6 +181,22 @@ def test_an_incomplete_table_is_shown_on_the_result_and_can_be_repeated_by_hand(
     assert "learning" not in {f["id"] for f in steps(svc, root, aid)["Клиенты"]["findings"]}
 
 
+def test_a_table_left_incomplete_by_missing_rights_is_learned_again_by_itself(env):
+    """Права выдали позже: повторная попытка при первом обращении, а не вечное «изучена не полностью»."""
+    svc, _, root, _, aid = env
+    sid = add(svc, root, aid, "Клиенты", "SELECT count(*) AS n FROM public.clients")
+    run_step(svc, root, aid, sid)
+    svc.close()
+    path = Path(root) / ".local" / "learned.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["tables"]["public.clients"].update(state="partial", skipped=[{"step": "профиль", "code": "permission"}])
+    path.write_text(json.dumps(data), encoding="utf-8")
+    svc.start()
+    run_step(svc, root, aid, sid)
+    assert learned(svc, root)["public.clients"] == "yes"
+    assert "learning" not in {f["id"] for f in steps(svc, root, aid)["Клиенты"]["findings"]}
+
+
 def test_without_names_only_learned_tables_are_read_again(env):
     svc, run, root, src, aid = env
     before = reads(run)

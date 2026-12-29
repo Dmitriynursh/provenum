@@ -27,6 +27,7 @@ export const ru040 = {
   "ed.horizontal": "Направление", "ed.horizontal.on": "Горизонтальные столбцы",
   "ed.legend": "Легенда", "ed.legend.auto": "Само", "ed.legend.bottom": "Снизу", "ed.legend.right": "Справа", "ed.legend.none": "Нет",
   "ed.labels": "Подписи значений", "ed.labels.none": "Нет", "ed.labels.last": "Последнее", "ed.labels.all": "Все", "ed.labels.allHint": "Не помещаются — показываем сколько поместится без наложений, об этом будет пометка.",
+  "ed.names": "Подписи колонок",
   "ed.xTitle": "Название оси X", "ed.yTitle": "Название оси Y", "ed.yMin": "Ось Y от", "ed.yMax": "Ось Y до", "ed.axis.auto": "само",
   "ed.hint.zero": "У столбцов, области и водопада ноль на оси обязателен.", "ed.hint.noZero": "Начало не с нуля допустимо, под графиком будет пометка.",
   "ed.colors": "Цвета", "ed.colors.hint": "Цвет закреплён за значением, а не за местом: отбор не перекрашивает остальные.", "ed.colors.more": "Ещё {n} значений: цвета назначаются сами.",

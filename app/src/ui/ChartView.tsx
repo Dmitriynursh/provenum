@@ -6,13 +6,14 @@ import { call, toRpcError } from "../api/client";
 import type { Bins, Cell, Chart, Comparison, ResultInfo, RpcError, State, Waterfall } from "../api/types";
 import { getLang, t } from "../i18n";
 import { isBars, makeLabeler, mixedUnits, resolveColumns, rowCap } from "../lib/chartOption";
-import { type View, buildView, categoryOf, needsAllRows, pointAt } from "../lib/chartKinds";
+import { type View, buildView, markRunning, categoryOf, needsAllRows, pointAt } from "../lib/chartKinds";
 import { type ChartTheme, currentStyle } from "../lib/style";
 import { useKinds } from "../lib/echartsUse";
 import { PALETTE, colorHex, formatLook, goalInfo, ruleFor } from "../lib/look";
 import { loadWorld } from "../lib/worldMap";
 import { openPassport } from "../store/actions";
-import { incompleteNote, incompleteSegments, type Span } from "../lib/incomplete";
+import { dayOf, incompleteNote, incompleteSegments, type Span } from "../lib/incomplete";
+import { named, namer } from "../lib/names";
 import { ErrorBox, Icon, Num, Skeleton, fmtValue, wordUnit } from "./kit";
 import { PivotView } from "./PivotView";
 import { ResultTable } from "./ResultTable";
@@ -114,7 +115,8 @@ function EChart({ chart, result, view, rows, state, height, point, theme }: { ch
   const r = resolveColumns(chart, result.columns);
   const pointOf = (p: unknown, ev?: MouseEvent): Point | null => {
     const q = p as { dataIndex?: number; name?: string; seriesName?: string };
-    const hit = pointAt(chart, result.columns, rows, q, lang);
+    const nm = named(chart, result.columns);
+    const hit = pointAt(nm.chart, nm.columns, rows, q, lang);
     const a = hit ? view.order[hit.row] : null;
     if (!hit || a == null) return null;
     const xv = rows[hit.row]?.[r.x] ?? null;
@@ -138,7 +140,7 @@ function EChart({ chart, result, view, rows, state, height, point, theme }: { ch
       if (pt && pointRef.current?.onMenu) { ev?.preventDefault(); pointRef.current.onMenu(pt); }
     });
   }, [view, result, rows, lang, theme, state, height, point?.picked?.value]); // eslint-disable-line react-hooks/exhaustive-deps
-  const name = result.columns[r.y[0] ?? 0]?.name ?? "";
+  const name = namer(chart, result.columns)(result.columns[r.y[0] ?? 0]?.name ?? "");
   return <div ref={el} className="echart" style={height ? { height } : undefined} role="img" aria-label={t("chart.aria", { type: t(`chart.${chart.type}` as never), name })} />;
 }
 
@@ -171,8 +173,18 @@ export function tightGrid(view: View, c: Chart): void {
   if (below) o.legend = { ...o.legend, bottom: 0, itemHeight: 8, itemWidth: 18, padding: [2, 4] };
 }
 
+/** Круг в узкой плитке: место делится между ним и подписями, чтобы они не накладывались. */
+export function fitPie(view: View, c: Chart, width: number, height: number): void {
+  const o = view.option as { legend?: Record<string, unknown>; series?: Record<string, unknown>[] } | null;
+  if (c.type !== "pie" || width >= 440 || o?.legend?.orient !== "vertical" || !o.series?.[0]) return;
+  const names = Math.max(60, Math.min(120, width * 0.36)), left = width - names - 48; // 48: значок подписи, отступы, стрелки листания
+  const r = Math.max(24, Math.min(left / 2 - 4, height * 0.42));
+  o.legend = { ...o.legend, itemWidth: 14, itemHeight: 10, textStyle: { ...(o.legend.textStyle as object), width: names } };
+  o.series[0] = { ...o.series[0], center: [r + 4, "50%"], radius: [Math.round(r * 0.56), Math.round(r)] };
+}
+
 /** Столбцы-отклонения, как в макете: каждый столбец открывает паспорт (в дашборде — отбирает). Компактный вид: название, полоса и значение в своих колонках. */
-function Bars({ chart, result, rows, order, state, compact, incomplete, point, theme }: { chart: Chart; result: ResultInfo; rows: Cell[][]; order: number[]; state: State | "stale"; compact?: boolean; incomplete?: boolean[]; point?: PointApi; theme: ChartTheme }) {
+function Bars({ chart, result, rows, order, state, compact, incomplete, running, point, theme }: { chart: Chart; result: ResultInfo; rows: Cell[][]; order: number[]; state: State | "stale"; compact?: boolean; incomplete?: boolean[]; running?: boolean[]; point?: PointApi; theme: ChartTheme }) {
   const r = resolveColumns(chart, result.columns);
   const yi = r.y[0] ?? 1;
   const col = result.columns[yi]!;
@@ -203,7 +215,7 @@ function Bars({ chart, result, rows, order, state, compact, incomplete, point, t
             aria-label={`${label}: ${v.full}${mark ? ", " + t(`ed.tone.${mark.tone}` as never) : ""}. ${point ? t("ed.pick.hint") : t("passport.open")}`}
             disabled={other && !point} onClick={(e) => { if (other) return; if (point) point.onPoint(pt(e)); else openPassport({ ref: result.ref, column: col.name, row: order[i] ?? i }); }}
             onContextMenu={(e) => { if (point?.onMenu && !other) { e.preventDefault(); point.onMenu(pt(e)); } }}>
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}{running?.[i] && <span className="mut sm"> · {t("incomplete.badge")}</span>}</span>
             <span className="trk">
               <i className={neg ? "neg" : ""} style={{ width: `${p}%`, left: `${neg ? z - p : z}%`, ...(colorKey ? { background: colorHex(colorKey, theme) } : {}), opacity: incomplete?.[i] ? 0.35 : dim ? 0.4 : undefined }} />
               {goal && Number.isFinite(g) && <u className="goal" style={{ left: `${L + ((g - mn) / sp) * W}%` }} title={`${goal.label || t("ed.goal.default")}: ${goal.value}`} />}
@@ -334,7 +346,7 @@ export function ChartView({ chart, result, project, state, rows, onRerun, height
   useEffect(() => { const f = () => setSys((x) => x + 1); addEventListener("provenum-style", f); return () => removeEventListener("provenum-style", f); }, []);
   void sys; // смена стиля перекрашивает открытый график
   const theme: ChartTheme = hero && currentStyle() === "signal" ? "hero" : currentStyle();
-  if (c.type === "table") return <ResultTable result={result} project={project} onRerun={onRerun} state={state} height={height} />;
+  if (c.type === "table") return <ResultTable result={result} project={project} onRerun={onRerun} state={state} height={height} label={namer(c, result.columns)} />;
   if (c.type === "pivot") return <PivotView chart={c} result={result} project={project} state={state} height={height} />;
   if (own.err) return <ErrorBox error={own.err} onRetry={own.retry} />;
   if (binsErr || wfErr) return <ErrorBox error={(binsErr ?? wfErr)!} />;
@@ -364,14 +376,20 @@ export function ChartView({ chart, result, project, state, rows, onRerun, height
   const ry = resolveColumns(c, result.columns);
   const xStep = result.columns[ry.x]?.dateStep;
   const col0 = { ink: css("--ink", holder), mut: css("--mut", holder), line: css("--line", holder), pos: css("--pos", holder), neg: css("--neg", holder), card: css("--card", holder), palette: PALETTE[theme] };
-  const incompleteFor = (rs: Cell[][]) => incompleteSegments(rs.map((row) => (typeof row[ry.x] === "string" ? (row[ry.x] as string) : null)), xStep, span ?? {}).map((x) => !!x);
+  const when: Span = { ...span, today: dayOf(result.executedAt) };
+  const nm = named(c, result.columns);
+  const incompleteFor = (rs: Cell[][]) => incompleteSegments(rs.map((row) => (typeof row[ry.x] === "string" ? (row[ry.x] as string) : null)), xStep, when).map((x) => !!x);
   const cap = rowCap(c, result.columns, maxRows);
   const listy = c.type === "bar" || c.type === "stacked" || c.type === "pie";
   const sourceRows = listy ? rowsIn : rowsIn.slice(0, c.limit ? Infinity : cap);
-  const view = buildView(c, result.columns, sourceRows, col0, lang, { theme, width, height: fit, incompleteFor, bins, wf: wfData, otherLabel: t("ed.other"), partial: rowsIn.length < result.rows ? "loaded" : result.truncated ? "truncated" : undefined });
+  const view = buildView(nm.chart, nm.columns, sourceRows, col0, lang, { theme, width, height: fit, incompleteFor, bins, wf: wfData, otherLabel: t("ed.other"), partial: rowsIn.length < result.rows ? "loaded" : result.truncated ? "truncated" : undefined });
+  const when0 = incompleteSegments(view.rows.map((row) => (typeof row[ry.x] === "string" ? (row[ry.x] as string) : null)), xStep, when);
+  const xlab = makeLabeler(nm.columns, view.rows, ry.x, lang);
+  markRunning(view, new Set(view.rows.filter((_, i) => when0[i]?.reasons.includes("now")).map((row) => xlab(row[ry.x]))), t("incomplete.badge"), col0.mut, width);
   addPrevious(view, c, compare, ry.x, lang, col0.mut);
   if (compact && fit && fit < 260) tightGrid(view, c);
   roomForLast(view, width);
+  fitPie(view, c, width, fit ?? 300);
   let shown = view.rows, order = view.order, cut = 0;
   // компактный список столбцов ограничен высотой плитки: остальное счётчиком, а не молча
   if (isBars(c, result.columns) && maxRows && shown.length > maxRows) { cut = shown.length - maxRows; shown = shown.slice(0, maxRows); order = order.slice(0, maxRows); }
@@ -379,9 +397,9 @@ export function ChartView({ chart, result, project, state, rows, onRerun, height
   const rest = Math.max(0, result.rows - loaded) + view.hidden + cut;
   const skip = c.type === "histogram" || c.type === "map" || c.type === "funnel" || c.type === "waterfall" || c.type === "combo";
   const note = rest > 0 && c.type !== "histogram" ? (compact ? t("chart.more", { n: rest }) : t("chart.partial", { n: Math.max(0, loaded - view.hidden - cut), total: result.rows, rest })) : "";
-  const segs = incompleteSegments(shown.map((row) => (typeof row[ry.x] === "string" ? (row[ry.x] as string) : null)), xStep, span ?? {});
+  const segs = incompleteSegments(shown.map((row) => (typeof row[ry.x] === "string" ? (row[ry.x] as string) : null)), xStep, when);
   const incomplete = segs.map((x) => !!x);
-  const incNote = c.type === "pie" || c.type === "scatter" || skip ? "" : incompleteNote(segs, xStep, span ?? {}, lang);
+  const incNote = c.type === "pie" || c.type === "scatter" || (skip && c.type !== "combo") ? "" : incompleteNote(segs, xStep, when, lang);
   const mixed = mixedUnits(c, result.columns);
   const unitWord = wordUnit(result.columns[ry.y[0] ?? 0]?.unit);
   const single = isBars(c, result.columns) && c.look?.horizontal !== false;
@@ -392,7 +410,7 @@ export function ChartView({ chart, result, project, state, rows, onRerun, height
     <div ref={setHolder}>
       {mixed && c.type !== "combo" && !view.unitSplit && <p className="note warning" role="note" style={{ marginTop: 0, marginBottom: 8, fontSize: compact ? 12.5 : undefined }}><Icon n="warning" /><span>{t("chart.mixed")}</span></p>}
       {unitWord && !skip && <p className="mut sm" style={{ margin: compact ? "0 4px 2px" : "0 6px 4px" }}>{t("chart.unit", { unit: unitWord })}</p>}
-      {single ? <Bars chart={c} result={result} rows={shown} order={order} state={state} compact={compact} incomplete={incomplete} point={point} theme={theme} />
+      {single ? <Bars chart={c} result={result} rows={shown} order={order} state={state} compact={compact} incomplete={incomplete} running={segs.map((x) => !!x?.reasons.includes("now"))} point={point} theme={theme} />
         : view.option ? <EChart chart={c} result={result} view={view} rows={shown} state={state} height={chartH} point={point} theme={theme} /> : view.refuse ? <Warn>{t(`ed.refuse.${view.refuse}` as never)}</Warn> : null}
       {wf?.mismatch != null && <Warn>{t("ed.wf.mismatch", { sum: formatLook(wf.sum, yUnit, undefined, lang).full, total: formatLook(wf.total, yUnit, undefined, lang).full, diff: formatLook(wf.mismatch, yUnit, undefined, lang).full })}</Warn>}
       {wf && wf.mismatch == null && !wf.computed && !wf.truncated && <p className="mut sm" role="note">{t("ed.wf.ok")}</p>}

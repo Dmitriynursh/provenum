@@ -7,42 +7,166 @@
 #   output       выходной токен
 # Цену 0 для своего сервера человек пишет сам: это его явное решение.
 #
-# Ключ — "<поставщик>/<имя модели>", как в настройке шлюза: anthropic/... или openai_compat/...
+# Раздел long — цена длинного запроса: если весь вход (вместе с кешем) больше `over` токенов, весь запрос считается по ней.
+#
+# Ключ — "<поставщик>/<имя модели>": anthropic/..., openai/..., deepseek/... или openai_compat/...
 # source и as_of — откуда цена и на какую дату; обновлять вместе с ценой.
 
-[models."anthropic/claude-sonnet-5-5"]
-input = "2"
-cache_read = "0.10"
-cache_write = "2.50"
-output = "10"
-source = "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (таблица Pricing)"
-as_of = "2026-12-25"
-
-[models."anthropic/claude-sonnet-5-6"]
-input = "2"
-cache_read = "0.10"
-cache_write = "2.50"
-output = "10"
-source = "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (таблица Pricing)"
-as_of = "2026-12-25"
-
-[models."anthropic/claude-opus-5-5"]
-input = "4"
+[models."anthropic/claude-fable-5-2"]
+input = "8"
 cache_read = "0.20"
-cache_write = "5"
-output = "20"
-source = "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (таблица Pricing)"
-as_of = "2026-12-25"
+cache_write = "10"
+output = "40"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+as_of = "2026-12-29"
 
 [models."anthropic/claude-opus-5-6"]
 input = "4"
 cache_read = "0.20"
 cache_write = "5"
 output = "20"
-source = "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (таблица Pricing)"
-as_of = "2026-12-25"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+as_of = "2026-12-29"
 
-# Haiku 5.5 нарочно не внесён: цена зависит от длины запроса (до и свыше 100 000 токенов), а у шлюза одна цена на модель.
+[models."anthropic/claude-opus-5-5"]
+input = "4"
+cache_read = "0.20"
+cache_write = "5"
+output = "20"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+as_of = "2026-12-29"
+
+[models."anthropic/claude-sonnet-5-6"]
+input = "2"
+cache_read = "0.10"
+cache_write = "2.50"
+output = "10"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+as_of = "2026-12-29"
+
+[models."anthropic/claude-sonnet-5-5"]
+input = "2"
+cache_read = "0.10"
+cache_write = "2.50"
+output = "10"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+as_of = "2026-12-29"
+
+[models."anthropic/claude-haiku-5-5"]
+input = "0.10"
+cache_read = "0.01"
+cache_write = "0.125"
+output = "0.50"
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+as_of = "2026-12-29"
+[models."anthropic/claude-haiku-5-5".long]
+over = 100000
+input = "0.50"
+cache_read = "0.05"
+cache_write = "0.625"
+output = "2.50"
+
+# OpenAI: запись в кеш у моделей GPT-5.6 и новее стоит 1,25 обычного входа.
+[models."openai/gpt-6.3-astra"]
+input = "8"
+cache_read = "0.40"
+cache_write = "10"
+output = "40"
+source = "https://developers.openai.com/api/docs/pricing (Standard)"
+as_of = "2026-12-29"
+[models."openai/gpt-6.3-astra".long]
+over = 272000
+input = "16"
+cache_read = "0.80"
+cache_write = "20"
+output = "60"
+
+[models."openai/gpt-6.2-astra"]
+input = "8"
+cache_read = "0.40"
+cache_write = "10"
+output = "40"
+source = "https://developers.openai.com/api/docs/pricing (Standard)"
+as_of = "2026-12-29"
+[models."openai/gpt-6.2-astra".long]
+over = 272000
+input = "16"
+cache_read = "0.80"
+cache_write = "20"
+output = "60"
+
+[models."openai/gpt-6.2-sol"]
+input = "2"
+cache_read = "0.10"
+cache_write = "2.50"
+output = "10"
+source = "https://developers.openai.com/api/docs/pricing (Standard)"
+as_of = "2026-12-29"
+[models."openai/gpt-6.2-sol".long]
+over = 272000
+input = "4"
+cache_read = "0.20"
+cache_write = "5"
+output = "15"
+
+[models."openai/gpt-6.1-sol"]
+input = "2"
+cache_read = "0.10"
+cache_write = "2.50"
+output = "10"
+source = "https://developers.openai.com/api/docs/pricing (Standard)"
+as_of = "2026-12-29"
+[models."openai/gpt-6.1-sol".long]
+over = 272000
+input = "4"
+cache_read = "0.20"
+cache_write = "5"
+output = "15"
+
+[models."openai/gpt-6.1-terra"]
+input = "1"
+cache_read = "0.05"
+cache_write = "1.25"
+output = "5"
+source = "https://developers.openai.com/api/docs/pricing (Standard)"
+as_of = "2026-12-29"
+[models."openai/gpt-6.1-terra".long]
+over = 272000
+input = "2"
+cache_read = "0.10"
+cache_write = "2.50"
+output = "7.50"
+
+[models."openai/gpt-6-luna"]
+input = "0.10"
+cache_read = "0.01"
+cache_write = "0.125"
+output = "0.50"
+source = "https://developers.openai.com/api/docs/pricing (Standard)"
+as_of = "2026-12-29"
+[models."openai/gpt-6-luna".long]
+over = 272000
+input = "0.20"
+cache_read = "0.02"
+cache_write = "0.25"
+output = "0.75"
+
+[models."deepseek/deepseek-flash"]
+input = "0.30"
+cache_read = "0.006"
+cache_write = "0.30"
+output = "1.20"
+source = "https://api-docs.deepseek.com/quick_start/pricing (цена часа пик: настоящий счёт может быть меньше, больше — нет)"
+as_of = "2026-12-29"
+
+[models."deepseek/deepseek-v4-pro"]
+input = "1.32"
+cache_read = "0.044"
+cache_write = "1.32"
+output = "3.96"
+source = "https://api-docs.deepseek.com/quick_start/pricing (цена часа пик: настоящий счёт может быть меньше, больше — нет)"
+as_of = "2026-12-29"
+
 # Свой сервер с протоколом OpenAI: добавьте строку по образцу, цена 0 допустима, если так решил человек.
 #
 # [models."openai_compat/имя-модели"]

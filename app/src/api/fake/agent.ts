@@ -17,13 +17,13 @@ export class Agent {
     r.timers.push(window.setTimeout(() => { if (!r.stopped) fn(); }, ms));
   }
 
-  start(ps: PState, a: Analysis, text: string, mode: "ask" | "work", tables: TableRef[] = []): Turn {
+  start(ps: PState, a: Analysis, text: string, mode: "ask" | "work", tables: TableRef[] = [], replaces?: string): Turn {
     if (!this.core.model.configured) throw err("no_model", "Модель не подключена", { hint: "Подключите модель в настройках." });
     const d = ps.demo;
     const turn: Turn = {
       id: `turn-${++this.n}`, text, mode, startedAt: now(), status: "running",
       plan: [["Найти нужные данные и дату"], [`Посчитать ${d.by}`], ["Разложить самое большое изменение"], ["Проверить, что части сходятся"]].map((x, i) => ({ id: `p${i}`, text: x[0]!, status: i === 0 ? "doing" as const : "todo" as const })),
-      activity: [], question: null, edits: [], answer: null, reason: "", ...(tables.length ? { tables } : {}),
+      activity: [], question: null, edits: [], answer: null, reason: "", model: this.core.model.model ?? "", ...(replaces ? { replaces } : {}), ...(tables.length ? { tables } : {}),
       usage: { steps: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, money: "0.00", currency: "USD", seconds: 0 },
     };
     a.conversation.push(turn);
@@ -96,7 +96,7 @@ export class Agent {
       return;
     }
     t(1000, () => { this.plan(r, 1); this.act(r, "think", `Есть две даты, взял: ${d.dateNames[0]}`, `Есть ещё ${d.dateNames[1]}. Выбранная заполнена у всех ${d.own}, вторая у 97 %. Это предположение, спрошу вас в конце.`, null); });
-    t(2000, () => { this.act(r, "query", `Запрос: ${d.metric.toLowerCase()} ${d.by}`, `Вернулось ${d.A.length} строк.`, 0.4, "a"); this.core.emit({ type: "agent.text", project: ps.path, turn: turn.id, text: "Считаю по филиалам, затем разложу самое большое изменение" }); });
+    t(2000, () => { this.act(r, "query", `Запрос: ${d.metric.toLowerCase()} ${d.by}`, `Вернулось ${d.A.length} строк.`, 0.4, "a").note = "Сначала общий итог по группам, потом разложу самое большое изменение."; this.core.emit({ type: "agent.text", project: ps.path, turn: turn.id, text: "Считаю по группам, затем разложу самое большое изменение. Пока самый большой спад — {{}}, итог проверяю", draft: true }); });
     t(3000, () => { this.plan(r, 2); this.act(r, "fix", "Исправил: в данных нашлось лишнее", "Проверка нашла строки, которые не должны входить в расчёт. Добавил отбор и выполнил запрос заново.", null, "a"); });
     t(4000, () => { this.act(r, "query", `Запрос: ${d.A[1]} ${d.catBy}`, `Вернулось ${d.B.length} строк. Выбрано самое большое снижение.`, 0.3, "b"); });
     t(5000, () => {

@@ -70,7 +70,8 @@ The same care applies here:
 
 - Files and projects live on your computer. There is no account, no cloud and no telemetry.
 - PostgreSQL is opened read-only, and every query is checked before it runs.
-- AI is optional. Use an Anthropic key or any server that speaks the OpenAI protocol, including one on your own machine.
+- AI is optional. Use a key from Anthropic, OpenAI or DeepSeek, a free model on your own machine (Ollama, LM Studio), or any server that speaks the OpenAI protocol. Switch between them next to the question box.
+- External tools over MCP are off by default. Every call asks for your consent and shows what will be sent.
 - For each source you choose what the model may see: structure only, group totals, or a few rows. You can hide columns and read the exact text before anything is sent.
 - A journal keeps every request to the model and its cost, and you set spending limits.
 

@@ -86,6 +86,8 @@ _DIGITS = re.compile(r"[\d½¼¾⅓⅔]+(?:[.,]\d+)*")
 _WORD = re.compile(r"[а-яё]+")
 _EN_WORD = re.compile(r"(?<![\w])[a-z]+(?![\w])")
 _ONE = r"(?:один|одна|одно|одни|одного|одной|одному|одним|одном|одних)"
+# В допущениях и в «не удалось» слово «один» — оборот речи («выбрал один месяц»), вывода о данных там нет. В самом ответе правило прежнее.
+_ONE_WORD = re.compile(rf"{_ONE}|одну|одною|one", re.IGNORECASE)
 _THAT = r"(?:тот|та|то|те|того|той|тому|тем|тех|том)"
 # «один» как местоимение, а не число: «один из», «ни один», «одно и то же».
 _PRONOUNS = (
@@ -97,6 +99,16 @@ _PRONOUNS = (
     # «дважды загруженные платежи»: наречие при причастии или прилагательном — не счёт; «выросли дважды» — счёт
     re.compile(r"\b(?:дважды|трижды|четырежды)\s+(?=[а-яё]{5,}(?:ые|ие|ий|ый|ой|ая|ое|ых|их|ым|им|ыми|ими|ую|юю|ого|его|ому|ему)\b)"),
 )
+# Номер результата («r-0170») — имя, а не число: ссылки и сами стоят на таких номерах.
+_RESULT_ID = re.compile(r"(?<![\w-])r-\d{4,}(?![\w-])")
+# «этими двумя», «обе эти»: отсылка к уже названному, а не счёт данных
+_SMALL = r"(?:два|две|двух|двум|двумя|три|трёх|трех|трём|трем|тремя)"
+_BACK = (
+    re.compile(rf"\b(?:эти|этих|этим|этими|те\s+же|тех\s+же)\s+{_SMALL}\b"),
+    re.compile(r"\b(?:these|those|the\s+same)\s+(?:two|three)\b"),
+)
+# Множитель процентов в описании формулы: «факт / план × 100», «умноженная на сто». Величины он не называет.
+_TIMES_100 = re.compile(r"(?:[×*·]\s*|\bумнож[а-яё]*\s+на\s+|\bmultipl[a-z]*\s+by\s+)(?:100|сто|(?:a\s+|one\s+)?hundred)(?![\w.,]*\d)(?!\w)", re.IGNORECASE)
 _PHRASES = (
     re.compile(r"\bв\s+разы\b"),
     re.compile(r"\bна\s+порядо?к[а-яё]*"),
@@ -196,6 +208,24 @@ def known_names(names: Iterable[str]) -> frozenset[str]:
 # Единицы с цифрой: м2, м3, км2, m3, km2, CO2. Только целым словом, без цифры впереди: «100м3» остаётся числом 100.
 _UNIT_WITH_DIGIT = re.compile(r"(?<![\w])(?:(?:к|д|с|м)?м|km|cm|dm|mm|m)[23](?![\w])|(?<![\w])CO[2₂](?![\w])", re.IGNORECASE)
 _NAME_TOKEN = re.compile(r"\w+(?:\.\w+)*")
+# Номер нашей проверки («Ч-09»): мы сами просим назвать предупреждение в допущениях.
+_CHECK_ID = re.compile(r"(?<![\w])[ЧчCc]-\d{2}(?![\w])")
+# Устройство ответа и дашборда, а не данные: «в два шага», «на трёх плитках», «пять графиков». Слова, которые бывают и предметом
+# учёта (линия, точка, запрос, строка, таблица, колонка), сюда не входят: «три линии простаивали» — число о данных.
+_LAYOUT_NOUN = r"(?:шаг|плит[ко]|график|диаграмм|дашборд|вкладк)[а-яё]*"
+_LAYOUT_NOUN_EN = r"(?:steps?|tiles?|charts?|dashboards?|tabs?)"
+_LAYOUT = re.compile(rf"(?<![\w.,])([а-яё]+|\d{{1,2}})(\s+(?:[а-яё]+(?:ых|их|ые|ие|ой|ый|ий|ая|ое|ую|ом|ем|ым|им|ыми|ими)\s+)?{_LAYOUT_NOUN})(?![\w])", re.IGNORECASE)
+_LAYOUT_EN = re.compile(rf"(?<![\w.,])([a-z]+|\d{{1,2}})(\s+{_LAYOUT_NOUN_EN})(?![\w])", re.IGNORECASE)
+
+
+def _mask_layout(text: str) -> str:
+    """Счёт шагов, плиток и графиков заменяется пробелом: число здесь не из данных."""
+
+    def drop(m: re.Match[str]) -> str:
+        word = m.group(1).lower()
+        return f" {m.group(2)}" if word.isdigit() or _is_number_word(word) or word in _EN_NUMBER_WORDS else m.group(0)
+
+    return _LAYOUT_EN.sub(drop, _LAYOUT.sub(drop, text))
 
 
 def _mask_names(text: str, names: frozenset[str]) -> str:
@@ -223,7 +253,11 @@ def find_foreign_numbers(text: str, allowed: AllowedNumbers, *, strict: bool = F
     rest = PLACEHOLDER.sub(" ", text)
     rest = _mask_names(rest, allowed.names)
     rest = _UNIT_WITH_DIGIT.sub(" ", rest)
+    rest = _CHECK_ID.sub(" ", rest)
+    rest = _TIMES_100.sub(" ", rest)
+    rest = _RESULT_ID.sub(" ", rest)
     if not strict:
+        rest = _mask_layout(rest)
         for pattern, replacement in _DATE_RULES:
             rest = pattern.sub(replacement, rest)
     found: list[str] = []
@@ -231,7 +265,7 @@ def find_foreign_numbers(text: str, allowed: AllowedNumbers, *, strict: bool = F
         if _normalize(token) not in allowed.digits:
             found.append(token)
     lowered = rest.lower()
-    for pronoun in _PRONOUNS:
+    for pronoun in (*_PRONOUNS, *(() if strict else _BACK)):
         lowered = pronoun.sub(" ", lowered)
     for phrase in _PHRASES:
         found.extend(m.group(0) for m in phrase.finditer(lowered) if m.group(0) not in allowed.words)
@@ -242,6 +276,23 @@ def find_foreign_numbers(text: str, allowed: AllowedNumbers, *, strict: bool = F
         if word in _EN_NUMBER_WORDS and word not in allowed.words:
             found.append(word)
     return found
+
+
+def cover_numbers(text: str, allowed: AllowedNumbers, mark: str) -> tuple[str, int]:
+    """Числа вне ссылок закрыты пометкой `mark`, остальной текст и ссылки целы. Возвращает текст и сколько закрыто.
+
+    Правило то же, что у проверки: что она назвала чужим, то и закрыто. Закрыть удалось не всё — текст не годится, вернётся "" ."""
+    out: list[str] = []
+    count = last = 0
+    for m in [*PLACEHOLDER.finditer(text), None]:
+        part = text[last : m.start() if m else len(text)]
+        for token in sorted(set(find_foreign_numbers(part, allowed)), key=len, reverse=True):
+            part, n = re.subn(rf"(?<!\w){re.escape(token)}(?!\w)", lambda _m: mark, part, flags=re.IGNORECASE)
+            count += n
+        out.append(part + (m.group(0) if m else ""))
+        last = m.end() if m else last
+    done = "".join(out)
+    return ("", count) if find_foreign_numbers(done, allowed) else (done, count)
 
 
 _SENTENCE = re.compile(r"(?<=[.!?;])\s+|\n+")
@@ -262,6 +313,7 @@ class ParsedAnswer:
     assumptions: tuple[str, ...]
     not_done: tuple[str, ...]
     catalog_only: bool = False  # ответ о составе данных: по названиям и описаниям, без чисел и ссылок
+    talk_only: bool = False  # разговор без расчёта: пояснение, чисел о данных и ссылок нет
 
 
 @dataclass(frozen=True)
@@ -277,17 +329,31 @@ class ParseFailure:
 _FENCE = re.compile(r"^```[A-Za-z]*\s*\n(.*?)\n?```\s*$", re.DOTALL)
 
 
+def _final_object(body: str) -> Any:
+    """JSON ответа. Перед ним модель могла написать фразу («Даю итоговый ответ.»): она отбрасывается и человеку не показывается,
+    а сам ответ проходит все проверки. После JSON не должно быть ничего, и объект в тексте должен быть один. Не разобрать — None."""
+    try:
+        return json.loads(body)
+    except (json.JSONDecodeError, ValueError):
+        pass
+    at = re.search(r'\{\s*"(?:blocks|declined|catalog_only|talk_only)"', body)
+    if at is None or at.start() == 0:
+        return None
+    try:
+        raw = json.loads(re.sub(r"\s*```\s*$", "", body[at.start():]))
+    except (json.JSONDecodeError, ValueError):
+        return None
+    return raw if isinstance(raw, dict) else None
+
+
 def parse_final(text: str) -> ParsedAnswer | ParsedDecline | ParseFailure:
     body = text.strip()
     fence = _FENCE.match(body)
     if fence:
         body = fence.group(1).strip()
-    try:
-        raw = json.loads(body)
-    except (json.JSONDecodeError, ValueError):
-        return ParseFailure(
-            W("ans_40")
-        )
+    raw = _final_object(body)
+    if raw is None:
+        return ParseFailure(W("ans_40"))
     if not isinstance(raw, dict):
         return ParseFailure(W("ans_32"))
     if set(raw) == {"declined"}:
@@ -295,12 +361,15 @@ def parse_final(text: str) -> ParsedAnswer | ParsedDecline | ParseFailure:
         if isinstance(reason, str) and reason.strip():
             return ParsedDecline(reason.strip())
         return ParseFailure(W("ans_33"))
-    extra = set(raw) - {"blocks", "assumptions", "not_done", "catalog_only"}
+    extra = set(raw) - {"blocks", "assumptions", "not_done", "catalog_only", "talk_only"}
     if extra:
         return ParseFailure(W("ans_34", e0=', '.join(sorted(extra))))
     catalog_only = raw.get("catalog_only", False)
     if catalog_only is not True and "catalog_only" in raw:
         return ParseFailure(W("cat_1"))
+    talk_only = raw.get("talk_only", False)
+    if talk_only is not True and "talk_only" in raw or talk_only and catalog_only:
+        return ParseFailure(W("tlk_1"))
     blocks_raw = raw.get("blocks")
     if not isinstance(blocks_raw, list) or not blocks_raw:
         return ParseFailure(W("ans_35"))
@@ -324,8 +393,8 @@ def parse_final(text: str) -> ParsedAnswer | ParsedDecline | ParseFailure:
                     W("ans_45", e0=i, e1=name)
                 )
             refs[str(name)] = ValueRef(ref["result"], ref["column"], dict(ref.get("key", {})))
-        if catalog_only and (refs or PLACEHOLDER.search(item["text"])):
-            return ParseFailure(W("cat_2", e0=i))
+        if (catalog_only or talk_only) and (refs or PLACEHOLDER.search(item["text"])):
+            return ParseFailure(W("tlk_2" if talk_only else "cat_2", e0=i))
         blocks.append(AnswerBlock(item["text"], refs))
 
     def strings(key: str) -> tuple[str, ...] | None:
@@ -338,7 +407,7 @@ def parse_final(text: str) -> ParsedAnswer | ParsedDecline | ParseFailure:
     not_done = strings("not_done")
     if assumptions is None or not_done is None:
         return ParseFailure(W("ans_36"))
-    return ParsedAnswer(tuple(blocks), assumptions, not_done, catalog_only is True)
+    return ParsedAnswer(tuple(blocks), assumptions, not_done, catalog_only is True, talk_only is True)
 
 
 def text_problems(
@@ -373,7 +442,7 @@ def text_problems(
             )
     for label, items in ((W("ans_38"), assumptions), (W("ans_39"), not_done)):
         for text in items:
-            foreign = find_foreign_numbers(text, allowed, strict=catalog_only)
+            foreign = [f for f in find_foreign_numbers(text, allowed, strict=catalog_only) if catalog_only or not _ONE_WORD.fullmatch(f)]
             if foreign:
                 problems.append(W("ans_46", e0=label, e1=', '.join(foreign)))
     return problems

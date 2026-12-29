@@ -68,7 +68,7 @@ try {
   if (reopen) {
     const note0 = readFileSync(join(dir, "note.txt"), "utf8"), pg = await firstPage();
     await pg.getByRole("button", { name: /Учебный проект|Sample project/ }).first().click({ timeout: 60_000 });
-    await pg.getByRole("navigation").getByRole("button", { name: "Прокат: первый анализ", exact: true }).click({ timeout: 60_000 });
+    await pg.locator("#side").getByRole("button", { name: "Прокат: первый анализ", exact: true }).click({ timeout: 60_000 });
     check("проект и заметка на месте", await pg.getByText(note0).first().waitFor({ timeout: 30_000 }).then(() => true, () => false), since());
     await cross(pg);
     check("программа закрылась сама", await closed(), `код ${code}`);
@@ -102,7 +102,7 @@ try {
     await sleep(400);
   }
   await demo.click();
-  const nav = page.getByRole("navigation").getByRole("button", { name: "Прокат: первый анализ", exact: true });
+  const nav = page.locator("#side").getByRole("button", { name: "Прокат: первый анализ", exact: true });
   await nav.waitFor({ timeout: 180_000 });
   check("учебный проект загружен", true, since());
   await nav.click();
@@ -114,7 +114,7 @@ try {
   check("числа учебного проекта верные", (await clean(0)) === "2490" && (await clean(1)).startsWith("240184"), `${await clean(0)}; ${await clean(1)}; ждали ${Date.now() - t2} мс`);
   await sleep(1200);
   await page.screenshot({ path: join(shots, "app-2-analysis.png") });
-  await page.getByRole("navigation").getByRole("button", { name: "Прокат за период", exact: true }).click();
+  await page.locator("#side").getByRole("button", { name: "Прокат за период", exact: true }).click();
   await sleep(2500);
   await page.screenshot({ path: join(shots, "app-3-dashboard.png") });
   check("ошибок в окне нет", errors.length === 0, errors.slice(0, 3).join(" | "));
@@ -144,7 +144,7 @@ try {
   await start();
   const again = await firstPage();
   await again.getByRole("button", { name: /Учебный проект/ }).first().click({ timeout: 60_000 });
-  await again.getByRole("navigation").getByRole("button", { name: "Прокат: первый анализ", exact: true }).click({ timeout: 60_000 });
+  await again.locator("#side").getByRole("button", { name: "Прокат: первый анализ", exact: true }).click({ timeout: 60_000 });
   check("заметка сохранилась после повторного запуска", await again.getByText(note).first().waitFor({ timeout: 30_000 }).then(() => true, () => false), since());
   await cross(again);
   check("второе закрытие", await closed(), `код ${code}`);

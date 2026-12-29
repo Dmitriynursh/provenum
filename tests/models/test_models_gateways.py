@@ -310,7 +310,7 @@ def test_unbound_gateway_does_not_send():
 def test_prices_file_has_sources_and_all_fields(tmp_path):
     table = PriceTable.load(DEFAULT_PRICES)
     price = table.price_for("anthropic", "claude-sonnet-5-5")
-    assert price.source.startswith("https://") and price.as_of == "2026-12-25"
+    assert price.source.startswith("https://") and price.as_of == "2026-12-29"
     assert price.cost(uncached=1_000_000, cache_read=0, cache_write=0, output=0) == Decimal(2)
     bad = tmp_path / "p.toml"
     bad.write_text('[models."openai_compat/m"]\ninput = "1"\noutput = "1"\n', encoding="utf-8")

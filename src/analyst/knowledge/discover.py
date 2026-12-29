@@ -83,6 +83,7 @@ _FRACTION_NAME = re.compile(
     r"tiyn|tyin|tiin|тиын|kopek|kopeck|копе[йе]|(^|_)cents?($|_)|центы?|центах|цент(а|ов)?\b", re.I
 )
 _STOCK_NAME = re.compile(r"balance|stock|on_?hand|inventor|остат|rest\b|qty_on", re.I)
+_SURROGATE = re.compile(r"(^|_)(sk|bk|fk)$", re.I)  # field_sk: номер строки справочника в хранилище, складывать его бессмысленно
 _MEASURE_NAME = re.compile(r"(^|[_\s])(qty|quantity|quant|kol|kolvo|count|cnt|sum|summa|summ|amount|amt|price|cena|cost|total|total)($|[_\s]|\d)|колич|сумм|цена|стоим", re.I)
 _PRICE_NAME = re.compile(r"price|cena|rate|stav|tarif|kurs|pct|percent|цен|ставк|тариф|курс", re.I)
 _MONEY_NAME = re.compile(r"amount|sum|price|cost|total|revenue|sales|сумм|цена|стоим|выруч", re.I)
@@ -1355,6 +1356,7 @@ class Discoverer(SemanticsMixin):
             and c.name not in key_cols
             and c.name not in dates
             and c.name not in fk_cols
+            and not _SURROGATE.search(c.name)
             and not (c.family == "int" and prof.cols[c.name].nd == n)
         ]
         all_measures = measures

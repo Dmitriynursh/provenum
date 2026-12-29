@@ -1,5 +1,6 @@
 // Простое состояние окна: один объект, подписка через useSyncExternalStore. Без тяжёлых библиотек.
 import { useSyncExternalStore } from "react";
+import type { TabRef } from "../lib/tabs";
 import type { Analysis, AppInfo, Cell, Dashboard, Project, RpcError, TableRef, Turn } from "../api/types";
 
 export type Route =
@@ -41,6 +42,11 @@ export interface AppState {
   calcTiles: Record<string, true>; // только что добавленные плитки, которые сейчас считаются
   building: Record<string, string>; // дашборд, который сейчас собирается → задание расчёта его плиток
   cmd: boolean;
+  talks: Record<string, "run" | "wait" | "ready">; // разговоры, где что-то происходит, ключ tabKey: видно на вкладке
+  closing: TabRef | null; // вкладка закрывается: исчезнет, когда экран сменится
+  filesIn: { paths: string[]; to: string | null } | null; // файлы, брошенные в окно; to — поле вопроса, которому они нужны
+  setSec: string | null; // к какому разделу настроек перейти при открытии
+  addPick: { to: string; refs: TableRef[] } | null; // добавленные файлы: их выбор забирает поле вопроса
   toasts: Toast[];
   jobs: Record<string, Job>;
   tauri: boolean;
@@ -49,7 +55,7 @@ export interface AppState {
 
 const initial: AppState = {
   phase: "boot", fatal: null, coreStopped: null, info: null, project: null, route: { name: "start" },
-  analyses: {}, dashboards: {}, chats: {}, drafts: {}, passport: null, wizardDirty: false, leaveAsk: null, demoJob: null, attach: null, rightKind: null, ask: null, building: {}, calcTiles: {}, cmd: false, toasts: [], jobs: {}, tauri: typeof window !== "undefined" && "__TAURI_INTERNALS__" in window, maximized: false,
+  analyses: {}, dashboards: {}, chats: {}, drafts: {}, passport: null, wizardDirty: false, leaveAsk: null, demoJob: null, attach: null, rightKind: null, ask: null, building: {}, calcTiles: {}, cmd: false, talks: {}, closing: null, filesIn: null, addPick: null, setSec: null, toasts: [], jobs: {}, tauri: typeof window !== "undefined" && "__TAURI_INTERNALS__" in window, maximized: false,
 };
 
 let state: AppState = initial;
@@ -69,6 +75,7 @@ export function useStore<T>(sel: (s: AppState) => T): T {
   return useSyncExternalStore(subscribe, () => sel(state));
 }
 
+export const tabKey = (kind: "analysis" | "dashboard", id: string): string => `${kind}:${id}`;
 export const chatKey = (project: string, dashboard: string): string => `${project}|${dashboard}`;
 export function putDashTurn(project: string, turn: Turn): void {
   const k = chatKey(project, turn.dashboard ?? "");

@@ -10,6 +10,7 @@ from analyst.agent.words import W
 
 import difflib
 import json
+import re
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -51,7 +52,6 @@ from analyst.contracts import (
 
 MAX_SCAN_ROWS = 20_000
 SCAN_PAGE = 500
-MAX_WARNING_RETURNS = 2
 MIN_PROFILE_ROWS = 5
 
 
@@ -150,7 +150,8 @@ class ToolRuntime:
         self.run_limits = run_limits or Limits()
         self.results: dict[str, ResultRecord] = {}
         self.searched = False
-        self._warning_returns = 0
+        self._warning_returned = False
+        self._full_warning: dict[str, str] = {}
         self._allowed = ans.AllowedNumbers.from_question(task)
 
     # --- общий разбор ------------------------------------------------------------------------
@@ -180,7 +181,7 @@ class ToolRuntime:
                 {"failed": failure.code},
             )
         except AnalystError as err:
-            view = self.policy.error_view(err)
+            view = self.policy.error_view(err, str(call.arguments.get("sql") or ""))
             return ToolOutcome(
                 dump({"ok": False, "error": view}),
                 {"failed": err.code.value},
@@ -307,6 +308,9 @@ class ToolRuntime:
                 {"id": f.id, "kind": f.kind.value, "status": f.status.value, "text": f.text, "data": dict(f.data)}
                 for f in facts
             ]
+        asks = () if strict else self._questions_of(table.name)
+        if asks:  # от ответа человека зависят числа: модель видит вопрос там же, где читает таблицу
+            data["open_questions"] = [{"about": q.id, "text": q.question.text} for q in asks]
         trusted = {
             "ok": True,
             "table": table.name,
@@ -361,6 +365,8 @@ class ToolRuntime:
 
     async def _tool_query_run(self, args: dict[str, Any]) -> ToolOutcome:
         await self.guard_sql(args["sql"])
+        if not re.search(r"\bfrom\b|\(", args["sql"], re.IGNORECASE):  # «select 1»: данных не читает. С функцией — решает защита запросов
+            raise ToolFailure("no_table", W("run_55"), W("run_56"))
         given = dict(args.get("params", {}))
         if self.default_params is not None:  # параметры анализа подставляются сами, если запрос на них ссылается
             given = {**self.default_params(args["sql"]), **given}
@@ -383,7 +389,7 @@ class ToolRuntime:
         self.results[result.ref] = record
         if self.on_result is not None:
             self.on_result(record)
-        trusted_view, data = self.policy.result_view(result, shape, preview)
+        trusted_view, data = self.policy.result_view(result, shape, preview, str(why_rows))
         trusted = {
             "ok": True,
             **trusted_view,
@@ -418,10 +424,16 @@ class ToolRuntime:
         if record.hidden:
             rows = [{k: v for k, v in row.items() if k not in record.hidden} for row in rows]
         trusted = {"ok": True, "ref": record.result.ref, "offset": offset, "rows_total": record.result.rows}
+        if record.result.rows <= 50:  # такие строки уже пришли в ответе query_run: чтение по одной стоило бы обращения на каждую
+            trusted["note"] = W("run_54")
         return ToolOutcome(render(trusted, {"rows": rows}, ("rows",)))
 
     async def _tool_ask_user(self, args: dict[str, Any]) -> ToolOutcome:
-        question = Question(args["question"], tuple(args["options"]), args["affects"])
+        known = self._open_question(args.get("about"))
+        if args.get("about") and known is None:
+            return ToolOutcome(error_content("not_found", W("run_51"), W("run_52")), {"failed": "not_found"})
+        # вопрос самой программы: слова и варианты её, а не модели, иначе человек согласился бы не с тем, что запишется
+        question = Question(known.question.text, known.question.options, known.question.affects) if known else Question(args["question"], tuple(args["options"]), args["affects"])
         events: list[tuple[str, Mapping[str, Any]]] = [
             ("question", {"text": question.text, "options": list(question.options), "affects": question.affects})
         ]
@@ -439,7 +451,20 @@ class ToolRuntime:
                 tuple(events),
             )
         events.append(("answer", {"text": reply}))
+        if known is not None and reply in known.question.options:
+            option = known.option_ids[known.question.options.index(reply)]
+            settle = getattr(self.human, "settle", None)
+            if settle is not None and option not in known.free_text and await settle(known.id, option):
+                return ToolOutcome(dump({"ok": True, "answer": reply, "saved": W("run_53")}), {"settled": known.id}, tuple(events))
         return ToolOutcome(dump({"ok": True, "answer": reply}), {}, tuple(events))
+
+    def _questions_of(self, table: str) -> tuple[Any, ...]:
+        getter = getattr(self.knowledge, "questions", None)
+        return tuple(q for q in getter() if getattr(q, "table", None) == table and len(q.option_ids) == len(q.question.options))[:3] if getter else ()
+
+    def _open_question(self, qid: str | None) -> Any:
+        getter = getattr(self.knowledge, "questions", None)
+        return next((q for q in getter() if q.id == qid and len(q.option_ids) == len(q.question.options)), None) if qid and getter else None
 
     # --- проверки и форма результата -----------------------------------------------------------
 
@@ -505,9 +530,11 @@ class ToolRuntime:
         assert found is not None
         value, record = found
         agg = self.policy.allows_rows(record.shape)
-        warned = [
-            f"{f.id}: {self.policy.text_view(f.message, aggregate=agg)}" for f in record.findings if f.result is CheckState.WARNING
-        ]
+        warned = []
+        for f in record.findings:
+            if f.result is CheckState.WARNING:
+                warned.append(f"{f.id}: {self.policy.text_view(f.message, aggregate=agg)}")
+                self._full_warning[warned[-1].rstrip(". ")] = f"{f.id}: {f.message}".rstrip(". ")  # модели — с закрытыми числами, человеку — целиком
         passport = self.passports.build(record.result, ref.column, record.findings, self.knowledge)
         if passport.state is CheckState.BLOCKED:
             return None, warned, "blocked"
@@ -537,6 +564,14 @@ class ToolRuntime:
             answer = Answer(parsed.blocks, (), parsed.assumptions, parsed.not_done, catalog_only=True)
             return FinalOutcome("accepted", answer=answer, record=_answer_record(answer))
 
+        if parsed.talk_only:  # пояснение без расчёта: если в этом ходе уже считали, вывод обязан ссылаться на результат
+            problems = [W("tlk_3")] if self.results else []
+            problems += ans.text_problems(parsed.blocks, parsed.assumptions, parsed.not_done, allowed, uncited_ok=True)
+            if problems:
+                return _reject(" ".join(problems), record={"problems": problems})
+            answer = Answer(parsed.blocks, (), parsed.assumptions, parsed.not_done, talk_only=True)
+            return FinalOutcome("accepted", answer=answer, record=_answer_record(answer))
+
         problems = ans.text_problems(parsed.blocks, parsed.assumptions, parsed.not_done, allowed, uncited_ok=self.uncited_ok)
         values: dict[str, AnswerValue] = {}
         warned: list[str] = []
@@ -556,23 +591,27 @@ class ToolRuntime:
                     values[key] = value
         if problems:
             return _reject(" ".join(problems), record={"problems": problems})
-        if warned and self._warning_returns < MAX_WARNING_RETURNS:
-            self._warning_returns += 1
-            unique = [w.rstrip(". ") for w in dict.fromkeys(warned)]
+        unique = [w.rstrip(". ") for w in dict.fromkeys(warned)]
+        # Предупреждение модель уже видела в ответе query_run вместе с полем fix. Возврат — один раз и только если допущений нет совсем;
+        # иначе не названное дописывает программа своими словами: повтор всего ответа ради этого стоил бы ещё одного обращения.
+        if warned and not parsed.assumptions and not self._warning_returned:
+            self._warning_returned = True
             return _reject(
                 W("run_47")
                 + "; ".join(unique)
                 + W("run_35"),
                 record={"warnings": unique},
             )
-        answer = Answer(parsed.blocks, tuple(values.values()), parsed.assumptions, parsed.not_done)
+        told = " ".join(parsed.assumptions).replace("C-", "Ч-")  # в английском ходе номера проверок у модели латинские
+        added = tuple(self._full_warning.get(w, w) for w in unique if w.split(":", 1)[0] not in told)
+        answer = Answer(parsed.blocks, tuple(values.values()), (*parsed.assumptions, *added), parsed.not_done)
         return FinalOutcome("accepted", answer=answer, record=_answer_record(answer))
 
     async def salvage(self, text: str) -> FinalOutcome:
         """Два окончательных ответа подряд отклонены (1.7): человеку идёт то, что проверку прошло, с пометкой, что она не пройдена.
 
-        Блок, где остались число вне ссылки или ссылка, которую не доказать, не показывается совсем: подставить на его место
-        «похожее» нельзя. Если проверенного не осталось, это честный отказ с тем, что найдено по ходу. Выдаётся только то, что прошло
+        Число вне ссылки закрывается пометкой, а слова вокруг остаются: вместе с абзацем пропал бы и доказанный вывод, и оговорка к нему.
+        Блок со ссылкой, которую не доказать, не показывается совсем: подставить на его место «похожее» нельзя. Если проверенного не осталось, это честный отказ с тем, что найдено по ходу. Выдаётся только то, что прошло
         те же проверки, что и обычный ответ; непроверенное число не уходит никогда."""
         parsed = ans.parse_final(text)
         found = " ".join(self.progress())
@@ -588,11 +627,15 @@ class ToolRuntime:
         kept: list[Any] = []
         values: dict[str, AnswerValue] = {}
         warned: list[str] = []
-        dropped = 0
+        dropped = covered = 0
         for block in parsed.blocks:
             used = {m.group(1) for m in ans.PLACEHOLDER.finditer(block.text)}
             if strict:  # описание данных: убираются предложения с числами, а не весь абзац
                 block = replace(block, text=ans.sentences_without_numbers(block.text, allowed))
+            hidden = 0
+            if not strict and ans.PLACEHOLDER.search(block.text):  # абзац стоит на доказанном: закрываем только лишнее число
+                text_, hidden = ans.cover_numbers(block.text, allowed, W("fb_6"))
+                block = replace(block, text=text_)
             bad = not block.text or bool(used - set(block.refs)) or bool(ans.find_foreign_numbers(block.text, allowed, strict=strict))
             mine: dict[str, AnswerValue] = {}
             for ref in () if bad else block.refs.values():
@@ -607,13 +650,14 @@ class ToolRuntime:
             else:
                 kept.append(block)
                 values.update(mine)
+                covered += hidden
         cited = any(ans.PLACEHOLDER.search(b.text) for b in kept)
         if not kept or (not cited and not strict and not self.uncited_ok):
             return FinalOutcome("declined", reason=W("fb_2", e0=found))
         clean = lambda items: tuple(i for i in items if not ans.find_foreign_numbers(i, allowed, strict=strict))  # noqa: E731
         unique = [w.rstrip(". ") for w in dict.fromkeys(warned)]
-        not_done = (W("fb_1"), *([W("fb_3", e0=dropped)] if dropped else []), *clean(parsed.not_done))
-        answer = Answer(tuple(kept), tuple(values.values()), (*clean(parsed.assumptions), *unique), not_done, catalog_only=strict)
+        not_done = (W("fb_1"), *([W("fb_3", e0=dropped)] if dropped else []), *([W("fb_7", e0=covered)] if covered else []), *clean(parsed.not_done))
+        answer = Answer(tuple(kept), tuple(values.values()), (*clean(parsed.assumptions), *(self._full_warning.get(w, w) for w in unique)), not_done, catalog_only=strict)
         return FinalOutcome("accepted", answer=answer, record={**_answer_record(answer), "salvaged": True})
 
     async def _resolve(self, ref: ValueRef) -> tuple[tuple[Any, ResultRecord] | None, str]:
@@ -680,6 +724,7 @@ def _answer_record(answer: Answer) -> dict[str, Any]:
         "assumptions": list(answer.assumptions),
         "not_done": list(answer.not_done),
         **({"catalog_only": True} if answer.catalog_only else {}),
+        **({"talk_only": True} if answer.talk_only else {}),
     }
 
 

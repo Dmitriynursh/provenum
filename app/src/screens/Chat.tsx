@@ -3,10 +3,12 @@ import { call } from "../api/client";
 import type { Activity, Edit, PlanItem, TableRef, Turn } from "../api/types";
 import { getLang, has, t, tp } from "../i18n";
 import { formatMoney, formatSeconds } from "../lib/format";
-import { go, handleError, loadAnalysis, putAnalysis, putProject } from "../store/actions";
+import { go, handleError, loadAnalysis, putAnalysis, putProject, toast } from "../store/actions";
 import { getState, putDashTurn, putTurn, set, useStore } from "../store/store";
-import { Icon, RefText } from "../ui/kit";
+import { answerText } from "../lib/answerText";
+import { DraftText, Icon, Named, RefText } from "../ui/kit";
 import { Composer } from "./Composer";
+import { useDirty } from "../lib/dirty";
 import { hide } from "../lib/panels";
 import { ModelNeeded, startQuestion } from "./Home";
 
@@ -16,6 +18,24 @@ function updateTurn(analysis: string, turn: Turn) {
   if (turn.dashboard) { putDashTurn(getState().project!.path, turn); return; }
   const a = getState().analyses[analysis];
   if (a) putAnalysis(putTurn(a, turn));
+}
+
+const SHOWN = 3;
+/** Предположения одним списком: семь отдельных карточек закрывали сам ответ. Номер проверки человеку ничего не говорит. */
+export function Assumed({ items }: { items: string[] }) {
+  const all = items.map((a) => a.replace(/^[ЧC]-\d{2}:\s*/, ""));
+  if (!all.length) return null;
+  const line = (a: string, i: number) => <li key={i}><Named text={a} /></li>;
+  return (
+    <div className="note warning asm"><Icon n="warning" />
+      {all.length === 1 ? <span><b>{t("chat.assumption")}</b> <Named text={all[0]!} /></span> : (
+        <div><b>{t("chat.assumptions")}</b>
+          <ul>{all.slice(0, SHOWN).map(line)}</ul>
+          {all.length > SHOWN && <details><summary>{t("chat.assumptions.more", { n: all.length - SHOWN })}</summary><ul>{all.slice(SHOWN).map(line)}</ul></details>}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Diff({ edit, analysis, project }: { edit: Edit; analysis: string; project: string }) {
@@ -99,40 +119,85 @@ export function TurnStop({ turn, cont }: { turn: Turn; cont: () => void }) {
   );
 }
 
+/** Ход работы: пока идёт — виден, после ответа сворачивается в одну строку. */
+function Steps({ turn, analysis }: { turn: Turn; analysis: string }) {
+  const lang = getLang(), live = turn.status === "running" || turn.status === "waiting";
+  if (!turn.activity.length) return null;
+  const list = turn.activity.map((a) => (
+    <div key={a.id}>
+      {a.note && <p className="anote"><DraftText text={a.note} /></p>}
+      <details className="st">
+        <summary>
+          {a.status === "running" ? <Icon n="run" cls="spin" /> : a.status === "failed" ? <Icon n="blocked" cls="blocked" /> : <Icon n={KIND_ICON[a.kind]} />}
+          <span>{a.title}</span><time>{formatSeconds(a.seconds, lang)}</time>
+        </summary>
+        <div>{a.detail}{a.stepId && analysis && <> · <button className="lnk" onClick={() => go({ name: "analysis", id: analysis, step: a.stepId })}>{t("chat.toStep")}</button></>}</div>
+      </details>
+    </div>
+  ));
+  if (live) return <>{list}</>;
+  return (
+    <details className="st work">
+      <summary><Icon n="chev" /><span>{t(turn.status === "answered" ? "chat.done" : "chat.doneOther", { s: formatSeconds(turn.usage.seconds, lang) })} · {tp("chat.steps", turn.activity.length)}</span></summary>
+      <div>{list}</div>
+    </details>
+  );
+}
+
+/** Прежние варианты исправленного вопроса сворачиваются. Ссылка на неизвестный ход ничего не прячет. */
+export function replacedIds(turns: readonly Turn[]): Set<string> {
+  return new Set(turns.map((x) => x.replaces).filter((x): x is string => !!x));
+}
+export function Replaced({ turn, children }: { turn: Turn; children: ReactNode }) {
+  return <details className="oldturn"><summary><Icon n="chev" /><span className="mut">{t("chat.replaced")}:</span> <span>{turn.text}</span></summary><div>
+    {turn.boards?.some((b) => b.state === "applied") && <p className="mut sm">{t("chat.replaced.board")}</p>}
+    {turn.mode === "work" && !turn.dashboard && (!!turn.answer || turn.activity.some((a) => a.stepId)) && <p className="mut sm">{t("chat.replaced.steps")}</p>}
+    {children}</div></details>;
+}
+
 /** boards, foot, onContinue — для разговора на дашборде: список изменений, отмена ответа и продолжение там же. */
-export function TurnView({ turn, analysis, project, steers, boards, foot, onContinue }: { turn: Turn; analysis: string; project: string; steers: string[]; boards?: ReactNode; foot?: ReactNode; onContinue?: () => void }) {
+export function TurnView({ turn, analysis, project, steers, boards, foot, onContinue, onEdit }: { turn: Turn; analysis: string; project: string; steers: string[]; boards?: ReactNode; foot?: ReactNode; onContinue?: () => void; /** исправить вопрос и спросить заново; false — не ушло */ onEdit?: (text: string) => Promise<boolean> }) {
   const lang = getLang();
   const draft = useStore((s) => s.drafts[turn.id]);
   const [own, setOwn] = useState("");
+  const [fix, setFix] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  useDirty(`fix:${turn.id}`, t("close.dirty.composer"), fix !== null && fix.trim() !== turn.text);
+  const again = async () => { if (!fix?.trim() || sending || !onEdit) return; setSending(true); const ok = await onEdit(fix.trim()); setSending(false); if (ok) setFix(null); };
+  const copy = async () => { try { await navigator.clipboard.writeText(answerText(turn.answer!)); toast(t("common.copied"), "ok"); } catch (e) { handleError(e); } };
   const answerQ = async (option: string, text?: string) => {
     try { updateTurn(analysis, await call("agent.answer", { project, turn: turn.id, option, text })); } catch (e) { handleError(e); }
   };
   const cont = onContinue ?? (() => void startQuestion(`${t("chat.continuePrefix")} ${turn.text}`, turn.mode, analysis));
   const u = turn.usage;
   return (
-    <div style={{ marginBottom: 24 }}>
-      <p className="me">{turn.text}</p>
+    <div className="turn">
+      {fix === null ? (
+        <div className="mew"><p className="me">{turn.text}</p>{onEdit && <button className="ib" aria-label={t("chat.edit")} title={t("chat.edit")} onClick={() => setFix(turn.text)}><Icon n="edit" /></button>}</div>
+      ) : (
+        <form className="mefix" onSubmit={(e) => { e.preventDefault(); void again(); }}>
+          <textarea className="inp" autoFocus rows={3} aria-label={t("chat.edit.label")} value={fix} onChange={(e) => setFix(e.target.value)} onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void again(); }
+            if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setFix(null); }
+          }} />
+          <p className="row"><button className="btn pri" type="submit" disabled={sending || !fix.trim()}>{t("chat.edit.send")}</button><button className="btn" type="button" onClick={() => setFix(null)}>{t("common.cancel")}</button></p>
+        </form>
+      )}
       {turn.tables && turn.tables.length > 0 && <p className="mut sm turn-tables" style={{ margin: "-8px 0 10px" }} title={turn.tables.map((x) => x.name).join(", ")}><Icon n="db" />{t("pick.turn", { names: turn.tables.map((x) => x.name).join(", ") })}</p>}
       {steers.map((x, i) => <p key={i} className="me" style={{ marginTop: -8 }}>{t("chat.steered", { text: x })}</p>)}
       {turn.plan.length > 0 && <PlanView turn={turn} analysis={analysis} project={project} />}
-      {turn.activity.map((a) => (
-        <details key={a.id} className="st">
-          <summary>
-            {a.status === "running" ? <Icon n="run" cls="spin" /> : a.status === "failed" ? <Icon n="blocked" cls="blocked" /> : <Icon n={KIND_ICON[a.kind]} />}
-            <span>{a.title}</span><time>{formatSeconds(a.seconds, lang)}</time>
-          </summary>
-          <div>{a.detail}{a.stepId && analysis && <> · <button className="lnk" onClick={() => go({ name: "analysis", id: analysis, step: a.stepId })}>{t("chat.toStep")}</button></>}</div>
-        </details>
+      <Steps turn={turn} analysis={analysis} />
+      {turn.status === "running" && (draft ? (
+        <div className="draft"><p className="mut sm"><Icon n="run" cls="spin" />{t("chat.draft")}</p><p className="para"><DraftText text={draft} /></p></div>
+      ) : (
+        <p className="row mut" style={{ minHeight: 30 }} aria-live="polite"><Icon n="run" cls="spin" />{t("chat.working")}</p>
       ))}
-      {turn.status === "running" && (
-        <p className="row mut" style={{ minHeight: 30 }} aria-live="polite"><Icon n="run" cls="spin" />{draft ?? t("chat.working")}</p>
-      )}
       {boards}
       {turn.edits.map((e) => <Diff key={e.id} edit={e} analysis={analysis} project={project} />)}
       {turn.question && (
-        <div className="ask" role="group" aria-label={t("chat.question")}>
+        <div className="ask wait" role="group" aria-label={t("chat.question")}>
           <b style={{ fontWeight: 600 }}>{turn.question.text}</b>
-          <p className="sm mut">{turn.question.basis}</p>
+          {turn.question.affects === "external" ? <><p className="sm mut">{t("chat.external")}</p><pre className="code extargs" tabIndex={0}>{turn.question.basis}</pre></> : <p className="sm mut">{turn.question.basis}</p>}
           {turn.question.options.map((o) => (
             <button key={o.id} className="o" onClick={() => void answerQ(o.id)}>{o.label}{o.note && <small>{o.note}</small>}</button>
           ))}
@@ -145,19 +210,23 @@ export function TurnView({ turn, analysis, project, steers, boards, foot, onCont
       {turn.answer && (
         <div className="ans">
           {turn.answer.catalogOnly && <p className="note not_checked" role="note" style={{ marginTop: 0 }}><Icon n="book" /><span>{t("chat.catalogOnly")}</span></p>}
-          <p><RefText text={turn.answer.text} refs={turn.answer.refs} /></p>
-          {turn.answer.assumptions.map((a, i) => <p key={i} className="note warning"><Icon n="warning" /><span><b>{t("chat.assumption")}</b> {a}</span></p>)}
+          {turn.answer.talkOnly && <p className="note not_checked" role="note" style={{ marginTop: 0 }}><Icon n="chat" /><span>{t("chat.talkOnly")}</span></p>}
+          {turn.answer.text.split(/\n{2,}/).map((x, i) => <p key={i} className="para"><RefText text={x} refs={turn.answer!.refs} /></p>)}
+          <Assumed items={turn.answer.assumptions} />
           {turn.answer.notDone.length > 0 && turn.status === "answered" && <p className="mut sm"><b>{t("chat.notDone")}</b> {turn.answer.notDone.join(" ")}</p>}
         </div>
       )}
       {foot}
-      {turn.status === "declined" && <p className="note blocked"><Icon n="blocked" /><span>{turn.reason}</span></p>}
+      {turn.status === "declined" && <p className="note"><Icon n="info" /><span>{turn.reason}</span></p>}
       {(turn.status === "limit" || turn.status === "error") && <TurnStop turn={turn} cont={cont} />}
       {turn.status === "stopped" && (
         <p className="row wrap mt"><span className="mut">{t("chat.stopped")}</span><button className="btn pri" onClick={cont}>{t("chat.continue")}</button></p>
       )}
-      {turn.status !== "running" && u.steps > 0 && (
-        <p className="mut sm mt" title={t("chat.usage.title")}>{tp("chat.usage.steps", u.steps)} · {tp("chat.usage.tokens", u.inputTokens + u.outputTokens)} · {formatMoney(u.money, lang)} · {formatSeconds(u.seconds, lang)}</p>
+      {turn.status !== "running" && turn.status !== "waiting" && (turn.answer || u.steps > 0) && (
+        <div className="tfoot">
+          {turn.answer && <button className="ib" aria-label={t("chat.copy")} title={t("chat.copy")} onClick={() => void copy()}><Icon n="copy" /></button>}
+          <span className="mut sm" title={t("chat.usage.title")}>{turn.model && <span title={t("chat.by", { model: turn.model })}>{turn.model} · </span>}{tp("chat.usage.steps", u.steps)} · {tp("chat.usage.tokens", u.inputTokens + u.outputTokens)} · {formatMoney(u.money, lang)}{turn.activity.length === 0 && <> · {formatSeconds(u.seconds, lang)}</>}</span>
+        </div>
       )}
     </div>
   );
@@ -172,10 +241,13 @@ export function ChatPanel({ analysisId }: { analysisId: string }) {
   const [steers, setSteers] = useState<Record<string, string[]>>({});
   const turns = analysis?.conversation ?? [];
   const live = turns.find((x) => x.status === "running" || x.status === "waiting");
+  const gone = replacedIds(turns);
   const sig = JSON.stringify(turns.map((x) => [x.id, x.status, x.activity.length, x.edits.length, !!x.answer, !!x.question]));
   useEffect(() => {
     const el = body.current;
-    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
+    const wait = el?.querySelector<HTMLElement>(".ask.wait"); // вопрос человеку виден всегда, даже если он листал выше
+    if (el && wait) el.scrollTop += wait.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+    else if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
   }, [sig]);
   useEffect(() => { if (!analysis) void loadAnalysis(analysisId); }, [analysisId]); // eslint-disable-line react-hooks/exhaustive-deps
   // новый ход: всегда показываем его начало
@@ -197,7 +269,11 @@ export function ChatPanel({ analysisId }: { analysisId: string }) {
         {turns.length === 0 && configured && (
           <div className="empty"><b>{t("chat.empty.title")}</b><p className="mut">{configured ? t("chat.empty.text") : t("chat.empty.textNoModel")}</p></div>
         )}
-        {turns.map((x) => <TurnView key={x.id} turn={x} analysis={analysisId} project={project.path} steers={steers[x.id] ?? []} />)}
+        {turns.map((x) => {
+          const old = gone.has(x.id);
+          const view = <TurnView key={x.id} turn={x} analysis={analysisId} project={project.path} steers={steers[x.id] ?? []} onEdit={!live && !old && configured ? (text) => startQuestion(text, x.mode, analysisId, undefined, x.tables ?? [], x.id) : undefined} />;
+          return old ? <Replaced key={x.id} turn={x}>{view}</Replaced> : view;
+        })}
       </div>
       <div className="pf">
         {attach && (

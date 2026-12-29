@@ -56,7 +56,8 @@ _NUMERIC_TYPE = re.compile(
     re.IGNORECASE,
 )
 _NONINTEGER_TYPE = re.compile(r"numeric|decimal|float|double|real|money", re.IGNORECASE)
-_ID_NAME = re.compile(r"(^id$)|(_id$)|(^id_)|uuid|guid", re.IGNORECASE)
+_ID_NAME = re.compile(r"(^id$)|(_id$)|(^id_)|(_sk$)|(_bk$)|(_fk$)|uuid|guid", re.IGNORECASE)
+YEAR_NAME = re.compile(r"(^|_)(year|yr|god|год)($|_)|^год", re.I)  # номер года — подпись, а не величина
 _REFERENCE_ROLES = {"справочник", "reference", "dimension", "dim", "lookup"}
 _FUNC_NAMES = {
     "date_trunc", "date_part", "to_char", "round", "lower", "upper", "trim", "coalesce", "nullif",

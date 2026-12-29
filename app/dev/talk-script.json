@@ -1,0 +1,50 @@
+[
+ {
+  "text": "Сначала посчитаю итог, это не 999.",
+  "calls": [
+   {
+    "id": "a1",
+    "name": "query_run",
+    "arguments": {
+     "sql": "SELECT sum(amount) AS total FROM sales"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Всего продано на {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"total\", \"key\": {}}}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "text": "Сначала посчитаю итог, это не 999.",
+  "calls": [
+   {
+    "id": "a2",
+    "name": "query_run",
+    "arguments": {
+     "sql": "SELECT sum(goal) AS goal FROM plan"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"План на год {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"goal\", \"key\": {}}}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ },
+ {
+  "text": "Сначала посчитаю итог, это не 999.",
+  "calls": [
+   {
+    "id": "a3",
+    "name": "query_run",
+    "arguments": {
+     "sql": "SELECT max(goal) AS goal FROM plan"
+    }
+   }
+  ]
+ },
+ {
+  "text": "{\"blocks\": [{\"text\": \"Самый большой план {{n1}}.\", \"refs\": {\"n1\": {\"result\": \"{{FIRST}}\", \"column\": \"goal\", \"key\": {}}}}], \"assumptions\": [], \"not_done\": []}",
+  "stop": "end_turn"
+ }
+]

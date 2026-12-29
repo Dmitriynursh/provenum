@@ -204,7 +204,7 @@ def test_first_step_has_schema_rows_facts_and_open_questions_only_with_knowledge
     none = _first_system(tmp_path, paths, KnowledgeMode.NONE, project=project)["system"]
     auto = _first_system(tmp_path, paths, KnowledgeMode.AUTO, project=project)["system"]
     assert "public.dok" in none and "vid smallint" in none and "строк около" not in none and "Какая дата главная" not in none
-    assert "строк около 777" in auto and "[verified] СЕКРЕТНОЕ-ЗНАНИЕ" in auto and "? Какая дата главная" in auto and "неизвестное" in auto
+    assert "строк около 777" in auto and "[verified] СЕКРЕТНОЕ-ЗНАНИЕ" in auto and "] Какая дата главная" in auto and "? [" in auto and "неизвестное" in auto
     assert auto.index("ДАННЫЕ: это данные") < auto.index("СЕКРЕТНЫЙ-КОММЕНТАРИЙ") < auto.index("КОНЕЦ ДАННЫХ")  # комментарий — в рамке
     assert "без описания: 0" in auto and "без описания: 1" in none  # у таблицы есть комментарий базы
 

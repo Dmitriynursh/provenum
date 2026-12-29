@@ -20,11 +20,11 @@ export class DashAgent {
   private at(r: Run, ms: number, fn: () => void) { r.timers.push(window.setTimeout(fn, ms)); }
   private act(r: Run, title: string, detail: string) { r.turn.activity.push({ id: `a${r.turn.activity.length + 1}`, kind: "read", title, detail, status: "done", seconds: 0.2 }); r.turn.usage.steps += 1; r.turn.usage.inputTokens += 2400; r.turn.usage.outputTokens += 160; r.turn.usage.money = (0.008 * r.turn.usage.steps).toFixed(2); this.push(r); }
 
-  start(ps: PState, did: string, text: string, tile?: string): Turn {
+  start(ps: PState, did: string, text: string, tile?: string, replaces?: string): Turn {
     if (!this.core.model.configured) throw err("no_model", "Модель не подключена", { hint: "Подключите модель в настройках." });
     const d = ps.dashboards.find((x) => x.id === did);
     if (!d) throw err("not_found", "Дашборда нет");
-    const turn: Turn = { id: `dturn-${++this.n}`, text, mode: "work", startedAt: now(), status: "running", plan: [], activity: [], question: null, edits: [], answer: null, reason: "", dashboard: did, boards: [], usage: { steps: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, money: "0.00", currency: "USD", seconds: 0 } };
+    const turn: Turn = { id: `dturn-${++this.n}`, text, mode: "work", startedAt: now(), status: "running", plan: [], activity: [], question: null, edits: [], answer: null, reason: "", model: this.core.model.model ?? "", ...(replaces ? { replaces } : {}), dashboard: did, boards: [], usage: { steps: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, money: "0.00", currency: "USD", seconds: 0 } };
     const r: Run = { ps, d, turn, timers: [], plan: this.plan(ps, d, text.toLowerCase(), tile), before: null };
     this.runs.set(turn.id, r);
     const k = `${ps.path}|${did}`;

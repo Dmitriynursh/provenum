@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from analyst.checks.shape import YEAR_NAME
 from analyst.service.i18n import unit_name
 from analyst.service import analyses as an
 from analyst.service import columns as colsvc
@@ -118,7 +119,7 @@ def of_analysis(root: Path, doc: dict[str, Any], steps: list[dict[str, Any]]) ->
             refs = first_text.get("refs") or {}
             for name in [*REF_RE.findall(first_text.get("text", "")), *refs]:
                 r = refs.get(name)
-                if not r:
+                if not r or not _speaks(str(r.get("column") or "")):
                     continue
                 got = _from_ref(root, aid, r, doc)
                 if got is not None:
@@ -135,6 +136,13 @@ def of_analysis(root: Path, doc: dict[str, Any], steps: list[dict[str, Any]]) ->
     except Exception:  # noqa: BLE001 - список не должен ломаться из-за одного непрочитанного результата
         return None
     return None
+
+
+def _speaks(column: str) -> bool:
+    """Номер, код и год главным числом не бывают: «2 022» или сумма номеров человеку ничего не говорят."""
+    from analyst.knowledge.semantics import NOT_MEASURE_NAME
+
+    return not NOT_MEASURE_NAME.search(column) and not YEAR_NAME.search(column)
 
 
 def _from_ref(root: Path, aid: str, r: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any] | None:
@@ -155,7 +163,7 @@ def _from_ref(root: Path, aid: str, r: dict[str, Any], doc: dict[str, Any]) -> d
 def _make(root: Path, aid: str, run: dict[str, Any], column: str, label: str, state: str, stale: bool, steps: list[dict[str, Any]],
           row: int = 0, sid: str | None = None) -> dict[str, Any] | None:
     col = _column(run, column)
-    if col is None or col["type"] not in NUMERIC:
+    if col is None or col["type"] not in NUMERIC or not _speaks(column):
         return None
     value = _value(root, run, column, row)
     if value is None or not _number(value):

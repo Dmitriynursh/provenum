@@ -51,7 +51,7 @@ UNIT_COLUMN_NAME = re.compile(r"(^|[_\s(])(unit|units|uom|measure|ei)($|[_\s)\d.
 
 # имя колонки, которая не показатель: ключ, код, номер, индекс — их не суммируют
 NOT_MEASURE_NAME = re.compile(
-    r"(^|[_\s])(id|uuid|guid|code|cod|num|number|no|nr|zip|postal|index|idx|ref|key|sku|inn|bin)($|[_\s\d])|_id$|(^|[_\s])id$|номер|код|идентиф|артикул|индекс|№", re.I)
+    r"(^|[_\s])(id|uuid|guid|code|cod|num|number|no|nr|zip|postal|index|idx|ref|key|sku|inn|bin|sk|bk|fk)($|[_\s\d])|_id$|(^|[_\s])id$|номер|код|идентиф|артикул|индекс|№", re.I)
 PERCENT_UNITS = ("процент", "percent", "%")
 
 # единицы по имени или комментарию: (шаблон, название единицы)

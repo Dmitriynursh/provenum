@@ -11,6 +11,7 @@ import {
 } from "./engine";
 import { Agent } from "./agent";
 import { DashAgent } from "./dashChat";
+import { mcpMethods, modelMethods, withConnections } from "./models";
 import * as ED from "./editor";
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -72,18 +73,18 @@ export class FakeCore {
     // ?editor — в первый проект добавлены анализ и дашборд «Продажи: редактор» (договор 0.4.0)
     if (typeof location !== "undefined" && /[?&]editor/.test(location.search)) ED.seedEditor([...this.projects.values()][0]!);
     // ?model — модель уже подключена: для снимков и ручной проверки без настройки ключа
-    if (typeof location !== "undefined" && /[?&]model/.test(location.search)) this.model = { ...this.model, configured: true, provider: "anthropic", model: "model-x", hasKey: true, tested: true, missing: [] };
+    if (typeof location !== "undefined" && /[?&]model/.test(location.search)) this.model = { ...this.model, configured: true, provider: "anthropic", model: "model-x", hasKey: true, tested: true, missing: [], price: { input: "3.00", cached: "0.30", output: "15.00" } };
     (globalThis as { __fakeCore?: FakeCore }).__fakeCore = this;
   }
   diagText(): string {
     const lines = [
-      '{"t":"2026-12-27T09:00:00Z","v":"0.5.0-fake","event":"start","startMs":1840,"state":"ok"}',
+      '{"t":"2026-12-27T09:00:00Z","v":"0.6.0-fake","event":"start","startMs":1840,"state":"ok"}',
       '{"t":"2026-12-27T09:01:12Z","cmd":"source.tables","ms":212,"queries":2,"queryMs":180,"tables":5}',
       '{"t":"2026-12-27T09:02:40Z","cmd":"table.list","ms":96,"queries":1,"queryMs":60,"tables":3000}',
       '{"t":"2026-12-27T09:05:03Z","cmd":"table.rows","ms":41,"code":"no_access","class":"PgPrivilege","where":"core.tables"}',
       ...this.diag.map((x) => JSON.stringify({ t: new Date().toISOString(), client: x })),
     ];
-    return `Отчёт о работе программы\nВерсия 0.5.0-fake\n\n${lines.join("\n")}`;
+    return `Отчёт о работе программы\nВерсия 0.6.0-fake\n\n${lines.join("\n")}`;
   }
   addBig(ps: PState): Source {
     const s: Source & { demo?: string } = { id: "sbig", name: "Большое хранилище", kind: "postgres", status: "ready", statusText: "Только чтение", level: 2, tables: 3000, hidden: [], dataUntil: "2026-11-30", limits: { seconds: 60, rows: 1_000_000 }, readOnly: "yes", warnings: [], favorites: [], access: { readable: bigCatalog().filter((x) => x.access).length, total: 3000 }, pg: { host: "big.local", port: 5432, database: "big", user: "analyst_ro", ssl: "prefer" }, demo: "big" };
@@ -96,7 +97,7 @@ export class FakeCore {
     if (!p) return fail(err("project_missing", "Проект не найден", { hint: "Возможно, папку переместили." }));
     return p;
   }
-  info(): AppInfo { return { version: "0.5.0-fake", settings: this.settings, projects: [...this.projects.values()].filter((p) => !this.forgotten.has(p.path)).map((p) => p.card), model: this.model }; }
+  info(): AppInfo { return { version: "0.6.0-fake", settings: this.settings, projects: [...this.projects.values()].filter((p) => !this.forgotten.has(p.path)).map((p) => p.card), model: withConnections(this.model) }; }
   nextJob() { const id = `job-${++this.seq}`; this.jobs.set(id, { cancelled: false }); return id; }
 
   async handle(method: Method, p: { opId?: string }): Promise<unknown> {
@@ -561,22 +562,21 @@ export class FakeCore {
       if (!("verdict" in r)) throw r;
       return r;
     },
-    "model.status": () => this.model,
     "model.configure": (p: { provider: "anthropic" | "openai_compat"; model: string; baseUrl?: string; key?: string; turnLimit: string; monthLimit: string; price?: ModelStatus["price"] }) => {
       const hasKey = !!p.key || this.model.hasKey;
-      this.model = { ...this.model, configured: hasKey, provider: p.provider, model: p.model, baseUrl: p.baseUrl ?? null, hasKey, tested: false, missing: hasKey ? [] : ["key"], turnLimit: p.turnLimit, monthLimit: p.monthLimit, price: p.price ?? { input: "3.00", cached: "0.30", output: "15.00" } };
-      return this.model;
+      this.model = { ...this.model, connections: undefined, active: undefined, configured: hasKey, provider: p.provider, model: p.model, baseUrl: p.baseUrl ?? null, hasKey, tested: false, missing: hasKey ? [] : ["key"], turnLimit: p.turnLimit, monthLimit: p.monthLimit, price: p.price ?? { input: "3.00", cached: "0.30", output: "15.00" } };
+      return withConnections(this.model);
     },
-    "model.forget": () => { this.model = { ...this.model, configured: false, hasKey: false, tested: false, missing: ["key"], provider: null, model: null }; return this.model; },
-    "model.test": async () => { await sleep(900); if (!this.model.hasKey) fail(err("no_key", "Ключ не задан")); this.model = { ...this.model, tested: true }; return this.model; },
+    ...modelMethods(this),
+    ...mcpMethods(this),
     "agent.turns": (p: { project: string; dashboard: string }) => this.dashAgent.turns(this.ps(p.project), p.dashboard),
     "agent.decide": (p: { turn: string; accept: boolean; skip?: string[]; text?: string }) => this.dashAgent.decide(p.turn, p.accept, p.skip, p.text),
     "agent.undo": (p: { turn: string }) => this.dashAgent.undo(p.turn),
-    "agent.start": (p: { project: string; analysis?: string; dashboard?: string; text: string; mode: "ask" | "work"; attach?: { kind: string; id: string; source?: string }[] }) => {
+    "agent.start": (p: { project: string; analysis?: string; dashboard?: string; text: string; mode: "ask" | "work"; replaces?: string; attach?: { kind: string; id: string; source?: string }[] }) => {
       const ps = this.ps(p.project);
       const tables = checkAttach(this, ps, p.attach ?? []); // отказ до обращения к модели
-      if (p.dashboard) return this.dashAgent.start(ps, p.dashboard, p.text, p.attach?.find((x) => x.kind === "tile")?.id);
-      return this.agent.start(ps, this.analysis(ps, p.analysis!), p.text, p.mode, tables);
+      if (p.dashboard) return this.dashAgent.start(ps, p.dashboard, p.text, p.attach?.find((x) => x.kind === "tile")?.id, p.replaces);
+      return this.agent.start(ps, this.analysis(ps, p.analysis!), p.text, p.mode, tables, p.replaces);
     },
     "agent.steer": (p: { turn: string; text: string }) => (this.dashAgent.has(p.turn) ? this.dashAgent.steer(p.turn) : this.agent.steer(p.turn, p.text)),
     "agent.plan": (p: { turn: string; plan: Methods["agent.plan"][0]["plan"] }) => this.agent.setPlan(p.turn, p.plan),

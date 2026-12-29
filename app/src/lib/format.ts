@@ -34,6 +34,14 @@ export function formatDecimalString(s: string, lang: Lang, maxFrac?: number): st
   const isZero = /^0*$/.test(int) && /^0*$/.test(frac);
   return (p.neg && !isZero ? MINUS : "") + grouped + (frac ? dec + frac : "");
 }
+/** Число для таблицы: длинный хвост дроби («19 791,200751445087») округляется до сотых, у чисел меньше единицы — до трёх значащих цифр.
+ *  До четырёх знаков показывается как есть. Точное значение остаётся в подсказке, паспорте, копировании и выгрузке. */
+export function tidyDecimal(s: string, lang: Lang): string {
+  const p = splitDecimal(s);
+  if (!p || p.frac.length <= 4) return formatDecimalString(s, lang);
+  const lead = /^0*/.exec(p.frac)![0].length;
+  return formatDecimalString(s, lang, p.int === "0" && lead < p.frac.length ? Math.max(2, lead + 3) : 2);
+}
 const SUFFIX: Record<Lang, string[]> = {
   ru: ["", " тыс.", " млн", " млрд", " трлн"],
   en: ["", "K", "M", "B", "T"],
@@ -70,6 +78,9 @@ export function formatCell(c: Cell, type: ColumnType, lang: Lang): string {
   if ((type === "date" || type === "datetime") && typeof c === "string") return formatDateValue(c, type, undefined, lang);
   return String(c);
 }
+
+/** Ячейка для показа: число без длинного хвоста дроби, остальное как в formatCell. */
+export const tidyCell = (c: Cell, type: ColumnType, lang: Lang): string => (c != null && typeof c !== "boolean" && isNumericType(type) ? tidyDecimal(String(c), lang) : formatCell(c, type, lang));
 
 const MONTHS_SHORT: Record<Lang, string[]> = {
   ru: ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"],

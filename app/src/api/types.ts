@@ -18,7 +18,7 @@ export interface RpcError {
 }
 
 // --- программа и проекты
-export interface Settings { language: "ru" | "en"; theme: "light" | "dark" | "system"; textSize?: "normal" | "large" | "larger"; style?: "signal" | "night" | "polosa"; followDark?: boolean; zoom?: number } // нет textSize — normal
+export interface Settings { language: "ru" | "en"; theme: "light" | "dark" | "system"; textSize?: "normal" | "large" | "larger"; style?: "signal" | "night" | "polosa"; followDark?: boolean; zoom?: number; notify?: boolean; hintsOff?: boolean } // нет textSize — normal
 export interface AppInfo { version: string; settings: Settings; projects: ProjectCard[]; model: ModelStatus }
 export interface ProjectCard { path: string; name: string; kind: "database" | "files" | "mixed" | "empty"; openedAt: string | null; missing: boolean; demo: boolean }
 export interface Project {
@@ -108,6 +108,7 @@ export interface NumberFormat { decimals?: number; scale?: "auto" | "none" | "th
 export type RuleOp = "gt" | "gte" | "lt" | "lte" | "between";
 export interface ColorRule { column: string; op: RuleOp; value: string; to?: string; tone: "good" | "warn" | "bad" | "accent" } // числа десятичной строкой; to — верхняя граница between
 export interface Look {
+  names?: Record<string, string>; // имя колонки → подпись словами
   colors?: Record<string, ColorKey>; // ключ — значение ряда как в данных или имя колонки
   labels?: "none" | "last" | "all"; legend?: "auto" | "bottom" | "right" | "none";
   xTitle?: string; yTitle?: string; yMin?: string; yMax?: string; // десятичные строки
@@ -153,13 +154,13 @@ export interface Passport {
 export type AgentMode = "ask" | "work";
 export type Attach = { kind: "step" | "source" | "tile"; id: string } | { kind: "table"; id: string; source: string }; // table: id — имя таблицы как в TableCard.name
 export interface PlanItem { id: string; text: string; status: "todo" | "doing" | "done" | "removed" }
-export interface Activity { id: string; kind: "query" | "read" | "check" | "fix" | "write" | "wait" | "think"; title: string; detail: string; status: "running" | "done" | "failed"; seconds: number | null; stepId?: string }
+export interface Activity { note?: string; id: string; kind: "query" | "read" | "check" | "fix" | "write" | "wait" | "think"; title: string; detail: string; status: "running" | "done" | "failed"; seconds: number | null; stepId?: string }
 export interface Edit { id: string; stepId: string; stepTitle: string; before: StepDraft; after: StepDraft; status: "proposed" | "accepted" | "rejected"; reason: string }
-export interface Turn {
+export interface Turn { model?: string; replaces?: string;
   id: string; text: string; mode: AgentMode; startedAt: string;
   status: "running" | "waiting" | "answered" | "declined" | "limit" | "error" | "stopped";
   plan: PlanItem[]; activity: Activity[]; question: HumanQuestion | null; edits: Edit[];
-  answer: { text: string; refs: Record<string, ValueRef>; assumptions: string[]; notDone: string[]; catalogOnly?: true } | null; // catalogOnly — ответ о составе данных по названиям и описаниям, сами данные не читались
+  answer: { text: string; refs: Record<string, ValueRef>; assumptions: string[]; notDone: string[]; catalogOnly?: true; talkOnly?: true } | null; // catalogOnly — ответ о составе данных по названиям и описаниям, сами данные не читались
   tables?: TableRef[]; // таблицы, которыми человек ограничил этот вопрос; нет или пусто — весь источник
   dashboard?: string; // разговор на дашборде: его номер
   boards?: Board[]; // изменения дашборда, предложенные или сделанные этим ходом
@@ -176,7 +177,18 @@ export interface Board { id: string; state: "proposed" | "applied" | "declined" 
 export interface Usage { steps: number; inputTokens: number; cachedTokens: number; outputTokens: number; money: string; currency: "USD"; seconds: number }
 
 // --- модель
-export interface ModelStatus { configured: boolean; provider: "anthropic" | "openai_compat" | null; model: string | null; baseUrl: string | null; hasKey: boolean; tested: boolean; missing: string[]; turnLimit: string; monthLimit: string; monthSpent: string; price: { input: string; cached: string; output: string } | null }
+export interface ModelStatus { configured: boolean; provider: "anthropic" | "openai_compat" | null; model: string | null; baseUrl: string | null; hasKey: boolean; tested: boolean; missing: string[]; turnLimit: string; monthLimit: string; monthSpent: string; price: { input: string; cached: string; output: string } | null;
+  connections?: ModelConnection[]; active?: { connection: string; model: string } | null } // верхние поля — действующая модель
+export type ModelKind = "anthropic" | "openai" | "deepseek" | "local" | "custom";
+export interface ModelPrice { input: string; cached: string; output: string } // доллары за миллион токенов
+export interface ModelItem { id: string; price: ModelPrice | null; ownPrice: boolean; tested: boolean; missing: string[] } // ownPrice — цену вписал человек
+export interface ModelConnection { id: string; kind: ModelKind; name: string; baseUrl: string | null; hasKey: boolean; models: ModelItem[] }
+export interface ModelDraft { id?: string; kind: ModelKind; name?: string; baseUrl?: string; key?: string; models: { id: string; price?: ModelPrice }[] }
+export interface ListedModel { id: string; name: string; price: ModelPrice | null }
+// --- внешние инструменты (MCP): настройки программы, не проекта; ключей и значений переменных окно не видит
+export interface McpTool { name: string; title: string; description: string; on: boolean; changed: boolean } // changed — сервер поменял описание, инструмент выключен до решения человека
+export interface McpServer { id: string; name: string; kind: "command" | "http"; on: boolean; command: string; args: string[]; url: string; envNames: string[]; hasKey: boolean; tools: McpTool[] }
+export interface McpDraft { id?: string; name: string; kind: "command" | "http"; on?: boolean; command?: string; args?: string[]; env?: Record<string, string>; url?: string; key?: string; forgetKey?: boolean }
 export interface ModelConfig { provider: "anthropic" | "openai_compat"; model: string; baseUrl?: string; key?: string; turnLimit: string; monthLimit: string; price?: { input: string; cached: string; output: string } }
 
 // --- дашборд по таблице без модели
@@ -321,8 +333,19 @@ export interface Methods {
   "model.status": [{}, ModelStatus];
   "model.configure": [ModelConfig & Op, ModelStatus]; // ключ ядро сразу кладёт в хранилище Windows
   "model.forget": [Op, ModelStatus];
-  "model.test": [{}, ModelStatus]; // настоящий платный вызов: окно предупреждает заранее
-  "agent.start": [P & { analysis?: string; dashboard?: string; text: string; mode: AgentMode; attach: Attach[] } & Op, Turn];
+  "model.save": [ModelDraft & Op, ModelStatus]; // без id — новое подключение; без key сохранённый ключ остаётся, но на другой адрес не уходит
+  "model.use": [{ connection: string; model: string } & Op, ModelStatus];
+  "model.remove": [{ connection: string } & Op, ModelStatus];
+  "model.limits": [{ turnLimit: string; monthLimit: string } & Op, ModelStatus];
+  "model.list": [{ id?: string; kind: ModelKind; baseUrl?: string; key?: string }, { models: ListedModel[] }]; // бесплатно: уходит только ключ
+  "model.local": [{}, { servers: { name: string; baseUrl: string; models: ListedModel[] }[] }]; // спрашиваются только известные порты этого компьютера
+  "mcp.list": [{}, { servers: McpServer[] }];
+  "mcp.save": [McpDraft & Op, { servers: McpServer[]; id: string }];
+  "mcp.remove": [{ id: string } & Op, { servers: McpServer[] }];
+  "mcp.tools": [{ id: string; on: string[] } & Op, { servers: McpServer[] }];
+  "mcp.check": [{ id: string }, { servers: McpServer[] }]; // запускает программу или обращается по адресу: окно спрашивает заранее
+  "model.test": [{ connection?: string; model?: string }, ModelStatus]; // настоящий платный вызов: окно предупреждает заранее
+  "agent.start": [P & { analysis?: string; dashboard?: string; text: string; mode: AgentMode; attach: Attach[]; replaces?: string } & Op, Turn];
   "agent.turns": [P & { dashboard: string }, Turn[]]; // разговор на дашборде целиком
   "agent.decide": [P & { turn: string; accept: boolean; skip?: string[]; text?: string } & Op, Turn]; // решение по предложенным изменениям; text — что поправить
   "agent.undo": [P & { dashboard: string; turn: string } & Op, { turn: Turn; dashboard: Dashboard }]; // отменить всё, что сделал этот ответ
@@ -370,7 +393,7 @@ export type CoreEvent =
   | { type: "step.changed"; project: string; analysis: string; step: Step }
   | { type: "dashboard.changed"; project: string; dashboard: string }
   | { type: "agent.turn"; project: string; analysis: string; dashboard?: string; turn: Turn } // целиком, не чаще 5 раз в секунду
-  | { type: "agent.text"; project: string; turn: string; text: string } // черновик ответа, чисел в нём нет
+  | { type: "agent.text"; project: string; turn: string; text: string; draft?: boolean } // draft — модель ещё пишет; на месте непроверенных чисел {{}}
   | { type: "build.options"; job: string; options: BuildOptions }
   | { type: "budget.warning"; scope: "turn" | "month"; spent: string; limit: string }
   | { type: "core.stopped"; reason: string }; // это событие посылает оболочка

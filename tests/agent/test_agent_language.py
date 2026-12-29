@@ -151,7 +151,7 @@ def test_both_instruction_files_tell_the_model_which_language_to_answer_in_and_k
     en = load_instructions("en")
     assert "Отвечай на языке вопроса человека; имена таблиц и колонок не переводи." in ru
     assert "Answer in the language of the person's question; do not translate the names of tables and columns." in en
-    assert ru.splitlines()[0].endswith("(версия 4)") and en.splitlines()[0].endswith("(version 4)")
+    assert ru.splitlines()[0].endswith("(версия 5)") and en.splitlines()[0].endswith("(version 5)")
 
 
 def test_no_internal_reference_number_reaches_the_model_in_the_refusal_rule():

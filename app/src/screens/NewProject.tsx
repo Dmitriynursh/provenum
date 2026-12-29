@@ -171,7 +171,7 @@ export function connectedText(list: Source[]): string {
 }
 
 // ---------------------------------------------------------------- мастер чтения файла
-function FileWizard({ project, ensure, path, left, onDone, onSkip, onOther }: { project: string; ensure: () => Promise<string | null>; path: string; left: number; onDone: (s: Source) => void; onSkip: () => void; onOther: (p: string) => void }) {
+export function FileWizard({ project, ensure, path, left, onDone, onSkip, onOther }: { project: string; ensure: () => Promise<string | null>; path: string; left: number; onDone: (s: Source) => void; onSkip: () => void; onOther: (p: string) => void }) {
   const pickOther = async () => { try { const [p] = await pickFiles("data", false); if (p) onOther(p); } catch (e) { handleError(e); } };
   const [opts, setOpts] = useState<{ sheet?: string; headerRow?: number; encoding?: string; delimiter?: string; decimal?: "," | "." }>({});
   const [data, setData] = useState<FileInspect | null>(null);

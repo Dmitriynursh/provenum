@@ -19,6 +19,10 @@ class _Gw(RecordedGateway):
     def __init__(self, items):
         super().__init__([])
         self._items = items
+        self._show = lambda _text: None
+
+    def show_text(self, callback):
+        self._show = callback
 
     async def complete(self, system, messages, tools):
         self.calls += 1
@@ -33,6 +37,9 @@ class _Gw(RecordedGateway):
                 if head.get("ok") and head.get("ref"):
                     refs.append(head["ref"])
         text = item.get("text", "")
+        for piece in item.get("stream", ()):  # что модель «уже написала» к этому мгновению
+            self._show(piece)
+            await asyncio.sleep(0.25)
         if refs:
             text = text.replace("{{FIRST}}", refs[0]).replace("{{LAST}}", refs[-1])
         calls = tuple(ToolCall(c["id"], c["name"], c["arguments"]) for c in item.get("calls", ()))

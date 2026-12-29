@@ -35,11 +35,20 @@ export function createTauriTransport(): Transport {
       const { invoke } = await import("@tauri-apps/api/core");
       return invoke<string | null>("pick_save", { name, extension });
     },
-    onFileDrop(cb) {
+    async notify(title, body) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("notify", { title, body });
+    },
+    onFileDrop(cb, over) {
       let un: (() => void) | null = null;
       let dead = false;
       void import("@tauri-apps/api/event").then(async ({ listen }) => {
-        const u = await listen<{ paths: string[] }>("tauri://drag-drop", (e) => cb(e.payload.paths ?? []));
+        const all = await Promise.all([
+          listen<{ paths: string[] }>("tauri://drag-drop", (e) => cb(e.payload.paths ?? [])),
+          listen<{ paths?: string[] }>("tauri://drag-enter", (e) => over?.(!!e.payload.paths?.length)),
+          listen("tauri://drag-leave", () => over?.(false)),
+        ]);
+        const u = () => all.forEach((x) => x());
         if (dead) u();
         else un = u;
       });

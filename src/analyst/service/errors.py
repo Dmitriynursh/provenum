@@ -14,7 +14,7 @@ CODES = (
     "bad_request", "unknown_method", "not_found", "not_trusted", "exists", "conflict", "canceled", "not_implemented",
     "level_not_ready", "pg_network", "pg_auth", "pg_ssl", "pg_privilege", "pg_timeout", "pg_other", "bad_sql",
     "sql_denied", "needs_human", "timeout", "warnings_not_accepted", "needs_password", "bad_param", "format_newer",
-    "local_unavailable", "too_large", "bad_path", "model_error", "model_not_ready", "month_limit", "interrupted", "needs_answer", "bad_file", "file_missing", "turn_limit", "no_access", "internal",
+    "local_unavailable", "too_large", "bad_path", "model_error", "model_not_ready", "mcp_error", "month_limit", "interrupted", "needs_answer", "bad_file", "file_missing", "turn_limit", "no_access", "internal",
 )
 
 
@@ -58,7 +58,7 @@ class ServiceError(Exception):
 
 
 MODEL_CODES = ("auth", "rate_limit", "connection", "server", "request", "protocol", "config", "refusal", "no_credit", "no_model", "bad_url", "too_long", "no_tools",
-               "no_price", "spend_limit")
+               "no_price", "spend_limit", "no_usage")
 
 
 def model_error(code: str) -> ServiceError:

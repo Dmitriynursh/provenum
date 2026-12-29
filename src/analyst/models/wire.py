@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import ssl
 import time
@@ -11,6 +12,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -27,6 +29,7 @@ from analyst.models.base import (
 from analyst.models.keys import Secret, redact
 from analyst.models.pricing import Price
 from analyst.models.recorded import tools_to_dict
+from analyst.models.stream import Collector, events
 
 nocertifi.install()  # до первого клиента: httpcore загружается при его создании
 
@@ -34,13 +37,25 @@ MAX_RETRY_AFTER = 120.0
 _RETRYABLE_STATUS = {408, 409, 500, 502, 503, 504, 529}
 
 
-def new_client() -> httpx.AsyncClient:
+def is_loopback(url: str) -> bool:
+    """Адрес этого компьютера: наружу запрос не уходит. Имя сверяется целиком, «localhost.example.com» сюда не попадает."""
+    host = (urlsplit(url).hostname or "").lower()
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def new_client(url: str = "") -> httpx.AsyncClient:
     """Клиент для шлюзов: проверка по хранилищу сертификатов системы (на Windows `ssl.create_default_context()` читает его).
 
     Пакет certifi (MPL-2.0) не используется и в сборку не входит: вместо него стоит заглушка (`nocertifi`).
     Проверка сертификата и имени узла полная: `CERT_REQUIRED`, `check_hostname=True`.
     """
-    return httpx.AsyncClient(verify=ssl.create_default_context())
+    # к модели на этом компьютере — напрямую: настройка прокси Windows или окружения не должна уводить запрос наружу
+    return httpx.AsyncClient(verify=ssl.create_default_context(), trust_env=not is_loopback(url))
 
 
 def dumps_body(payload: Any) -> bytes:
@@ -91,6 +106,40 @@ def classify_error(status: int, data: Any, detail: str) -> str | None:
     return None
 
 
+def error_text(data: Any) -> str:
+    err = data.get("error") if isinstance(data, dict) else None
+    if isinstance(err, dict):
+        return str(err.get("message", ""))
+    return err if isinstance(err, str) else ""  # часть локальных серверов присылает причину строкой
+
+
+def http_error(response: httpx.Response, secret: Secret | None, *, spend_limit: Callable[[Any], bool] = lambda _data: False) -> ModelError:
+    """Отказ сервера в ошибку с причиной. Ключ из текста поставщика вырезается."""
+    status = response.status_code
+    try:
+        data: Any = response.json()
+    except ValueError:
+        data = None
+    detail = redact(error_text(data)[:300], secret)
+    label = f"HTTP {status}" + (f": {detail}" if detail else "")
+    retry_after = parse_retry_after(response.headers.get("retry-after"))
+    should_retry = response.headers.get("x-should-retry")
+    kind = classify_error(status, data, detail)
+    if kind is not None:  # понятные причины, при которых повтор не поможет
+        return ModelError(kind, f"{kind} ({label})", retryable=False)
+    if status in (401, 403):
+        return ModelAuthError(f"ключ отклонён сервером ({label})")
+    if status == 429:
+        if spend_limit(data):
+            return ModelError("spend_limit", f"достигнут предел расходов у поставщика ({label})", retryable=False)
+        return ModelRateLimitError(label, retry_after=retry_after)
+    if should_retry == "false":
+        return ModelError("server", label, retryable=False)
+    if status in _RETRYABLE_STATUS or status >= 500:
+        return ModelConnectionError(label, retry_after=retry_after)
+    return ModelError("request", f"запрос отклонён ({label})", retryable=False)
+
+
 class HttpGateway:
     """Основа шлюза. Наследник строит запрос (`_build`) и разбирает ответ (`_parse`)."""
 
@@ -105,7 +154,10 @@ class HttpGateway:
         key: Callable[[], Secret] | None,
         timeout: float = 600.0,
         client: httpx.AsyncClient | None = None,
+        stream: bool = False,
     ) -> None:
+        self.stream = stream  # поток гасится сам, если сервер его не умеет или не присылает в нём расход
+        self._on_text: Callable[[str], None] | None = None
         self.model = model
         self._price = price
         self._base_url = base_url.rstrip("/")
@@ -119,6 +171,10 @@ class HttpGateway:
 
     def bind(self, sink: RecordSink) -> None:
         self._sink = sink
+
+    def show_text(self, callback: Callable[[str], None] | None) -> None:
+        """Куда отдавать текст по мере написания (весь накопленный). Это черновик: ответом он становится только после проверок."""
+        self._on_text = callback
 
     def ensure_ready(self) -> None:
         """Проверка настройки до начала хода: ключ есть. Бросает ModelConfigError с тем, что делать."""
@@ -139,8 +195,12 @@ class HttpGateway:
     def _parse(self, data: Mapping[str, Any]) -> ModelReply:
         raise NotImplementedError
 
-    def _error_text(self, data: Any) -> str:
-        return ""
+    def _collector(self) -> Collector:
+        raise NotImplementedError
+
+    def _stream_fields(self) -> dict[str, Any]:
+        """Что добавить в запрос, чтобы ответ шёл потоком."""
+        return {"stream": True}
 
     def _is_unretryable_429(self, data: Any) -> bool:
         return False
@@ -160,7 +220,8 @@ class HttpGateway:
             raise ModelProtocolError("шлюз не привязан к журналу: отправлять нельзя")
         secret = self._key() if self._key else None  # ошибка настройки поднимается до отправки
         payload = self._build(system, messages, tools)
-        body = dumps_body(payload)
+        streaming = self.stream
+        body = dumps_body({**payload, **self._stream_fields()} if streaming else payload)
         self._sink.append(
             "model.sent",
             provider=self.provider,
@@ -172,15 +233,13 @@ class HttpGateway:
             wire_bytes=len(body),
         )
         started = time.monotonic()
-        client = self._client or new_client()
+        client = self._client or new_client(self._base_url)
         try:
             try:
-                response = await client.post(
-                    self._url(),
-                    content=body,
-                    headers=self._headers(secret),
-                    timeout=httpx.Timeout(self._timeout),
-                )
+                response, data = await self._send(client, body, secret, streaming)
+                if streaming and response.status_code in (400, 422) and "stream" in self._refusal(response).lower():
+                    self.stream = streaming = False  # сервер потока не умеет: тот же запрос без него, отказ денег не стоил
+                    response, data = await self._send(client, dumps_body(payload), secret, False)
             except httpx.TimeoutException:
                 raise ModelConnectionError(f"сервер модели не ответил за {self._timeout:g} с") from None
             except httpx.HTTPError as exc:
@@ -191,10 +250,14 @@ class HttpGateway:
         request_id = response.headers.get("request-id") or response.headers.get("x-request-id") or ""
         if response.status_code != 200:
             raise self._http_error(response, secret)
-        try:
-            data = response.json()
-        except ValueError:
-            raise ModelProtocolError("сервер вернул не JSON") from None
+        if data is None:
+            try:
+                data = response.json()
+            except ValueError:
+                raise ModelProtocolError("сервер вернул не JSON") from None
+        elif self._usage_missing(data):
+            self.stream = False  # в потоке расход не пришёл: повтор пойдёт без потока, где он обязателен
+            raise ModelError("no_usage", "сервер не прислал расход в потоке", retryable=True)
         if not isinstance(data, dict):
             raise ModelProtocolError("сервер вернул JSON не того вида")
         try:
@@ -213,30 +276,41 @@ class HttpGateway:
         )
         return reply
 
-    def _http_error(self, response: httpx.Response, secret: Secret | None) -> ModelError:
-        status = response.status_code
+    async def _send(
+        self, client: httpx.AsyncClient, body: bytes, secret: Secret | None, streaming: bool
+    ) -> tuple[httpx.Response, dict[str, Any] | None]:
+        """Запрос. Второе значение — ответ, собранный из потока; None — сервер ответил обычным телом (или отказом)."""
+        timeout = httpx.Timeout(self._timeout)
+        if not streaming:
+            return await client.post(self._url(), content=body, headers=self._headers(secret), timeout=timeout), None
+        async with client.stream("POST", self._url(), content=body, headers=self._headers(secret), timeout=timeout) as response:
+            if response.status_code != 200 or "text/event-stream" not in response.headers.get("content-type", ""):
+                await response.aread()
+                return response, None
+            collector, text = self._collector(), ""
+            if self._on_text:
+                self._on_text("")  # новая попытка пишет с чистого листа
+            try:
+                async for event in events(response.aiter_bytes()):
+                    piece = collector.feed(event)
+                    if piece and self._on_text:
+                        text += piece
+                        self._on_text(text)
+                return response, collector.finish()
+            except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+                raise ModelProtocolError("поток ответа не разобран: нет ожидаемых полей") from None
+
+    def _usage_missing(self, data: Mapping[str, Any]) -> bool:
+        return not isinstance(data.get("usage"), Mapping)
+
+    def _refusal(self, response: httpx.Response) -> str:
         try:
-            data: Any = response.json()
+            return error_text(response.json())
         except ValueError:
-            data = None
-        detail = redact(self._error_text(data)[:300], secret)
-        label = f"HTTP {status}" + (f": {detail}" if detail else "")
-        retry_after = parse_retry_after(response.headers.get("retry-after"))
-        should_retry = response.headers.get("x-should-retry")
-        kind = classify_error(status, data, detail)
-        if kind is not None:  # понятные причины, при которых повтор не поможет
-            return ModelError(kind, f"{kind} ({label})", retryable=False)
-        if status in (401, 403):
-            return ModelAuthError(f"ключ отклонён сервером ({label})")
-        if status == 429:
-            if self._is_unretryable_429(data):
-                return ModelError("spend_limit", f"достигнут предел расходов у поставщика ({label})", retryable=False)
-            return ModelRateLimitError(label, retry_after=retry_after)
-        if should_retry == "false":
-            return ModelError("server", label, retryable=False)
-        if status in _RETRYABLE_STATUS or status >= 500:
-            return ModelConnectionError(label, retry_after=retry_after)
-        return ModelError("request", f"запрос отклонён ({label})", retryable=False)
+            return ""
+
+    def _http_error(self, response: httpx.Response, secret: Secret | None) -> ModelError:
+        return http_error(response, secret, spend_limit=self._is_unretryable_429)
 
 
 def usage_with_money(

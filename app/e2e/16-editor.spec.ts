@@ -21,7 +21,7 @@ test("16. редактор дашборда на настоящей службе
   await addFileAsNewProject(app, "Редактор", file);
   await page.getByRole("button", { name: "Добавить файл" }).click();
   await afterAddFile(app, "Редактор");
-  const nav = page.getByRole("navigation");
+  const nav = page.locator("#side");
   const tile = (n: number) => page.locator("section.tile:not(.kpi)").nth(n);
 
   // запросы: по регионам, по месяцам (с периодом), регион и товар, все суммы, слагаемые для водопада

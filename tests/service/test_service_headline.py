@@ -238,3 +238,10 @@ def test_spark_drops_only_incomplete_trailing_periods(tmp_path, monkeypatch):
     assert cut(weeks, week, None, period) == weeks[:2]  # период кончается посреди недели
     assert cut(months, {"dateStep": "month"}, "2024-02-28") == months[:1] and cut(months, {"dateStep": "month"}, "2024-02-29") == months
     assert cut([(date(2023, 12, 1), 1)], {"dateStep": "month"}, "2023-12-31") and not cut([(date(2023, 10, 1), 1)], {"dateStep": "quarter"}, "2023-12-30")
+
+
+def test_a_year_or_an_identifier_is_not_a_main_number():
+    from analyst.service import headline as hl
+
+    assert not any(hl._speaks(c) for c in ("year", "yr", "station_sk", "pad_sk", "id", "god"))  # noqa: SLF001
+    assert all(hl._speaks(c) for c in ("amount", "oil_t", "revenue", "yearly_total", "risk", "tasks"))  # noqa: SLF001

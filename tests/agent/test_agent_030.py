@@ -207,7 +207,7 @@ def test_old_rule_stays_for_old_records_and_their_replay(rig):
     report = run(r.agent.replay(old))
     assert report.identical, report.differences and report.status == "limit"
     new_run = rig(cached_script()).ask(limits=TurnLimits(tokens=50_000))
-    assert next(x for x in read_journal(new_run.journal) if x["kind"] == "versions")["rules"] == 2
+    assert next(x for x in read_journal(new_run.journal) if x["kind"] == "versions")["rules"] == 3
 
 
 # --- 1.7: два отклонённых ответа подряд ------------------------------------------------------------------------------------------
@@ -242,6 +242,19 @@ def test_second_rejected_final_gives_only_the_checked_part_with_an_honest_note(r
     assert a.not_done[0] == words.RU["fb_1"] and "25" not in json.dumps([b.text for b in a.blocks] + list(a.not_done) + list(a.assumptions), ensure_ascii=False)
     kinds = [x["kind"] for x in read_journal(result.journal)]
     assert kinds.count("answer.check") == 2 and kinds.count("answer.salvage") == 1
+    assert run(r.agent.replay(result.journal)).identical
+
+
+def test_a_stray_number_is_covered_and_the_proved_conclusion_around_it_stays(rig):
+    """Живой случай: из-за «за 30 дней» пропадал весь абзац вместе с доказанным ответом «сходится»."""
+    stray = {**GOOD, "text": "Сходится: закупки у {{e1}} составили {{n1}} за 30 дней."}
+    script = [reply(call("source_search", "c1", query="закуп")), reply(call("query_run", "c2", sql=GROUPED)),
+              final(answer_of(stray).replace("r-0001", "r-FIRST")), final(answer_of(stray).replace("r-0001", "r-FIRST")), final("не понадобится")]
+    r = with_refs(rig, script)
+    result = r.ask("Сколько закупили?")
+    assert result.status is TurnStatus.ANSWERED and result.answer is not None
+    assert [b.text for b in result.answer.blocks] == ["Сходится: закупки у {{e1}} составили {{n1}} за [число без источника] дней."]
+    assert result.answer.not_done[:2] == (words.RU["fb_1"], words.RU["fb_7"].format(e0=1))
     assert run(r.agent.replay(result.journal)).identical
 
 
@@ -407,3 +420,21 @@ def test_a_table_newer_than_the_catalog_is_not_lost_from_the_query():
 
     names = src.sql_tables(SimpleNamespace(tables=lambda: [SimpleNamespace(name="dm.a")]), "postgres")
     assert names("select * from dm.a join dm.fresh using (id)") == {"dm.a", "dm.fresh"}
+
+
+def test_a_long_turn_reminds_the_model_to_answer_and_replays(rig):
+    calls = [reply(call("source_search", f"c{i}", query=f"слово{i}")) for i in range(9)]
+    r = rig([*calls, final('{"declined":"не нашёл"}')])
+    result = r.ask()
+    note = words.RU["loo_31"].split(":")[0]
+    asked = [str(x) for x in r.gateway.requests] if hasattr(r.gateway, "requests") else None
+    if asked is not None:
+        assert note not in asked[7] and note in asked[8]
+    assert result.status is TurnStatus.DECLINED and run(r.agent.replay(result.journal)).identical
+
+
+def test_a_query_without_a_table_is_not_run(rig):
+    r = rig([reply(call("query_run", "c1", sql="select 1 as x")), reply(call("source_search", "c2", query="закуп")), final('{"declined":"не нашёл"}')])
+    result = r.ask()
+    got = next(x["content"] for x in read_journal(result.journal) if x["kind"] == "tool.result")
+    assert "no_table" in got and not r.executor.queries

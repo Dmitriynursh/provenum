@@ -318,6 +318,13 @@ from generate_series(1, 4) w, generate_series(0, 39) d;
 create table public.sensor_day as
 select s as sensor, date '2024-01-01' + d as day, abs(hashtext(s || '/' || d)) % 600 as active_min
 from generate_series(1, 5) s, generate_series(0, 39) d;
+-- выпуск по цехам за месяц держится от месяца к месяцу не хуже остатка, но это оборот; число действующих линий и запас — на дату
+create table public.mart_output_month as
+select date '2021-01-01' + (m || ' month')::interval as mon, w as shop_sk, 'Цех ' || w as shop_name,
+  (1000 * (w / 3) + (m * 7) % 90)::numeric(12,2) as made_t, 5 + w / 4 as lines_active, (400 * (w / 3) + (m * 3) % 40)::numeric(12,2) as stock_t
+from generate_series(1, 25) w, generate_series(0, 35) m;
+alter table public.mart_output_month alter column mon type date;
+comment on table public.mart_output_month is 'Выработка по цехам за месяц';
 
 -- 5. несуммируемое
 create table public.lab (lab_id int primary key, qty int, unit_p numeric(10,2), line_total numeric(12,2), a1 numeric(10,2), a2 int,

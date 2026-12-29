@@ -342,6 +342,7 @@ class Answer:
     assumptions: tuple[str, ...] = ()
     not_done: tuple[str, ...] = ()
     catalog_only: bool = False  # ответ о составе данных по названиям и описаниям: сами данные не читались
+    talk_only: bool = False  # разговор без расчёта (почему так считал, что значит слово): о данных ничего не утверждается
 
 
 class TurnStatus(StrEnum):
